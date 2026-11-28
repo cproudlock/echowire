@@ -59,6 +59,7 @@ type State struct {
 	NotifyURL       string            `json:"notify_url,omitempty"`
 	MoveNotice      string            `json:"move_notice,omitempty"`
 	MovedFrom       *MovedFrom        `json:"moved_from,omitempty"`
+	UndoneVolume    string            `json:"undone_volume,omitempty"`
 	MigrateBackup   string            `json:"migrate_backup,omitempty"`
 	Restored        *Restored         `json:"restored,omitempty"`
 	BootService     string            `json:"boot_service,omitempty"`
@@ -68,6 +69,7 @@ type State struct {
 	Firewall        []OpenedPort      `json:"firewall,omitempty"`
 	ProxiedBy       string            `json:"proxied_by,omitempty"`
 	Interrupted     *Interrupted      `json:"interrupted,omitempty"`
+	HandRun         *HandRun          `json:"hand_run,omitempty"`
 	InstalledAt     time.Time         `json:"installed_at"`
 	UpdatedAt       time.Time         `json:"updated_at"`
 
@@ -84,7 +86,25 @@ type MovedFrom struct {
 	AutoUpgrade bool         `json:"auto_upgrade,omitempty"`
 	Firewall    []OpenedPort `json:"firewall,omitempty"`
 	Backup      string       `json:"backup,omitempty"`
+	Then        string       `json:"then,omitempty"`
 }
+
+const ThenCompose = "compose"
+
+type HandRun struct {
+	At        time.Time     `json:"at"`
+	Files     []HandRunFile `json:"files"`
+	EnvSHA256 string        `json:"env_sha256"`
+}
+
+type HandRunFile struct {
+	Name   string `json:"name"`
+	SHA256 string `json:"sha256"`
+}
+
+func (m *MovedFrom) HandsOver() bool { return m != nil && m.Then == ThenCompose }
+
+func (s *State) Detached() bool { return s != nil && s.Ejected != nil && s.IsContainer() }
 
 type Restored struct {
 	From   string `json:"from"`

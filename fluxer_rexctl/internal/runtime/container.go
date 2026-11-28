@@ -41,13 +41,14 @@ const (
 	ContainerData        = native.ContainerData
 	containerEnvFile     = ContainerData + "/fluxer.env"
 	containerSecrets     = "secrets.env"
+	containerModes       = "modes.env"
 	containerStampRel    = "VERSION"
 	ContainerStop        = 130 * time.Second
 	ContainerUID         = 65532
 	restartUnlessStopped = "unless-stopped"
 	restartAlways        = "always"
 	restartNever         = "no"
-	LabelManagedBy       = "app.fluxer.managed-by"
+	LabelManagedBy       = engine.ManagedByLabel
 	LabelVersion         = "app.fluxer.version"
 	labelSpec            = "app.fluxer.spec"
 	ManagedByRexctl      = "rexctl"
@@ -69,6 +70,8 @@ func imageRepo() string {
 }
 
 func ImageRef(version string) string { return imageRepo() + ":" + version }
+
+func ImageRepoInUse() string { return imageRepo() }
 
 var imageDigest string
 

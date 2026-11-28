@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/envfile"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/instance"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/stack"
+	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/ui"
 )
 
 const (
@@ -30,22 +32,18 @@ const (
 var detachDropped = []string{"FLUXER_SIZING_SOURCE", "FLUXER_BACKUP_ON_UPGRADE", "FLUXER_INSTALL_METHOD", "FLUXER_UPGRADE_COMMAND"}
 
 func ComposeYAML(spec engine.SingleSpec, project string, podman bool) []byte {
-	tool := "docker compose"
-	if podman {
-		tool = "podman compose"
-	}
 	var b strings.Builder
-	b.WriteString("# Fluxer in one container. The guide is at https://docs.fluxer.com/operator/docker/\n")
-	b.WriteString("# Start     " + tool + " up -d\n")
-	b.WriteString("# Admin     " + tool + " exec fluxer fluxerd setup-token\n")
-	b.WriteString("# Upgrade   " + tool + " exec fluxer fluxerd version prints the command\n")
 	if project != "" {
 		b.WriteString("name: " + project + "\n")
 	}
 	b.WriteString("services:\n")
 	b.WriteString("  " + composeService + ":\n")
 	b.WriteString("    image: " + spec.Image + "\n")
-	b.WriteString("    restart: " + spec.Restart + "\n")
+	restart := spec.Restart
+	if restart == restartNever {
+		restart = `"` + restart + `"`
+	}
+	b.WriteString("    restart: " + restart + "\n")
 	b.WriteString("    stop_grace_period: " + strconv.Itoa(spec.StopTimeout) + "s\n")
 	b.WriteString("    env_file: " + EnvFileName + "\n")
 	b.WriteString("    environment:\n")
@@ -76,8 +74,20 @@ func ComposeYAML(spec engine.SingleSpec, project string, podman bool) []byte {
 
 var (
 	ErrMultiline  = errors.New("runtime: a setting holds more than one line")
-	ErrUnquotable = errors.New("runtime: a setting ends in a backslash before a quote")
+	ErrUnquotable = errors.New("runtime: a setting holds characters fluxer.env can't hold together")
 )
+
+type UnquotableError struct {
+	Key string
+}
+
+func (e *UnquotableError) Error() string {
+	return "runtime: the setting " + e.Key + " can't be quoted in fluxer.env"
+}
+
+func (e *UnquotableError) Unwrap() error { return ErrUnquotable }
+
+var plainEnvValue = regexp.MustCompile(`^[A-Za-z0-9_.,:/@+=%-]*$`)
 
 const (
 	backupScheduleVar = "FLUXER_BACKUP_SCHEDULE"
@@ -85,10 +95,49 @@ const (
 )
 
 func envQuote(v string) (string, error) {
-	if strings.HasSuffix(v, `\`) || strings.Contains(v, `\'`) {
-		return "", ErrUnquotable
+	switch {
+	case plainEnvValue.MatchString(v):
+		return v, nil
+	case !strings.Contains(v, "'") && !strings.HasSuffix(v, `\`):
+		return "'" + v + "'", nil
+	case !strings.ContainsAny(v, "$\"`\\"):
+		return `"` + v + `"`, nil
 	}
-	return "'" + strings.ReplaceAll(v, "'", `\'`) + "'", nil
+	return "", ErrUnquotable
+}
+
+func EnvQuotable(v string) bool {
+	if strings.ContainsAny(v, "\r\n") {
+		return false
+	}
+	_, err := envQuote(v)
+	return err == nil
+}
+
+var releasePorts = []string{"80:80", "443:443", "443:443/udp", "7881:7881", "7882:7882/udp"}
+
+func releaseDiffers(spec engine.SingleSpec, project string, podman bool) []string {
+	var out []string
+	if project != "fluxer" {
+		out = append(out, "the project name and volume")
+	}
+	ports := make([]string, len(spec.Ports))
+	for i, p := range spec.Ports {
+		ports[i] = p.String()
+	}
+	if !slices.Equal(ports, releasePorts) {
+		out = append(out, "the ports")
+	}
+	if spec.Restart != restartUnlessStopped {
+		out = append(out, "the restart policy")
+	}
+	if podman {
+		out = append(out, "the Podman sysctls")
+	}
+	if len(spec.ExtraHosts) > 0 {
+		out = append(out, "the extra hosts")
+	}
+	return out
 }
 
 func detachedEnv(env map[string]string, set *stack.Set) ([]byte, error) {
@@ -107,16 +156,11 @@ func detachedEnv(env map[string]string, set *stack.Set) ([]byte, error) {
 		}
 		q, err := envQuote(v)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s", err, k)
+			return nil, &UnquotableError{Key: k}
 		}
 		b.WriteString(k + "=" + q + "\n")
 	}
 	return []byte(b.String()), nil
-}
-
-func PodmanUpgradeCommand() string {
-	image := "ghcr.io/fluxerapp/fluxer:{version}"
-	return `sed -i.bak "s#ghcr.io/fluxerapp/fluxer:[^[:space:]]*#` + image + `#" compose.yaml && grep -q '` + image + `' compose.yaml && podman compose pull && podman compose up -d`
 }
 
 var (
@@ -134,6 +178,9 @@ func removeIfThere(path string) error {
 type Detached struct {
 	ComposeFile string
 	EnvFile     string
+	Container   string
+	EnvLeft     bool
+	Differs     []string
 }
 
 type DetachOptions struct {
@@ -178,15 +225,9 @@ func (r *containerRT) detach(ctx context.Context, o DetachOptions) (Detached, er
 	if err != nil {
 		return out, err
 	}
-	if r.kind == engine.Podman {
-		q, err := envQuote(PodmanUpgradeCommand())
-		if err != nil {
-			return out, err
-		}
-		envData = append(envData, "FLUXER_UPGRADE_COMMAND="+q+"\n"...)
-	}
 	spec := ContainerSpec(r.inst, r.inst.State.Release, env)
 	compose := ComposeYAML(spec, r.inst.Project(), r.kind == engine.Podman)
+	out.Differs = releaseDiffers(spec, r.inst.Project(), r.kind == engine.Podman)
 	if _, err := r.push(ctx, e, set); err != nil {
 		return out, err
 	}
@@ -231,5 +272,162 @@ func (r *containerRT) detach(ctx context.Context, o DetachOptions) (Detached, er
 		return startAgain(err, true)
 	}
 	r.inst.State.Ejected = &instance.Ejected{At: time.Now().UTC(), Rexctl: o.Rexctl}
-	return out, saveState(r.inst)
+	if err := saveState(r.inst); err != nil {
+		return out, err
+	}
+	out.Container = composedName(ctx, p)
+	if out.Container != "" {
+		if err := e.ExecSingle(context.WithoutCancel(ctx), out.Container, engine.ExecOptions{}, "rm", "-f", containerEnvFile); err != nil {
+			out.EnvLeft = true
+		}
+	}
+	return out, nil
+}
+
+func ComposedContainer(inst *instance.Instance) string {
+	return inst.Project() + "-" + composeService + "-1"
+}
+
+func composedName(ctx context.Context, p *engine.Project) string {
+	cs, err := p.PS(ctx)
+	if err != nil {
+		return ""
+	}
+	for _, c := range cs {
+		if c.Service == composeService {
+			return c.Name
+		}
+	}
+	return ""
+}
+
+type HostCopy struct {
+	Dir   string
+	Names []string
+}
+
+func HostCopies(inst *instance.Instance) []HostCopy {
+	var out []HostCopy
+	for _, dir := range []string{instance.CertsDir, instance.CADir, instance.GeoIPDir} {
+		entries, err := os.ReadDir(inst.Path(dir))
+		if err != nil {
+			continue
+		}
+		var names []string
+		for _, ent := range entries {
+			if ent.Type().IsRegular() {
+				names = append(names, ent.Name())
+			}
+		}
+		if len(names) > 0 {
+			out = append(out, HostCopy{Dir: inst.Path(dir), Names: names})
+		}
+	}
+	return out
+}
+
+func TakeBack(ctx context.Context, r Runtime, out Detached) ([]string, error) {
+	c, ok := r.(*containerRT)
+	if !ok {
+		return nil, ErrUnsupported
+	}
+	e, err := c.engine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	eng, ok := e.(*engine.Engine)
+	if !ok {
+		return nil, ErrUnsupported
+	}
+	bg := context.WithoutCancel(ctx)
+	p, err := eng.LoadPublished(bg, engine.Spec{Name: c.inst.Project(), Dir: c.inst.Dir, Files: []string{out.ComposeFile}})
+	if err != nil {
+		return nil, err
+	}
+	res, err := p.DownReport(bg, false)
+	if err != nil {
+		return nil, err
+	}
+	c.inst.State.Ejected = nil
+	if err := saveState(c.inst); err != nil {
+		return res.Foreign, err
+	}
+	return res.Foreign, errors.Join(removeIfThere(out.ComposeFile), removeIfThere(out.EnvFile))
+}
+
+var ErrNotHandedOver = errors.New("runtime: compose.yaml no longer runs the volume rexctl handed over")
+
+type Undone struct {
+	Volume  string
+	Backup  string
+	Foreign []string
+	Renamed []string
+}
+
+func UndoHandOver(ctx context.Context, r Runtime, s *ui.Step, backupDir, oldDir string) (Undone, error) {
+	out := Undone{}
+	c, ok := r.(*containerRT)
+	if !ok {
+		return out, ErrUnsupported
+	}
+	e, err := c.engine(ctx)
+	if err != nil {
+		return out, err
+	}
+	eng, ok := e.(*engine.Engine)
+	if !ok {
+		return out, ErrUnsupported
+	}
+	out.Volume = VolumeName(c.inst)
+	file := c.inst.Path(ComposeFileName)
+	p, err := eng.LoadPublished(ctx, engine.Spec{Name: c.inst.Project(), Dir: c.inst.Dir, Files: []string{file}})
+	if err != nil {
+		return out, errors.Join(ErrNotHandedOver, err)
+	}
+	if !runsVolume(p, out.Volume) {
+		return out, ErrNotHandedOver
+	}
+	set, err := deploy.ReleaseSet(c.inst)
+	if err != nil {
+		return out, err
+	}
+	bg := context.WithoutCancel(ctx)
+	if err := p.Stop(bg); err != nil {
+		return out, err
+	}
+	if _, err := c.push(bg, e, set); err != nil {
+		return out, err
+	}
+	if out.Backup, err = (containerBackups{c}).Create(bg, s, BackupOptions{Reason: "undo", Dir: backupDir}); err != nil {
+		return out, err
+	}
+	res, err := p.DownReport(bg, false)
+	if err != nil {
+		return out, err
+	}
+	out.Foreign = res.ForeignOutside(oldDir)
+	for _, name := range []string{ComposeFileName, EnvFileName} {
+		path := c.inst.Path(name)
+		if err := os.Rename(path, path+".undone"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return out, err
+		}
+		out.Renamed = append(out.Renamed, name)
+	}
+	return out, nil
+}
+
+func runsVolume(p *engine.Project, volume string) bool {
+	svc, ok := p.Model.Services[composeService]
+	if !ok || len(p.Model.Services) != 1 || !strings.HasPrefix(svc.Image, ImageRepo+":") {
+		return false
+	}
+	for _, v := range svc.Volumes {
+		if v.Target != ContainerData {
+			continue
+		}
+		if vol, ok := p.Model.Volumes[v.Source]; ok && vol.Name == volume {
+			return true
+		}
+	}
+	return false
 }

@@ -51,9 +51,17 @@ const (
 
 var projectName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
+func ValidProject(name string) bool { return projectName.MatchString(name) }
+
 type Instance struct {
-	Dir   string
-	State *State
+	Dir    string
+	State  *State
+	staged *staging
+}
+
+type staging struct {
+	set   string
+	files string
 }
 
 var rootHome = func() (string, error) {
@@ -95,7 +103,7 @@ func fallback() (string, error) {
 }
 
 func present(dir string) bool {
-	return exists(filepath.Join(dir, StateDirName, StateFileName)) || isLegacy(dir)
+	return exists(filepath.Join(dir, StateDirName, StateFileName)) || Classify(dir) != KindNone
 }
 
 func Find(dir string) (*Instance, error) {
@@ -110,8 +118,8 @@ func FindRepairing(dir string, keys []string) (*Instance, error) {
 	i := &Instance{Dir: dir}
 	state, err := loadState(i.StatePath(), keys)
 	if errors.Is(err, fs.ErrNotExist) {
-		if isLegacy(dir) {
-			return nil, ErrLegacy
+		if ferr := folderError(dir, false); ferr != nil {
+			return nil, ferr
 		}
 		return nil, ErrNotFound
 	}
@@ -120,19 +128,6 @@ func FindRepairing(dir string, keys []string) (*Instance, error) {
 	}
 	i.State = state
 	return i, nil
-}
-
-func isLegacy(dir string) bool {
-	if exists(filepath.Join(dir, StateDirName, StateFileName)) || !exists(filepath.Join(dir, EnvFileName)) {
-		return false
-	}
-	for _, name := range defaultComposeNames {
-		if exists(filepath.Join(dir, name)) {
-			return true
-		}
-	}
-	env, _ := envfile.Load(filepath.Join(dir, EnvFileName))
-	return env != nil && env.Value("COMPOSE_FILE") != ""
 }
 
 func rootManaged(dir string) bool {
@@ -161,8 +156,8 @@ func Create(dir, project string) (*Instance, error) {
 	if exists(i.StatePath()) {
 		return nil, errExists
 	}
-	if isLegacy(dir) {
-		return nil, ErrLegacy
+	if ferr := folderError(dir, true); ferr != nil {
+		return nil, ferr
 	}
 	if exists(i.Path(EnvFileName)) {
 		return nil, errExists
@@ -233,6 +228,9 @@ func (i *Instance) Set() (*stack.Set, error) {
 	}
 	if release == "" {
 		return nil, ErrNoReleaseSet
+	}
+	if i.staged != nil {
+		return stack.LoadSet(i.staged.set)
 	}
 	set, err := stack.LoadSet(i.SetDir(release))
 	if errors.Is(err, fs.ErrNotExist) && FetchSet != nil {
@@ -405,7 +403,7 @@ func (i *Instance) MissingFiles() []string {
 }
 
 func (i *Instance) Save() error {
-	if i.State == nil {
+	if i.State == nil || i.staged != nil {
 		return fmt.Errorf("instance: nothing to save in %s", i.Dir)
 	}
 	i.State.UpdatedAt = time.Now().UTC().Truncate(time.Second)

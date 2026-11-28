@@ -28,6 +28,7 @@ import (
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/instance"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/migrate"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/native"
+	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/proxyconf"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/release"
 	rt "github.com/fluxerapp/fluxer/fluxer_rexctl/internal/runtime"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/settings"
@@ -74,7 +75,7 @@ func (t *moveBase) preflight(ctx context.Context, chosen map[string]string) erro
 		for i, v := range t.inst.State.Voice {
 			ids[i] = v.ID
 		}
-		return noNativeEquivalent(fmt.Sprintf("The voice servers %s run in %s on this machine, and they can't move with it.", ui.JoinAnd(ids), engineName(t.inst)), "Remove them with rexctl voice remove first.")
+		return noNativeEquivalent(fmt.Sprintf("The voice %s %s %s in %s on this machine and can't move with Fluxer.", oneOrMany(len(ids), "server", "servers"), ui.JoinAnd(ids), oneOrMany(len(ids), "runs", "run"), engineName(t.inst)), "Remove "+oneOrMany(len(ids), "it", "them")+" with rexctl voice remove first.")
 	}
 	if mode := chosen[settings.EdgeMode]; mode != "" && mode != settings.EdgeBundled {
 		if _, err := native.ProxyListen(chosen[settings.EdgeBind]); err != nil {
@@ -82,7 +83,7 @@ func (t *moveBase) preflight(ctx context.Context, chosen map[string]string) erro
 		}
 	}
 	entries, err := os.ReadDir(t.dir)
-	if err == nil && len(entries) > 0 {
+	if err == nil && slices.ContainsFunc(entries, func(e os.DirEntry) bool { return !undoLeft(t.inst, e.Name()) }) {
 		return ui.Refused(fmt.Sprintf("The folder for the moved instance, %s, already has files in it.", t.dir), "Pass --new-dir with an empty or new folder.")
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -94,6 +95,12 @@ func (t *moveBase) preflight(ctx context.Context, chosen map[string]string) erro
 		}
 	}
 	return nil
+}
+
+var undoLeftovers = []string{instance.BackupsDir, instance.CertsDir, instance.CADir, instance.CaddyDropInDir, proxyconf.Dir, rt.ComposeFileName + ".undone", rt.EnvFileName + ".undone"}
+
+func undoLeft(inst *instance.Instance, name string) bool {
+	return inst.State.UndoneVolume != "" && slices.Contains(undoLeftovers, name)
 }
 
 func volumePin(short string, def any, project string) bool {
@@ -128,7 +135,7 @@ func (t *moveBase) checkOldLayout(ctx context.Context) error {
 		return err
 	}
 	storage := slices.Contains(minimalModes(t.inst), migrate.OptStorage)
-	r := &customReview{project: t.inst.Project(), dir: t.inst.Dir, chosen: t.inst.State.Settings, stock: stock.Model, live: t.live.Model, storage: storage,
+	r := &customReview{project: t.inst.Project(), dir: t.inst.Dir, chosen: t.inst.State.Settings, stock: stock.Model, live: t.live.Model, storage: storage, handRun: t.inst.State.HandRun != nil,
 		stockWith: func(changes map[string]string) (*types.Project, error) {
 			p, err := composeModel(ctx, e, t.inst, merged(t.inst.State.Settings, changes))
 			if err != nil {
@@ -137,7 +144,7 @@ func (t *moveBase) checkOldLayout(ctx context.Context) error {
 			return p.Model, nil
 		}}
 	if err := r.read(custom); err != nil {
-		return ui.Wrap(err, fmt.Sprintf("rexctl can't read %s.", instance.CustomCompose), "Fix the file with rexctl config edit --compose, then try again.")
+		return ui.Wrap(err, fmt.Sprintf("rexctl can't read %s.", instance.CustomCompose), "Fix it "+customEditor(t.inst.State.HandRun != nil, t.inst.Dir)+", then try again.")
 	}
 	r.ports()
 	if err := r.refusal(); err != nil {
@@ -630,7 +637,8 @@ func (t *nativeTarget) Open(ctx context.Context, chosen map[string]string) (migr
 
 type containerTarget struct {
 	moveBase
-	engine engine.Kind
+	engine  engine.Kind
+	compose bool
 }
 
 func newContainerTarget(app *App, inst *instance.Instance, dir string, kind engine.Kind, dryRun bool) *containerTarget {
@@ -641,8 +649,19 @@ func (t *containerTarget) Preflight(ctx context.Context, chosen map[string]strin
 	if inst := t.inst; !t.dryRun && euid() != 0 && rootOwned(inst) {
 		return ui.Refused("Root manages this instance, so the move runs as root too.", "Run "+sudoAgain(inst.Dir)+".")
 	}
+	if err := undoneVolumeLeft(ctx, t.app, t.inst); err != nil {
+		return err
+	}
 	if err := t.preflight(ctx, chosen); err != nil {
 		return err
+	}
+	if t.compose {
+		if err := handOverRefusal(t.inst, true); err != nil {
+			return err
+		}
+		if err := settingsFitEnvFile(merged(t.inst.State.Settings, t.chosen)); err != nil {
+			return err
+		}
 	}
 	if !engineOnMachine(t.engine) {
 		return ui.Refused(fmt.Sprintf("%s isn't on this machine.", t.engine.Name()), fmt.Sprintf("Install %s, or pick the engine the instance runs on now with --to %s.", t.engine.Name(), cmpDir(t.inst.State.Engine.Kind, string(engine.Docker))))
@@ -775,6 +794,12 @@ func (t *containerTarget) Open(ctx context.Context, chosen map[string]string) (m
 	target, err := t.open(chosen)
 	if err != nil {
 		return nil, err
+	}
+	if t.compose {
+		target.State.MovedFrom.Then = instance.ThenCompose
+		if err := saveInstance(target); err != nil {
+			return nil, err
+		}
 	}
 	if e, err := t.app.Engine(ctx, t.inst); err == nil {
 		if err := rt.RemoveComposeUnit(ctx, t.inst, e); err != nil {

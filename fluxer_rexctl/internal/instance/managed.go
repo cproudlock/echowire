@@ -24,9 +24,9 @@ func (e *EjectedError) Error() string {
 
 func (e *EjectedError) Fix() string {
 	if e.Detached {
-		return "It runs from compose.yaml in " + e.Dir + ". Run " + e.Tool + " ps there to check it."
+		return "It runs from compose.yaml in " + e.Dir + ". Run " + e.Tool + " ps there to check it, or rexctl adopt to have rexctl run it again."
 	}
-	return "Install the last rexctl that has rexctl takeover from https://github.com/fluxerapp/fluxer/releases, take the instance over with it, then run rexctl upgrade, which offers the move."
+	return "Run rexctl migrate --to docker --dry-run in " + e.Dir + " to see the move."
 }
 
 func (e *EjectedError) Start() string {
@@ -47,6 +47,7 @@ type MovedError struct {
 	To        string
 	Release   string
 	CleanedUp bool
+	Composed  bool
 }
 
 func (e *MovedError) Error() string {
@@ -63,6 +64,8 @@ func (i *Instance) Moved() *MovedError {
 	moved := &MovedError{Dir: i.Dir, To: i.State.MovedTo}
 	if to, err := Find(i.State.MovedTo); err == nil {
 		moved.Release, moved.CleanedUp = to.State.Release, to.State.MovedFrom == nil
+	} else if Classify(i.State.MovedTo) == KindHandRunNew {
+		moved.CleanedUp, moved.Composed = true, true
 	}
 	return moved
 }

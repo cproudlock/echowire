@@ -252,6 +252,9 @@ func (a *App) InstanceRepairing(keys []string) (*instance.Instance, error) {
 		if legacyCompose(inst) && legacyCommandRefused(a.command) {
 			return nil, legacyRefusal()
 		}
+		if inst.State.HandRun != nil && !handRunCommandAllowed(a.command) {
+			return nil, ui.Refused(fmt.Sprintf("You set up Fluxer in %s by hand, and rexctl keeps its record there only for rexctl migrate.", dir), "Run rexctl migrate in that folder, or remove the record with rexctl migrate --forget.")
+		}
 		a.warnUnknown(inst)
 		if len(keys) == 0 {
 			a.saveRepaired(inst)
@@ -263,11 +266,11 @@ func (a *App) InstanceRepairing(keys []string) (*instance.Instance, error) {
 			return nil, ui.Refused(fmt.Sprintf("There's no Fluxer instance in %s, and there's one in %s.", dir, other), "Pass --dir "+shellWord(other)+" if you mean that one.")
 		}
 		if tool := handMadeFluxer(context.Background(), dir); tool != "" {
-			return nil, ui.Refused(fmt.Sprintf("There's no Fluxer instance from rexctl in %s. The Fluxer on this machine runs on %s without rexctl, and rexctl can't manage it.", dir, tool), "Keep managing it with the same "+strings.ToLower(tool)+" commands you set it up with.")
+			return nil, ui.Refused(fmt.Sprintf("There's no Fluxer instance from rexctl in %s. The Fluxer on this machine runs on %s without rexctl.", dir, tool), adoptFix(dir))
 		}
 		return nil, ui.Refused(fmt.Sprintf("There's no Fluxer instance in %s.", dir), "Run rexctl install, or pass --dir.")
 	case errors.Is(err, instance.ErrLegacy):
-		return nil, preRexctlRefusal(context.Background(), dir)
+		return nil, folderRefusal(dir, err)
 	case errors.Is(err, instance.ErrNewerState):
 		return nil, ui.Refused(fmt.Sprintf("A newer rexctl manages the instance in %s.", dir), "Download the latest rexctl, then try again.")
 	case errors.As(err, &se):
@@ -507,8 +510,13 @@ func (a *App) adminFor(inst *instance.Instance, t adminapi.Transport) *adminapi.
 			return
 		}
 		fix := "Run rexctl upgrade."
-		if inst.State != nil && inst.State.Ejected != nil {
-			fix = takeoverFixOffline
+		var ej *instance.EjectedError
+		if errors.As(inst.Managed(), &ej) {
+			if ej.Detached {
+				a.UI.Warn(fmt.Sprintf("You run Fluxer yourself from compose.yaml in %s. Upgrade it with the command on the admin panel's Updates page.", inst.Dir), "")
+				return
+			}
+			fix = ej.Fix()
 		}
 		a.UI.Warn(fmt.Sprintf("rexctl is %s and Fluxer is %s.", a.Version, apiVersion), fix)
 	}
@@ -730,6 +738,10 @@ func runThere(dir string, args ...string) string {
 }
 
 func movedRefusal(old *instance.Instance, moved *instance.MovedError) *ui.ExitError {
+	if moved.Composed {
+		fix := (&instance.EjectedError{Tool: instance.ComposeTool(old.State.Engine.Kind), Dir: moved.To, Detached: true}).Fix()
+		return &ui.ExitError{Code: ui.ExitRefused, Msg: moved.Error(), Fix: fix, Err: moved}
+	}
 	status, reachable := movedStatus(moved)
 	fix := "To manage it, run " + status + "."
 	if reachable && !moved.CleanedUp && !oneWayMove(old, moved.Release) {

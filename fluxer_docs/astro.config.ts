@@ -367,6 +367,7 @@ export default defineConfig({
 							label: 'Install',
 							items: [
 								'operator/docker',
+								'operator/compose',
 								'operator/linux',
 								'operator/linux-manual',
 								'operator/kubernetes',

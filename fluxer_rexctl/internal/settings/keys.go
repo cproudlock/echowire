@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/adminapi"
@@ -65,6 +66,9 @@ const (
 	HTTPSProxy      = "network.https_proxy"
 	NoProxy         = "network.no_proxy"
 	IPv6            = "network.ipv6"
+	NetworkAttach   = "network.attach"
+	NetworkAddress  = "network.address"
+	NetworkDefault  = "network.keep_default"
 	ssoPrivate      = "sso.allow_private_addresses"
 	SignedMedia     = "media.signed_attachments"
 	GeoIPDatabase   = "geoip.database"
@@ -75,8 +79,10 @@ const (
 	ImagesPrefix    = "images."
 	RustProcess     = "rust.process"
 	StorageBackend  = "storage.backend"
+	DataFolder      = "data.folder"
 	KVMode          = "kv.mode"
 	LiveKitEnabled  = "FLUXER_LIVEKIT_ENABLED"
+	UnfurlEnabled   = "FLUXER_UNFURL_ENABLED"
 	backupsSchedule = "backups.schedule"
 	BackupsBefore   = "backups.before_upgrade"
 )
@@ -224,6 +230,13 @@ func buildNamed() []Key {
 			Help: "Hosts the edge and the Rust services other than the app-proxy connect to without the proxy, separated by commas"},
 		{Name: IPv6, Type: "bool", Validate: validBool,
 			Help: "Whether Fluxer's network uses IPv6"},
+		{Name: NetworkAttach, Type: "network", Validate: validNetwork, Takes: "the name of a Docker or Podman network that already exists, like br0, or empty for the engine's default network",
+			Confirm: "rexctl creates Fluxer's container again on that network. Without network.keep_default, rexctl publishes no ports on this machine, and your proxy, voice and people connect to the container's own address on that network.",
+			Help:    "An existing Docker or Podman network for Fluxer's container, like a macvlan or ipvlan network, or empty for the engine's default network. Without network.keep_default, rexctl publishes no ports on this machine, and the HTTP, HTTPS and voice ports and the port in edge.bind are on the container's own address"},
+		{Name: NetworkAddress, Type: "ip", Validate: validIP, Takes: "an IP address in the subnet of network.attach, like 192.168.1.50, or empty to let the engine pick one",
+			Help: "A fixed IP address for Fluxer's container on network.attach, or empty to let the engine pick one"},
+		{Name: NetworkDefault, Type: "bool", Validate: validBool,
+			Help: "Whether Fluxer's container also stays on the engine's default network with network.attach, which keeps its ports published on this machine"},
 		{Name: ssoPrivate, Type: "bool", Vars: []string{"FLUXER_SSO_ALLOW_PRIVATE_ADDRESSES"}, Validate: validBool,
 			Help: "Whether single sign-on can use a provider on a private or local network address"},
 		{Name: SignedMedia, Type: "choice", Vars: []string{SignatureModeVar}, Options: []string{"off", "report", "enforce"}, Validate: oneOf("off", "report", "enforce"),
@@ -244,6 +257,9 @@ func buildNamed() []Key {
 		{Name: StorageBackend, Type: "choice", Vars: []string{"FLUXER_STORAGE_BACKEND"}, Options: []string{StorageS3, StorageFilesystem}, Validate: oneOf(StorageS3, StorageFilesystem), File: filesystemObjectOverlayFile,
 			Confirm: migrateConfirm,
 			Help:    "filesystem to keep uploaded files as plain files in a volume, or s3 for SeaweedFS or the object store set in storage.endpoint"},
+		{Name: DataFolder, Type: "folder", Validate: validFolder, Takes: "a full path to an empty folder on this machine, like /mnt/disk/fluxer, or empty for the container engine's volume",
+			Confirm: "rexctl stops Fluxer, copies its data to the new place, checks the copy and starts Fluxer there. The old copy stays until you delete it.",
+			Help:    "The folder on this machine that holds Fluxer's data in its container, or empty to keep it in a volume of the container engine"},
 		{Name: KVMode, Type: "choice", Vars: []string{"FLUXER_KV_MODE"}, Options: []string{KVStandalone, KVCluster, KVPostgres}, Validate: oneOf(KVStandalone, KVCluster, KVPostgres), File: kvPostgresOverlayFile,
 			Confirm: migrateConfirm,
 			Help:    "postgres to keep cache, rate limit and queue data in the database, standalone for one Valkey server, or cluster for a Redis-compatible cluster at FLUXER_KV_URL"},
@@ -373,6 +389,11 @@ func otherName(name, use string) error {
 		Fix:     fmt.Sprintf("Use rexctl config set %s instead.", use)}
 }
 
+func ReleaseReads(set *stack.Set, name string) bool {
+	k, ok := namedKey(name)
+	return ok && releaseReads(set, nil, k)
+}
+
 func releaseReads(set *stack.Set, custom []string, k Key) bool {
 	if k.File != "" && set.Catalog == nil {
 		if set.Files == nil {
@@ -432,6 +453,17 @@ func checkCombination(chosen map[string]string) error {
 var dockerOnlyVars = []string{"FLUXER_IMAGE_TAG", "FLUXER_REGISTRY", "FLUXER_REGISTRY_OWNER", "FLUXER_POSTGRES_SHM_SIZE", "FLUXER_WORKER_REPLICAS"}
 
 var dockerOnlySuffixes = []string{"_MEMORY_LIMIT", "_MEMORY_RESERVATION", "_HEALTHCHECK_INTERVAL", "_HEALTHCHECK_RETRIES", "_HEALTHCHECK_START_PERIOD"}
+
+var ContainerNetworkKeys = []string{NetworkAttach, NetworkAddress, NetworkDefault}
+
+func OwnNetwork(s map[string]string) bool {
+	return strings.TrimSpace(s[NetworkAttach]) != "" && !KeepDefault(s)
+}
+
+func KeepDefault(s map[string]string) bool {
+	on, _ := strconv.ParseBool(strings.TrimSpace(s[NetworkDefault]))
+	return on
+}
 
 func DockerOnly(name string) bool {
 	switch {

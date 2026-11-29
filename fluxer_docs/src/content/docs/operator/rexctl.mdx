@@ -27,6 +27,7 @@ Add `--help` to any command to see it there.
 | [`rexctl invites`](#rexctl-invites) | Manage invite links for new accounts. |
 | [`rexctl logs`](#rexctl-logs) | Show logs from your instance. |
 | [`rexctl migrate`](#rexctl-migrate) | Move an older instance to the current layout. |
+| [`rexctl move-folder`](#rexctl-move-folder) | Move your instance to another folder. |
 | [`rexctl postgres`](#rexctl-postgres) | Manage the PostgreSQL of a systemd install. |
 | [`rexctl proxy`](#rexctl-proxy) | Use your own proxy or tunnel in front of Fluxer. |
 | [`rexctl registration`](#rexctl-registration) | Choose who can create an account. |
@@ -182,9 +183,22 @@ Run `rexctl auto-upgrade test-notify`
 
 ## rexctl backup
 
-Back up your instance in one file that restores on this machine or a new one, with the database, search data and uploads that Fluxer stores itself. Fluxer pauses during the copy.
+Back up your instance in one file that restores on this machine or a new one, with the database, search data and uploads that Fluxer stores itself. Fluxer pauses during the copy. Pass `--skip` to leave parts out, such as uploads that an object store already backs up. The parts are database, uploads, search, valkey and nats, plus certificates for one container or systemd. A restore keeps what the instance has for each part a backup leaves out.
 
 Run `rexctl backup`
+
+```sh title="Examples"
+rexctl backup
+
+rexctl backup --skip uploads
+
+rexctl backup --skip uploads,search --skip nats
+```
+
+| Flag | Default | What it does |
+| --- | --- | --- |
+| `--skip stringArray` |  | Leave a part out of the backup: database, uploads, search, valkey, nats or certificates. Repeat it or pass a list with commas. |
+| `--without-uploads` |  | Leave uploads out, the same as passing uploads to `--skip`. |
 
 ### rexctl backup copy-to
 
@@ -204,7 +218,7 @@ rexctl backup copy-to backup@storage.example.org:/srv/fluxer chat.example.org-20
 
 ### rexctl backup keep
 
-Show or change how many backups rexctl keeps. After each backup, rexctl deletes the oldest ones beyond this number, except the backup that `rexctl rollback` needs and the newest backup with uploads. Pass `all` to keep every backup.
+Show or change how many backups rexctl keeps. After each backup, rexctl deletes the oldest ones beyond this number, except the backup that `rexctl rollback` needs and, for each part a backup can leave out, the newest backup that has it. Pass `all` to keep every backup.
 
 Run `rexctl backup keep [count|all]`
 
@@ -393,6 +407,52 @@ rexctl config get storage.secret_key --reveal
 | `--json` |  | Print JSON. |
 | `--reveal` |  | Print a secret rexctl keeps. |
 
+### rexctl config hosts
+
+List the host entries of Fluxer's container. A host entry gives a hostname an address inside the container, such as your own database server when DNS doesn't know it. Write each one as `name:address`, with an IPv4 or IPv6 address, or with host-gateway for this machine. rexctl recreates the container when you add or remove one.
+
+This works for an instance in one container. Under systemd, add the entries to `/etc/hosts` instead.
+
+Run `rexctl config hosts`
+
+```sh title="Examples"
+rexctl config hosts
+
+rexctl config hosts add postgres.example.com:192.0.2.10
+
+rexctl config hosts add auth.example.com:host-gateway
+
+rexctl config hosts remove postgres.example.com
+```
+
+| Flag | Default | What it does |
+| --- | --- | --- |
+| `--json` |  | Print JSON. |
+
+### rexctl config hosts add
+
+Add host entries to Fluxer's container, then recreate it. Write each one as `name:address`, with an IPv4 or IPv6 address, or with host-gateway for this machine.
+
+Run `rexctl config hosts add <name:address>...`
+
+```sh title="Examples"
+rexctl config hosts add postgres.example.com:fd00:30::129
+
+rexctl config hosts add auth.example.com:host-gateway
+```
+
+### rexctl config hosts remove
+
+Remove host entries from Fluxer's container, then recreate it. Pass a hostname to remove every entry for it, or `name:address` to remove one.
+
+Run `rexctl config hosts remove <name or name:address>...`
+
+```sh title="Examples"
+rexctl config hosts remove postgres.example.com
+
+rexctl config hosts remove postgres.example.com:192.0.2.10
+```
+
 ### rexctl config list
 
 List the settings people change most and the ones you changed, with their values, grouped into Network, Email, Voice, Storage, Accounts, Branding and Advanced.
@@ -449,6 +509,7 @@ rexctl config set storage.secret_key -
 
 | Flag | Default | What it does |
 | --- | --- | --- |
+| `--force` |  | Use a `data.folder` on NTFS, FUSE or a network share, which rexctl refuses otherwise. |
 | `--migrate-identities` |  | When `sso.issuer` changes, move SSO links to the new issuer. |
 | `--no-migrate-identities` |  | When `sso.issuer` changes, leave SSO links on the old issuer. |
 
@@ -466,7 +527,7 @@ rexctl config unset memory.profile disk.profile
 
 ## rexctl detach
 
-Writes `compose.yaml` and `fluxer.env` into the instance folder, starts Fluxer from them with `docker compose` and stops managing the instance. For an instance on the default ports, the files are the ones each Fluxer release publishes with the project name added. Your data stays in the same volume. Automatic upgrades stop, and a backup schedule moves into Fluxer, which keeps the backups in its volume.
+Writes `compose.yaml` and `fluxer.env` into the instance folder, starts Fluxer from them with `docker compose` and stops managing the instance. For an instance on the default ports, the files are the ones each Fluxer release publishes with the project name added. Your data stays in the same volume or data folder. Automatic upgrades stop, and a backup schedule moves into Fluxer, which keeps the backups with its data.
 
 Run `rexctl detach`
 
@@ -587,11 +648,15 @@ rexctl install --runtime docker --domain chat.example.com --behind-proxy --yes
 | `--bind string` | `127.0.0.1:8080` | Address your proxy or tunnel connects to. Implies `--behind-proxy`. |
 | `--boot-service string` |  | Start Fluxer when this machine starts (on or off). |
 | `--confirm string` |  | Your instance's domain, to confirm without a prompt. |
+| `--data-folder string` |  | Empty folder on this machine for Fluxer's data in its container, such as one on a second disk, instead of a volume of the container engine. |
 | `--domain string` |  | Domain or IP address people will use to open your instance, like `chat.example.com` or `203.0.113.7`, and without it `--yes` uses this machine's public IP address. |
 | `--dry-run` |  | Show what would happen without changing anything. |
+| `--force` |  | Use a `--data-folder` on NTFS, FUSE or a network share, which rexctl refuses otherwise. |
 | `--install-docker` | On | Install Docker if it's missing. Turn it off with `--install-docker=false`. |
 | `--memory-profile string` |  | Use small, medium or large on every start, without sizing Fluxer to this machine. |
 | `--name string` |  | Your instance's name. |
+| `--network string` |  | Existing Docker or Podman network for Fluxer's container, like a macvlan or ipvlan network. Fluxer then publishes no ports on this machine and is at the container's own address. |
+| `--network-address string` |  | Fixed IP address for Fluxer's container on `--network`. |
 | `--no-bundled-voice` |  | Run without the bundled LiveKit and use only voice servers you add later. |
 | `--no-start` |  | Write the files without starting Fluxer. |
 | `--open-firewall` | On | Open the ports Fluxer needs in ufw or firewalld. Turn it off with `--open-firewall=false`. |
@@ -708,14 +773,30 @@ Run `rexctl migrate`
 | --- | --- | --- |
 | `--clean-up` |  | Remove the old containers and volumes after a move, or the Valkey or SeaweedFS data a change left behind once a newer backup holds what replaced it. |
 | `--confirm string` |  | Your domain, to confirm `--clean-up` without a prompt. |
+| `--data-folder string` |  | The folder for Fluxer's data after a move to one container or to compose, or empty for a volume. Without it, data the old containers kept in folders on this machine moves to a new folder next to them. |
 | `--details` |  | Show the machine, versions, date and method behind the typical figures. |
 | `--dry-run` |  | Show what each change saves and removes without changing anything. |
+| `--force` |  | Use a `--data-folder` on NTFS, FUSE or a network share, which rexctl refuses otherwise. |
 | `--forget` |  | Remove rexctl's record from a folder you set up by hand, while no move from it is open. |
-| `--migrate string` |  | The changes to make as a comma-separated list of `docker`, `kv`, `rust` or `storage`. |
+| `--migrate string` |  | The changes to make as a comma-separated list of `docker`, `kv`, `rust` or `storage`. On one container, s3 moves uploads to an S3-compatible store and files moves them back to plain files. |
 | `--new-dir string` |  | The folder for the moved instance, with `--to`. |
+| `--old-authority` |  | After a move that started Fluxer with a new local certificate authority, bring back the one the old containers used, until `--clean-up`. |
 | `--open-writes` |  | Let people upload again after the move off SeaweedFS. rexctl can't move the files back after this. |
+| `--set stringArray` |  | A setting for the object store with `--migrate s3`, as setting=value. Pass - as the value to type a secret or give it on stdin. |
 | `--to string` |  | Move an instance in the older layout to docker, podman, compose or systemd, or the voice servers of a voice machine to docker, podman or systemd. |
-| `--undo string` |  | Go back from a change `rexctl migrate` made. On its own it undoes the move to the new layout. Pass `kv`, or `storage` until you open writes. |
+| `--undo string` |  | Go back from a change `rexctl migrate` made. On its own it undoes the move to the new layout. Pass kv, storage until you open writes, or s3 or files until `--clean-up` after a move of the uploads. |
+
+## rexctl move-folder
+
+Stop Fluxer, move its folder to the one you pass and start it from there. rexctl updates every place that has the old folder, such as its list of instances, the timers for scheduled backups and automatic upgrades, and other instances that go through this one. If Fluxer doesn't start from the new folder, rexctl moves everything back. The new folder must be missing or empty, or be the folder this instance moved from with `rexctl migrate`. This works for an instance that runs in one container.
+
+Run `rexctl move-folder <folder>`
+
+```sh title="Examples"
+rexctl move-folder /opt/fluxer
+
+rexctl move-folder /srv/fluxer --dir /opt/fluxer-container
+```
 
 ## rexctl postgres
 
@@ -868,7 +949,7 @@ rexctl restart web gateway
 
 ## rexctl restore
 
-Restore your instance from a backup. This works on a new machine too. Copy the backup file there and run this command. Without a file, rexctl lists your backups to pick from. Before it replaces an instance, rexctl backs it up first. A backup without uploads restores only on the instance it was made for, and the uploads there stay as they are. A backup from containers restores into a systemd service and the other way round. Pass `--runtime systemd` to set up the new instance as a systemd service.
+Restore your instance from a backup. This works on a new machine too. Copy the backup file there and run this command. Without a file, rexctl lists your backups to pick from. Before it replaces an instance, rexctl backs it up first. Parts that a backup leaves out stay as they are on this instance, or start empty on a new one. A backup that an upgrade made without uploads restores only on the instance it was made for. A backup from containers restores into a systemd service and the other way round. A backup from the older layout with Valkey and SeaweedFS restores into one container or a systemd service too. rexctl starts them from the backup in short-lived containers and moves their data into the new layout on the way in. Pass `--runtime systemd` to set up the new instance as a systemd service.
 
 Run `rexctl restore [file]`
 
@@ -884,6 +965,7 @@ rexctl restore /mnt/backups/fluxer.tar.zst --confirm chat.example.org
 | --- | --- | --- |
 | `--age-identity string` |  | Age key file that decrypts a backup ending in .age. |
 | `--confirm string` |  | Your instance's domain, to confirm without a prompt. |
+| `--dry-run` |  | Show what the restore would do without changing anything. |
 | `--no-safety-backup` |  | Don't back up the current instance before replacing it. |
 | `--runtime string` |  | Run a new instance from the backup as a systemd service (systemd). |
 
@@ -1293,6 +1375,7 @@ Run `rexctl voice join <domain> [token]`
 | `--no-edge` |  | Start no edge and publish the server's HTTP port for your own proxy. |
 | `--no-firewall` |  | Leave the firewall on this machine alone. |
 | `--no-ipv6` |  | Give clients only the IPv4 address, even when this machine has IPv6. |
+| `--proxy-from string` |  | Addresses or ranges your proxy connects from, or private for any private address. rexctl opens the HTTP port to them in ufw or firewalld, with `--http-bind`. |
 | `--region string` |  | Existing voice region for the server. |
 | `--runtime string` |  | Where the voice server runs, systemd, docker or podman (default systemd on Debian or Ubuntu as root, otherwise a container). |
 | `--soft-limit int` |  | Connections above which placement prefers another server. |

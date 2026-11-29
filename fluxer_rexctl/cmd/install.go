@@ -42,6 +42,10 @@ type installFlags struct {
 	ProxyFrom     string
 	VoiceIP       string
 	MemoryProfile string
+	DataFolder    string
+	Network       string
+	NetworkIP     string
+	Force         bool
 	InstallDocker bool
 	OpenFirewall  bool
 	SetupPodman   bool
@@ -133,6 +137,10 @@ func newInstallCmd(app *App) *cobra.Command {
 	fl.StringVar(&f.ProxyFrom, "proxy-from", "", "addresses or ranges your proxy on another machine connects from, or private for any private address, with --proxy remote")
 	fl.StringVar(&f.VoiceIP, "voice-ip", "", "public IP address for voice and video (found automatically)")
 	fl.StringVar(&f.MemoryProfile, "memory-profile", "", "use small, medium or large on every start, without sizing Fluxer to this machine")
+	fl.StringVar(&f.DataFolder, "data-folder", "", "empty folder on this machine for Fluxer's data in its container, such as one on a second disk, instead of a volume of the container engine")
+	fl.StringVar(&f.Network, "network", "", "existing Docker or Podman network for Fluxer's container, like a macvlan or ipvlan network. Fluxer then publishes no ports on this machine and is at the container's own address")
+	fl.StringVar(&f.NetworkIP, "network-address", "", "fixed IP address for Fluxer's container on --network")
+	fl.BoolVar(&f.Force, "force", false, "use a --data-folder on NTFS, FUSE or a network share, which rexctl refuses otherwise")
 	fl.BoolVar(&f.InstallDocker, "install-docker", true, "install Docker if it's missing")
 	fl.BoolVar(&f.OpenFirewall, "open-firewall", true, "open the ports Fluxer needs in ufw or firewalld")
 	fl.BoolVar(&f.SetupPodman, "setup-podman", true, "start Podman's API socket and start Fluxer with the machine")
@@ -509,6 +517,15 @@ func validateInstallFlags(app *App, c *cobra.Command, f *installFlags) error {
 	default:
 		return ui.Usage("Pass --memory-profile small, medium or large.")
 	}
+	if err := validDataFolder(f.DataFolder); err != nil {
+		return err
+	}
+	if f.Force && f.DataFolder == "" {
+		return ui.Usage("Pass --force only with --data-folder.")
+	}
+	if err := validNetworkFlags(f); err != nil {
+		return err
+	}
 	if f.SetupWhere != "" && f.SetupWhere != "terminal" && f.SetupWhere != "browser" {
 		return ui.Usage("Pass --setup terminal or --setup browser.")
 	}
@@ -738,4 +755,31 @@ func (in *installer) resume(ctx context.Context, inst *instance.Instance) error 
 		return err
 	}
 	return in.app.Locked(ctx, inst, func() error { return in.run(ctx) })
+}
+
+func validNetworkFlags(f *installFlags) error {
+	if f.NetworkIP != "" && f.Network == "" {
+		return ui.Usage("Pass --network-address only with --network.")
+	}
+	for _, fl := range [][3]string{{"--network", settings.NetworkAttach, f.Network}, {"--network-address", settings.NetworkAddress, f.NetworkIP}} {
+		k, ok := settingKey(fl[1])
+		if !ok || fl[2] == "" {
+			continue
+		}
+		if err := k.Validate(fl[2]); err != nil {
+			return ui.Usage(fl[0] + " can't be " + fl[2] + ". " + err.Error())
+		}
+	}
+	return nil
+}
+
+func validDataFolder(dir string) error {
+	k, ok := settingKey(settings.DataFolder)
+	if !ok || dir == "" {
+		return nil
+	}
+	if err := k.Validate(dir); err != nil {
+		return ui.Usage("--data-folder can't be " + dir + ". " + err.Error())
+	}
+	return nil
 }

@@ -93,6 +93,7 @@ type AutoUpgradeState struct {
 	Ran           bool
 	ExitCode      int
 	Running       bool
+	OtherDir      string
 }
 
 func (a AutoUpgrade) name() string { return a.Project + "-upgrade" }
@@ -106,6 +107,19 @@ func (a AutoUpgrade) backupName() string { return a.Project + "-backup" }
 func (a AutoUpgrade) BackupServiceName() string { return a.backupName() + ".service" }
 
 func (a AutoUpgrade) BackupTimerName() string { return a.backupName() + ".timer" }
+
+func (a AutoUpgrade) Scopes() []AutoUpgrade {
+	if a.Scheduler != Systemd {
+		return []AutoUpgrade{a}
+	}
+	other := a
+	other.Rootless = !a.Rootless
+	return []AutoUpgrade{a, other}
+}
+
+func (a AutoUpgrade) SameFiles(b AutoUpgrade) bool {
+	return a.Scheduler == b.Scheduler && a.Project == b.Project && (a.Scheduler != Systemd || a.Rootless == b.Rootless)
+}
 
 func (a AutoUpgrade) BackupLog() string { return filepath.Join(filepath.Dir(a.Log), fullBackupLog) }
 
@@ -529,6 +543,9 @@ func InstallAutoUpgrade(ctx context.Context, a AutoUpgrade) error {
 
 func installUnits(ctx context.Context, a AutoUpgrade, paths []string, data [][]byte, timer string) error {
 	userScope := a.Scheduler == Systemd && a.Rootless
+	if a.Scheduler == Systemd && unitsReadOnly(a.Rootless) {
+		return ErrReadOnlyUnits
+	}
 	changed := false
 	for i, p := range paths {
 		c, err := writeHostFile(ctx, userScope, p, data[i])
@@ -576,17 +593,15 @@ func RemoveAutoUpgrade(ctx context.Context, a AutoUpgrade) (bool, error) {
 }
 
 func removeUnits(ctx context.Context, a AutoUpgrade, paths []string, timer string) (bool, error) {
-	var found []string
-	for _, p := range paths {
-		if _, err := os.Stat(p); err == nil {
-			found = append(found, p)
-		}
-	}
+	found := present(paths)
 	if len(found) == 0 {
 		return false, nil
 	}
 	if a.Scheduler == Cron {
 		return true, removeHostFiles(ctx, false, found...)
+	}
+	if unitsReadOnly(a.Rootless) {
+		return false, ErrReadOnlyUnits
 	}
 	if unitIs(ctx, a.Rootless, timer, "enabled") || unitIs(ctx, a.Rootless, timer, "active") {
 		if err := systemctlRun(ctx, a.Rootless, "disable", "--now", timer); err != nil {
@@ -629,6 +644,7 @@ func CheckAutoUpgrade(ctx context.Context, a AutoUpgrade, now time.Time) (AutoUp
 	if a.Scheduler == Cron {
 		s.Day, s.At = cronSchedule(data)
 		s.Backup = serviceBackup(data)
+		s.OtherDir = otherDir(data, a.Dir)
 		if next, ok := nextRunOf(now, s.Day, s.At); ok {
 			s.Next = next.Format(systemdTimeLayout)
 		}
@@ -646,6 +662,7 @@ func CheckAutoUpgrade(ctx context.Context, a AutoUpgrade, now time.Time) (AutoUp
 	s.Backup = backupFull
 	if service, err := os.ReadFile(paths[0]); err == nil {
 		s.Backup = serviceBackup(service)
+		s.OtherDir = otherDir(service, a.Dir)
 	}
 	t := systemctlShow(ctx, a.Rootless, a.TimerName(), "NextElapseUSecRealtime", "LastTriggerUSec")
 	s.Next, s.Last = t["NextElapseUSecRealtime"], t["LastTriggerUSec"]
@@ -774,6 +791,63 @@ func serviceBackup(data []byte) string {
 		}
 	}
 	return backupFull
+}
+
+func otherDir(data []byte, dir string) string {
+	got := unitDirArg(data)
+	if got == "" || filepath.Clean(got) == filepath.Clean(dir) {
+		return ""
+	}
+	return got
+}
+
+func unitDirArg(data []byte) string {
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "ExecStartPre=") || strings.HasPrefix(line, "ExecStopPost=") {
+			continue
+		}
+		if _, rest, ok := strings.Cut(line, " --dir "); ok && rest != "" {
+			return dirWord(rest)
+		}
+	}
+	return ""
+}
+
+func dirWord(s string) string {
+	cron := s[0] == '\''
+	var b strings.Builder
+	quote := byte(0)
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case quote == '\'' && c == '\'':
+			quote = 0
+		case quote == '\'':
+			b.WriteByte(c)
+		case quote == '"' && c == '"':
+			quote = 0
+		case c == '\\' && i+1 < len(s):
+			i++
+			b.WriteByte(s[i])
+		case quote == '"':
+			b.WriteByte(c)
+		case c == '"' || c == '\'':
+			quote = c
+		case c == ' ' || c == '\t' || c == '>':
+			return unescapeDir(b.String(), cron)
+		default:
+			b.WriteByte(c)
+		}
+	}
+	return unescapeDir(b.String(), cron)
+}
+
+func unescapeDir(s string, cron bool) string {
+	if cron {
+		return strings.ReplaceAll(s, `\%`, "%")
+	}
+	return strings.NewReplacer("%%", "%", "$$", "$").Replace(s)
 }
 
 func cronExit(log string) (bool, int) {

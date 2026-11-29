@@ -9,6 +9,8 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"path"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -61,6 +63,34 @@ func validTrustedProxies(v string) error {
 			continue
 		}
 		return fmt.Errorf("%s is not an IP address or range. Use addresses or ranges such as 10.0.0.0/8, or private_ranges.", entry)
+	}
+	return nil
+}
+
+func validFolder(v string) error {
+	switch {
+	case v == "":
+		return nil
+	case strings.ContainsAny(v, ":,\r\n\x00"):
+		return errors.New("Use a folder path without colons, commas or line breaks.")
+	case !strings.HasPrefix(v, "/"), path.Clean(v) != v:
+		return errors.New("Use a full path that starts with /, like /mnt/disk/fluxer, with no trailing slash.")
+	case v == "/":
+		return errors.New("Use a folder of its own, like /mnt/disk/fluxer, not /.")
+	}
+	return nil
+}
+
+var networkName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
+
+func validNetwork(v string) error {
+	switch {
+	case v == "":
+		return nil
+	case !networkName.MatchString(v):
+		return errors.New("Use the name of a network, like br0, as docker network ls shows it.")
+	case v == "host" || v == "none":
+		return errors.New("Use a network that gives Fluxer's container its own address, like a bridge, macvlan or ipvlan network.")
 	}
 	return nil
 }

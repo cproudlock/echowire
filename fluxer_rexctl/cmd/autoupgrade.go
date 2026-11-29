@@ -11,8 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -20,6 +18,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/backup"
+	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/checks"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/engine"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/host"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/instance"
@@ -29,7 +28,6 @@ import (
 )
 
 const (
-	autoUpgradeLog     = "auto-upgrade.log"
 	autoUpgradeDefault = "04:00"
 	notifyTimeout      = 15 * time.Second
 	uploadsBackupAge   = 35 * 24 * time.Hour
@@ -48,6 +46,7 @@ type autoUpgradeJSON struct {
 	Running    bool   `json:"running"`
 	Notify     string `json:"notify,omitempty"`
 	Log        string `json:"log,omitempty"`
+	OtherDir   string `json:"other_dir,omitempty"`
 }
 
 type upgradeNotice struct {
@@ -156,46 +155,21 @@ func runAutoUpgradeTestNotify(ctx context.Context, app *App) error {
 	return nil
 }
 
-func autoUpgradeFor(inst *instance.Instance, e *engine.Engine) (host.AutoUpgrade, error) {
-	bin, err := host.RunningBinary()
-	if err != nil {
-		return host.AutoUpgrade{}, err
-	}
-	dir, err := filepath.Abs(inst.Dir)
-	if err != nil {
-		return host.AutoUpgrade{}, err
-	}
-	a := host.AutoUpgrade{
-		Scheduler: host.UpgradeScheduler(),
-		Project:   inst.Project(),
-		Unit:      bootUnitName(inst),
-		Domain:    inst.Domain(),
-		Dir:       dir,
-		Binary:    bin,
-		Rootless:  runtime.GOOS == "linux" && os.Geteuid() != 0,
-		Log:       filepath.Join(dir, instance.StateDirName, autoUpgradeLog),
-	}
-	if e != nil {
-		a.Podman, a.Rootless = e.Kind == engine.Podman, e.Rootless
-	}
-	return a, nil
-}
-
 func autoUpgradeScope(ctx context.Context, app *App, inst *instance.Instance, need bool) ([]host.AutoUpgrade, error) {
 	if rt.KindOf(inst) == rt.Native {
-		a, err := autoUpgradeFor(inst, nil)
+		a, err := checks.AutoUpgradeFor(inst, nil)
 		return []host.AutoUpgrade{a}, err
 	}
 	e, err := app.anyEngine(ctx, inst)
 	if err == nil {
-		a, err := autoUpgradeFor(inst, e)
+		a, err := checks.AutoUpgradeFor(inst, e)
 		return []host.AutoUpgrade{a}, err
 	}
 	if need {
 		return nil, err
 	}
 	app.UI.Detail("%v", err)
-	a, ferr := autoUpgradeFor(inst, nil)
+	a, ferr := checks.AutoUpgradeFor(inst, nil)
 	if ferr != nil {
 		return nil, ferr
 	}
@@ -314,8 +288,9 @@ func runAutoUpgradeOn(ctx context.Context, app *App, c *cobra.Command, o autoUpg
 	}
 	day, at, full := "", autoUpgradeDefault, ""
 	policy := backupPolicy(inst, &upgradeFlags{})
-	if cur, err := host.CheckAutoUpgrade(ctx, a, time.Now()); err == nil && cur.On {
-		day, at = a.Requested(cur.Day, cur.At)
+	stale := staleUpgradeUnits(ctx, a)
+	if cur, was, ok := currentUpgrade(ctx, a, stale); ok {
+		day, at = was.Requested(cur.Day, cur.At)
 		full = cur.FullBackup
 		if _, set := inst.State.Settings[settings.BackupsBefore]; !set && parsePolicy(cur.Backup) == nil {
 			policy = cur.Backup
@@ -389,8 +364,18 @@ func runAutoUpgradeOn(ctx context.Context, app *App, c *cobra.Command, o autoUpg
 	}
 	a.At, a.Day, a.FullBackup = at, day, fullBackup
 	return app.Locked(ctx, inst, func() error {
-		if err := host.InstallAutoUpgrade(ctx, a); err != nil {
+		err := host.InstallAutoUpgrade(ctx, a)
+		byHand := errors.Is(err, host.ErrReadOnlyUnits)
+		switch {
+		case byHand:
+			if err := upgradeTimersByHand(app, inst, a); err != nil {
+				return err
+			}
+		case err != nil:
 			return schedulerError(err, "Couldn't turn on automatic upgrades.", "rexctl auto-upgrade on", inst.Dir)
+		default:
+			delete(inst.State.TimersNeeded, instance.TimersUpgrade)
+			removeStaleUpgrades(ctx, app, stale)
 		}
 		if !inst.State.IsVoice() {
 			if inst.State.Settings == nil {
@@ -405,6 +390,9 @@ func runAutoUpgradeOn(ctx context.Context, app *App, c *cobra.Command, o autoUpg
 		inst.State.NotifyURL = notify
 		if err := saveInstance(inst); err != nil {
 			return err
+		}
+		if byHand {
+			return nil
 		}
 		startDay, start, err := a.Start()
 		if err != nil {
@@ -469,8 +457,15 @@ func runAutoUpgradeOff(ctx context.Context, app *App) error {
 			}
 			removed = removed || done
 		}
-		if inst.State.NotifyURL != "" {
+		if len(scopes) > 0 && scopes[0].Scheduler != "" {
+			stale := staleUpgradeUnits(ctx, scopes[0])
+			removeStaleUpgrades(ctx, app, stale)
+			removed = removed || len(stale) > 0
+		}
+		_, wanted := inst.State.TimersNeeded[instance.TimersUpgrade]
+		if inst.State.NotifyURL != "" || wanted {
 			inst.State.NotifyURL = ""
+			delete(inst.State.TimersNeeded, instance.TimersUpgrade)
 			if err := saveInstance(inst); err != nil {
 				return err
 			}
@@ -484,8 +479,43 @@ func runAutoUpgradeOff(ctx context.Context, app *App) error {
 	})
 }
 
+func staleUpgradeUnits(ctx context.Context, a host.AutoUpgrade) []host.AutoUpgrade {
+	var out []host.AutoUpgrade
+	for _, cand := range a.Scopes() {
+		if cand.SameFiles(a) {
+			continue
+		}
+		if st, err := host.CheckAutoUpgrade(ctx, cand, time.Now()); err == nil && st.On && st.OtherDir != "" && checks.LeftFolder(st.OtherDir) {
+			out = append(out, cand)
+		}
+	}
+	return out
+}
+
+func currentUpgrade(ctx context.Context, a host.AutoUpgrade, stale []host.AutoUpgrade) (host.AutoUpgradeState, host.AutoUpgrade, bool) {
+	for _, cand := range append([]host.AutoUpgrade{a}, stale...) {
+		cur, err := host.CheckAutoUpgrade(ctx, cand, time.Now())
+		if err != nil || !cur.On {
+			continue
+		}
+		if cur.OtherDir != "" {
+			cand.Dir = cur.OtherDir
+		}
+		return cur, cand, true
+	}
+	return host.AutoUpgradeState{}, a, false
+}
+
+func removeStaleUpgrades(ctx context.Context, app *App, stale []host.AutoUpgrade) {
+	for _, a := range stale {
+		if _, err := host.RemoveAutoUpgrade(ctx, a); err != nil {
+			app.UI.Detail("removing the automatic upgrade timer for another folder: %v", err)
+		}
+	}
+}
+
 func removeAutoUpgrade(ctx context.Context, inst *instance.Instance, e *engine.Engine) (bool, error) {
-	a, err := autoUpgradeFor(inst, e)
+	a, err := checks.AutoUpgradeFor(inst, e)
 	if err != nil || a.Scheduler == "" {
 		return false, err
 	}
@@ -506,6 +536,9 @@ func rootBinary(binary, dir string) error {
 func schedulerError(err error, msg, command, dir string) error {
 	if errors.Is(err, host.ErrNeedsRoot) {
 		return ui.Refused(msg+" This needs root, and this machine has no sudo.", "Run "+rootAgain(dir)+" as root.")
+	}
+	if errors.Is(err, host.ErrReadOnlyUnits) {
+		return ui.Refused(msg+" The timers are in "+host.SystemUnitDir()+", which is read-only on this machine.", readOnlyTimersFix())
 	}
 	return ui.Wrap(err, msg, "Run "+command+" --verbose to see why.")
 }
@@ -543,6 +576,13 @@ func runAutoUpgradeShow(ctx context.Context, app *App) error {
 }
 
 func showAutoUpgrade(app *App, inst *instance.Instance, a host.AutoUpgrade, s host.AutoUpgradeState, now time.Time) error {
+	if s.On && s.OtherDir != "" {
+		if app.Flags.JSON {
+			return app.UI.JSON(autoUpgradeJSON{OtherDir: s.OtherDir})
+		}
+		app.UI.Warn(fmt.Sprintf("Automatic upgrades are off for this folder. The timer on this machine runs rexctl for %s instead.", s.OtherDir), "Run rexctl auto-upgrade on, or rexctl doctor --fix, to make it upgrade "+inst.Dir+".")
+		return nil
+	}
 	out := autoUpgradeJSON{On: s.On}
 	policy := backupPolicy(inst, &upgradeFlags{})
 	if s.Backup == backup.ScopeWithoutUploads {
@@ -776,4 +816,51 @@ func postNotice(ctx context.Context, rawURL string, n upgradeNotice) error {
 		return fmt.Errorf("notify: status %d", resp.StatusCode)
 	}
 	return nil
+}
+
+func upgradeTimersByHand(app *App, inst *instance.Instance, a host.AutoUpgrade) error {
+	units, err := a.UnitFiles()
+	if err != nil {
+		return err
+	}
+	return timersByHand(app, inst, instance.TimersUpgrade, "automatic upgrades", units)
+}
+
+func timersByHand(app *App, inst *instance.Instance, kind, what string, units []host.UnitFile) error {
+	config, title := host.UnitText(units), "Units"
+	fix := "Add these units to " + host.SystemUnitDir() + " through whatever manages it on this machine."
+	if host.NixOS() {
+		config, title = host.NixConfig(units), "configuration.nix"
+		fix = "Add these lines inside the outer braces of /etc/nixos/configuration.nix, then run sudo nixos-rebuild switch."
+	}
+	if _, elsewhere := host.TimersOnMachine(host.Timers(units), host.UnitRuns(units)); elsewhere {
+		fix = "Put these units in place of the matching ones in " + host.SystemUnitDir() + ", through whatever manages it on this machine."
+		if host.NixOS() {
+			fix = "Put these lines in place of the matching systemd lines in /etc/nixos/configuration.nix, then run sudo nixos-rebuild switch."
+		}
+	}
+	if inst.State.TimersNeeded == nil {
+		inst.State.TimersNeeded = map[string]instance.Timers{}
+	}
+	inst.State.TimersNeeded[kind] = instance.Timers{Names: host.Timers(units), Runs: host.UnitRuns(units), Config: config}
+	if err := saveInstance(inst); err != nil {
+		return err
+	}
+	app.UI.Warn(fmt.Sprintf("rexctl can't add the timers for %s, because %s is read-only on this machine.", what, host.SystemUnitDir()), fix+" rexctl doctor --verbose shows them again.")
+	app.UI.Code(ui.CodeBlock{Title: title, Text: config})
+	return nil
+}
+
+func timersLeftFix(err error) string {
+	if errors.Is(err, host.ErrReadOnlyUnits) {
+		return readOnlyTimersFix()
+	}
+	return ""
+}
+
+func readOnlyTimersFix() string {
+	if host.NixOS() {
+		return "Change them in /etc/nixos/configuration.nix, then run sudo nixos-rebuild switch."
+	}
+	return "Change them through whatever manages " + host.SystemUnitDir() + " on this machine."
 }

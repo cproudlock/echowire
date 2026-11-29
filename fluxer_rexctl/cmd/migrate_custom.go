@@ -31,16 +31,18 @@ type customProblem struct {
 }
 
 type customReview struct {
-	project   string
-	dir       string
-	chosen    map[string]string
-	stock     *types.Project
-	live      *types.Project
-	stockWith func(map[string]string) (*types.Project, error)
-	storage   bool
-	handRun   bool
-	problems  []customProblem
-	portsLine int
+	project    string
+	dir        string
+	chosen     map[string]string
+	stock      *types.Project
+	live       *types.Project
+	stockWith  func(map[string]string) (*types.Project, error)
+	storage    bool
+	handRun    bool
+	problems   []customProblem
+	portsLine  int
+	stockCaddy []byte
+	hosts      []string
 }
 
 func (r *customReview) add(line int, where, fix string) {
@@ -131,8 +133,8 @@ func (r *customReview) volumePins(v *yaml.Node) {
 			continue
 		}
 		fix := "the new layout has no volume called " + k.Value + ". Remove it."
-		if _, ok := stack.DataMounts[k.Value]; ok {
-			fix = "the move reads this volume only as " + r.project + "_" + k.Value + ". Keep just external: true and that name, or remove it."
+		if oldVolume(k.Value) {
+			fix = "the move takes this volume over only as " + r.project + "_" + k.Value + " with just external: true and that name, or as a local volume with type: none, o: bind and the full path of a folder as device. Change it to one of those, or remove it."
 		}
 		r.add(k.Line, "volumes."+k.Value, fix)
 	}
@@ -162,6 +164,8 @@ func (r *customReview) services(v *yaml.Node) {
 				r.serviceVolumes(name, where, field)
 			case k.Value == "ports" && name == "edge":
 				r.portsLine = k.Line
+			case k.Value == "extra_hosts":
+				r.extraHosts(where, field)
 			case k.Value == "environment":
 				r.add(k.Line, where, "the new layout runs every part of Fluxer with one set of settings. Set these "+r.setVia()+", then remove them here.")
 			default:
@@ -248,10 +252,10 @@ func (r *customReview) mountProblem(svc, src, dst string, ro bool) string {
 	case r.stockMount(svc, src, dst, bind):
 		return ""
 	case svc == "edge" && dst == caddyfileTarget && bind:
-		if r.stockCaddyfile(src) {
+		if r.stockCaddyfile(src) || !r.fileAt(src) || r.dropIns() {
 			return ""
 		}
-		return "the new layout writes its own Caddy configuration. Put what you added to " + src + " in a .caddy file in " + instance.CaddyDropInDir + ", then remove the line."
+		return "the new layout writes its own Caddyfile and leaves this line out. Keep the line, and put only the directives you added to " + src + " in a .caddy file in " + instance.CaddyDropInDir + "."
 	case (svc == "api" || svc == "worker") && bind && ro && geoIPUnder(r.geoIPPath(), dst):
 		return ""
 	case (svc == "api" || svc == "worker") && bind && ro:
@@ -285,22 +289,22 @@ func (r *customReview) stockMount(svc, src, dst string, bind bool) bool {
 const caddyfileTarget = "/etc/caddy/Caddyfile"
 
 func (r *customReview) stockCaddyfile(src string) bool {
-	s, ok := modelService(r.stock, "edge")
-	if !ok {
+	own, err := os.ReadFile(r.hostPath(src))
+	if err != nil || r.stockCaddy == nil {
 		return false
 	}
-	for _, v := range s.Volumes {
-		if v.Target != caddyfileTarget || v.Type != types.VolumeTypeBind {
-			continue
-		}
-		stock, err := os.ReadFile(v.Source)
-		if err != nil {
-			return false
-		}
-		own, err := os.ReadFile(r.hostPath(src))
-		return err == nil && bytes.Equal(own, stock)
-	}
-	return false
+	own = stack.Plain(stack.Caddyfile, bytes.ReplaceAll(own, []byte("\r\n"), []byte("\n")))
+	return bytes.Equal(own, r.stockCaddy)
+}
+
+func (r *customReview) fileAt(src string) bool {
+	info, err := os.Stat(r.hostPath(src))
+	return err == nil && info.Mode().IsRegular()
+}
+
+func (r *customReview) dropIns() bool {
+	found, _ := filepath.Glob(filepath.Join(r.dir, instance.CaddyDropInDir, "*.caddy"))
+	return len(found) > 0
 }
 
 func (r *customReview) geoIPPath() string {

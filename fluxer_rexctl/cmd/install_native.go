@@ -25,11 +25,14 @@ import (
 
 const nativeInstallFix = "Run rexctl install --runtime docker to use one container, or try again after the next Fluxer release."
 
-var nativeComposeFlags = []string{"install-docker", "setup-podman"}
+var nativeComposeFlags = []string{"install-docker", "setup-podman", "data-folder", "network", "network-address"}
 
 func (in *installer) nativeFlags(ctx context.Context) error {
 	if err := in.app.nativeRoot(""); err != nil {
 		return err
+	}
+	if host.SystemUnitsReadOnly() {
+		return ui.Refused(fmt.Sprintf("%s is read-only on this machine, and a systemd install needs to write its own service there.", host.SystemUnitDir()), "Run rexctl install --runtime docker to use one container.")
 	}
 	for _, name := range nativeComposeFlags {
 		if in.c.Flags().Changed(name) {

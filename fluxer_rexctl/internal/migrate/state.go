@@ -15,9 +15,10 @@ import (
 const stateFile = "migrations.json"
 
 type State struct {
-	Storage *Switched `json:"storage,omitempty"`
-	KV      *Switched `json:"kv,omitempty"`
-	Docker  *Moving   `json:"docker,omitempty"`
+	Storage *Switched    `json:"storage,omitempty"`
+	KV      *Switched    `json:"kv,omitempty"`
+	Docker  *Moving      `json:"docker,omitempty"`
+	Objects *ObjectsMove `json:"objects,omitempty"`
 }
 
 type Moving struct {
@@ -34,6 +35,14 @@ type DataMount struct {
 	Target  string `json:"target"`
 	Bind    string `json:"bind,omitempty"`
 	Volume  string `json:"volume,omitempty"`
+	Device  string `json:"device,omitempty"`
+}
+
+func (m DataMount) Folder() string {
+	if m.Bind != "" {
+		return m.Bind
+	}
+	return m.Device
 }
 
 type SavedUnit struct {
@@ -108,6 +117,9 @@ func (st State) Restored(made time.Time) State {
 	if st.KV != nil && made.Before(st.KV.At) {
 		st.KV = nil
 	}
+	if st.Objects != nil && made.Before(st.Objects.At) {
+		st.Objects = nil
+	}
 	return st
 }
 
@@ -120,6 +132,9 @@ func (st State) Merge(next State) State {
 	}
 	if next.Docker != nil {
 		st.Docker = next.Docker
+	}
+	if next.Objects != nil {
+		st.Objects = next.Objects
 	}
 	return st
 }

@@ -79,6 +79,7 @@ func runDoctor(ctx context.Context, app *App, fix, dryRun bool) error {
 	}
 	if env.Instance != nil {
 		app.rememberFirst(env.Instance)
+		oldAuthorityCheck(app, env)
 		if fix {
 			if err := managed(env.Instance); err != nil {
 				return err
@@ -121,11 +122,30 @@ func runDoctor(ctx context.Context, app *App, fix, dryRun bool) error {
 	return run()
 }
 
+func oldAuthorityCheck(app *App, env *checks.Env) {
+	inst := env.Instance
+	if inst.State.MovedFrom == nil || !localCA(inst) {
+		return
+	}
+	env.OldAuthority = func(ctx context.Context) (string, string, error) {
+		a, err := findOldAuthority(ctx, app, inst)
+		if err != nil {
+			return "", "", err
+		}
+		return a.was, a.now, a.nowErr
+	}
+}
+
 func nativeDoctor(ctx context.Context, app *App, env *checks.Env, r rt.Runtime) {
 	inst := env.Instance
 	env.Native = true
 	env.Container = r.Kind() == rt.Container
 	env.Stack = rt.FluxerdStack(r)
+	if env.Container {
+		if e, err := app.anyEngine(ctx, inst); err == nil {
+			env.NetworkEngine = e
+		}
+	}
 	if t, err := r.Admin(ctx); err == nil {
 		env.Admin = adminapi.New(t, app.Version)
 	}
@@ -416,9 +436,9 @@ var doctorGroups = []struct {
 	title string
 	ids   []string
 }{
-	{"This machine", []string{"engine", "service-account", "fluxer-namespaces", "podman-subids", "podman-setup", "podman-api", "windows-linux-containers", "memory", "memory-overcommit", "disk", "clock", "ports", "firewall", "low-ports"}},
-	{"Fluxer", []string{"fluxer-config", "fluxer-stopped", "postgres-version", "env-file", "stack-files", "stack-edits", "pending-change", "upgrade-unfinished", "restore-unfinished", "move-download", "boot-unit", "vapid", "attachment-signatures", "services", "stale-containers", "media-proxy-spool", "postgres-password", "postgres-scram", "objects-filesystem", "uploads-read-only"}},
-	{"Address and sign-in", []string{"dns", "origin", "health", "proxy", "certificate", "local-certificate", "discovery", "app-proxy-discovery", "client-ip", "sso-provider", "connection-providers", "push-relay"}},
+	{"This machine", []string{"engine", "service-account", "fluxer-namespaces", "podman-subids", "podman-setup", "podman-api", "windows-linux-containers", "memory", "memory-overcommit", "disk", "clock", "ports", "container-network", "firewall", "low-ports"}},
+	{"Fluxer", []string{"fluxer-config", "fluxer-stopped", "postgres-version", "env-file", "stack-files", "stack-edits", "pending-change", "upgrade-unfinished", "restore-unfinished", "move-download", "boot-unit", "host-timers", "vapid", "attachment-signatures", "services", "stale-containers", "media-proxy-spool", "postgres-password", "postgres-scram", "objects-filesystem", "uploads-read-only"}},
+	{"Address and sign-in", []string{"dns", "origin", "edge-caddyfile", "health", "proxy", "certificate", "local-certificate", "old-authority", "discovery", "app-proxy-discovery", "client-ip", "sso-provider", "connection-providers", "push-relay"}},
 	{"Backups", []string{"backup-age"}},
 }
 

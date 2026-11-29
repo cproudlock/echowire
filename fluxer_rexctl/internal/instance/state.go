@@ -63,11 +63,13 @@ type State struct {
 	MigrateBackup   string            `json:"migrate_backup,omitempty"`
 	Restored        *Restored         `json:"restored,omitempty"`
 	BootService     string            `json:"boot_service,omitempty"`
+	TimersNeeded    map[string]Timers `json:"timers_needed,omitempty"`
 	ExtraHosts      []string          `json:"extra_hosts,omitempty"`
 	Voice           []VoiceServer     `json:"voice,omitempty"`
 	VoiceEdge       *VoiceEdge        `json:"voice_edge,omitempty"`
 	Firewall        []OpenedPort      `json:"firewall,omitempty"`
 	ProxiedBy       string            `json:"proxied_by,omitempty"`
+	ForcedFolder    string            `json:"forced_folder,omitempty"`
 	Interrupted     *Interrupted      `json:"interrupted,omitempty"`
 	HandRun         *HandRun          `json:"hand_run,omitempty"`
 	InstalledAt     time.Time         `json:"installed_at"`
@@ -91,6 +93,17 @@ type MovedFrom struct {
 
 const ThenCompose = "compose"
 
+type Timers struct {
+	Names  []string          `json:"names"`
+	Runs   map[string]string `json:"runs,omitempty"`
+	Config string            `json:"config"`
+}
+
+const (
+	TimersUpgrade = "upgrade"
+	TimersBackup  = "backup"
+)
+
 type HandRun struct {
 	At        time.Time     `json:"at"`
 	Files     []HandRunFile `json:"files"`
@@ -100,6 +113,7 @@ type HandRun struct {
 type HandRunFile struct {
 	Name   string `json:"name"`
 	SHA256 string `json:"sha256"`
+	As     string `json:"as,omitempty"`
 }
 
 func (m *MovedFrom) HandsOver() bool { return m != nil && m.Then == ThenCompose }

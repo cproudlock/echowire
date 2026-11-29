@@ -28,6 +28,7 @@ import (
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/deploy"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/engine"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/envfile"
+	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/host"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/instance"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/release"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/settings"
@@ -45,6 +46,7 @@ var ErrNeverStarted = errors.New("backup: Fluxer has never run and has no data y
 type CreateOptions struct {
 	Reason   string
 	Scope    string
+	Skip     []string
 	Sizes    *Sizes
 	Progress func(stage string)
 	OnEvent  func(engine.Event)
@@ -117,7 +119,11 @@ func Create(ctx context.Context, inst *instance.Instance, p *engine.Project, opt
 	if !bundledDB {
 		m.Skipped = append(m.Skipped, SkippedDatabase)
 	}
-	volumes, err := volumesToCopy(ctx, inst, values, p, model, m, opts.Scope, true)
+	dump := bundledDB && !slices.Contains(opts.Skip, PartDatabase)
+	if bundledDB && !dump {
+		addOmitted(m, PartDatabase)
+	}
+	volumes, err := volumesToCopy(ctx, inst, values, p, model, m, opts.Scope, opts.Skip, true)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +151,7 @@ func Create(ctx context.Context, inst *instance.Instance, p *engine.Project, opt
 		if err := NeedSpace(dir, opts.Sizes.Need); err != nil {
 			return nil, err
 		}
-	} else if err := checkDisk(ctx, p, image, dir, volumes, bundledDB); err != nil {
+	} else if err := checkDisk(ctx, p, image, dir, volumes, dump); err != nil {
 		return nil, err
 	}
 
@@ -165,7 +171,7 @@ func Create(ctx context.Context, inst *instance.Instance, p *engine.Project, opt
 		return nil, err
 	}
 
-	if bundledDB {
+	if dump {
 		progress(StageDatabase)
 		if !slices.Contains(running, postgresService) {
 			if len(volumes) == 0 {
@@ -282,9 +288,45 @@ func externalUploads(inst *instance.Instance, values map[string]string) bool {
 	if inst.State != nil && inst.State.Settings[settings.StorageEndpoint] != "" {
 		return true
 	}
-	if raw := values["FLUXER_S3_ENDPOINT"]; raw != "" {
+	for _, raw := range s3Endpoints(inst, values) {
 		u, err := url.Parse(raw)
-		return err != nil || u.Hostname() != "seaweedfs"
+		if err != nil || u.Hostname() != "seaweedfs" {
+			return true
+		}
+	}
+	return false
+}
+
+func s3Endpoints(inst *instance.Instance, values map[string]string) []string {
+	var out []string
+	add := func(v string) {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	add(values["FLUXER_S3_ENDPOINT"])
+	if inst.State != nil {
+		add(inst.State.Settings["FLUXER_S3_ENDPOINT"])
+	}
+	if f, err := envfile.Load(inst.Path(instance.EnvFileName)); err == nil {
+		add(f.Map()["FLUXER_S3_ENDPOINT"])
+	}
+	return out
+}
+
+func composeUploads(model *types.Project) bool {
+	if model == nil {
+		return false
+	}
+	for _, name := range []string{"api", "worker"} {
+		svc, ok := model.Services[name]
+		if !ok {
+			continue
+		}
+		if v := svc.Environment["FLUXER_S3_ENDPOINT"]; v != nil && strings.TrimSpace(*v) != "" {
+			u, err := url.Parse(strings.TrimSpace(*v))
+			return err != nil || u.Hostname() != "seaweedfs"
+		}
 	}
 	return false
 }
@@ -327,7 +369,7 @@ func boundData(model *types.Project, short string) (string, string) {
 	return "", ""
 }
 
-func volumesToCopy(ctx context.Context, inst *instance.Instance, values map[string]string, p *engine.Project, model *types.Project, m *Manifest, scope string, mark bool) ([]volumeRef, error) {
+func volumesToCopy(ctx context.Context, inst *instance.Instance, values map[string]string, p *engine.Project, model *types.Project, m *Manifest, scope string, skip []string, mark bool) ([]volumeRef, error) {
 	have, err := p.Engine.Volumes(ctx, p.Name)
 	if err != nil {
 		return nil, err
@@ -340,10 +382,10 @@ func volumesToCopy(ctx context.Context, inst *instance.Instance, values map[stri
 	if inst.State != nil {
 		chosen = inst.State.Settings
 	}
-	return pickVolumes(model, p.Name, have, chosen, externalUploads(inst, values), scope, definition, mark, m), nil
+	return pickVolumes(model, p.Name, have, chosen, externalUploads(inst, values) || composeUploads(model), scope, definition, skip, mark, m), nil
 }
 
-func pickVolumes(model *types.Project, project string, have []engine.Volume, chosen map[string]string, skipUploads bool, scope, definition string, mark bool, m *Manifest) []volumeRef {
+func pickVolumes(model *types.Project, project string, have []engine.Volume, chosen map[string]string, skipUploads bool, scope, definition string, skip []string, mark bool, m *Manifest) []volumeRef {
 	if skipUploads {
 		m.Skipped = append(m.Skipped, SkippedUploads)
 	}
@@ -367,6 +409,10 @@ func pickVolumes(model *types.Project, project string, have []engine.Volume, cho
 			}
 		}
 		if skipUploads && short == uploads {
+			continue
+		}
+		if ok && slices.Contains(skip, PartOfVolume(short)) {
+			addOmitted(m, PartOfVolume(short))
 			continue
 		}
 		if ok {
@@ -542,14 +588,14 @@ type Sizes struct {
 }
 
 func Estimate(ctx context.Context, inst *instance.Instance, p *engine.Project, scope string) (uint64, error) {
-	sz, err := Measure(ctx, inst, p, scope)
+	sz, err := Measure(ctx, inst, p, scope, nil)
 	return sz.Need, err
 }
 
-func Measure(ctx context.Context, inst *instance.Instance, p *engine.Project, scope string) (Sizes, error) {
+func Measure(ctx context.Context, inst *instance.Instance, p *engine.Project, scope string, skip []string) (Sizes, error) {
 	values := instanceValues(inst)
 	model := projectModel(ctx, inst, p)
-	volumes, err := volumesToCopy(ctx, inst, values, p, model, &Manifest{}, scope, false)
+	volumes, err := volumesToCopy(ctx, inst, values, p, model, &Manifest{}, scope, skip, false)
 	if err != nil {
 		return Sizes{}, err
 	}
@@ -566,7 +612,7 @@ func Measure(ctx context.Context, inst *instance.Instance, p *engine.Project, sc
 		vol = kb * 1024
 	}
 	var db uint64
-	if bundledDatabase(values, model) {
+	if bundledDatabase(values, model) && !slices.Contains(skip, PartDatabase) {
 		db = databaseSize(ctx, p)
 	}
 	return Sizes{Need: backupDiskNeed(db, vol), Volumes: vol}, nil
@@ -626,7 +672,7 @@ func volumesSize(ctx context.Context, p *engine.Project, image string, volumes [
 		paths = append(paths, mp)
 	}
 	var out bytes.Buffer
-	if err := helper(ctx, p, image, mounts, nil, &out, "du", append([]string{"-sk"}, paths...)...); err != nil {
+	if err := helper(ctx, p, image, mounts, nil, &out, "sh", append([]string{"-c", sizeScript, "sh"}, paths...)...); err != nil {
 		return 0, fmt.Errorf("backup: measuring volumes: %w", err)
 	}
 	var kb uint64
@@ -644,9 +690,26 @@ func volumesSize(ctx context.Context, p *engine.Project, image string, volumes [
 	return kb, nil
 }
 
+func inPostgres(ctx context.Context, p *engine.Project, o engine.ExecOptions, script string) error {
+	err := p.Exec(ctx, postgresService, engine.ExecOptions{}, "sh", "-c", "exit 0")
+	switch {
+	case err == nil:
+		return p.Exec(ctx, postgresService, o, "sh", "-c", script)
+	case !engine.ExecRefused(err):
+		return err
+	}
+	return p.Beside(ctx, postgresService, engine.HelperOptions{
+		Entrypoint: []string{"sh", "-c", script},
+		Env:        []string{"PGHOST=127.0.0.1"},
+		Stdin:      o.Stdin,
+		Stdout:     o.Stdout,
+		Stderr:     o.Stderr,
+	})
+}
+
 func databaseSize(ctx context.Context, p *engine.Project) uint64 {
 	var out bytes.Buffer
-	err := p.Exec(ctx, postgresService, engine.ExecOptions{Stdout: &out, KillOnCancel: true}, "sh", "-c",
+	err := inPostgres(ctx, p, engine.ExecOptions{Stdout: &out, KillOnCancel: true},
 		`exec psql -X -tA -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c 'select pg_database_size(current_database())'`)
 	if err != nil {
 		return 0
@@ -782,8 +845,8 @@ func addDump(ctx context.Context, w *archiveWriter, p *engine.Project, spool str
 	defer os.Remove(spool)
 	defer f.Close()
 	var stderr bytes.Buffer
-	err = p.Exec(ctx, postgresService, engine.ExecOptions{Stdout: f, Stderr: &stderr, KillOnCancel: true},
-		"sh", "-c", `exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom`)
+	err = inPostgres(ctx, p, engine.ExecOptions{Stdout: f, Stderr: &stderr, KillOnCancel: true},
+		`exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom`)
 	if err != nil {
 		return &DumpError{Output: strings.TrimSpace(stderr.String()), Err: err}
 	}
@@ -910,13 +973,14 @@ func compressSpool(ctx context.Context, w *archiveWriter, spoolPath string) erro
 	}
 }
 
-const (
-	volumeTarScript = `b=$(find /data -type f -exec stat -c '%i %s' {} + | awk '!seen[$1]++ { t += $2 } END { print t + 0 }') || exit 1
-tar -cf - -C /data . || exit 1
+var (
+	volumeTarScript = `b=$(find /data ` + host.FindPrune() + ` -type f -exec stat -c '%i %s' {} + | awk '!seen[$1]++ { t += $2 } END { print t + 0 }') || exit 1
+tar -cf - -C /data ` + host.ExcludeArgs() + ` . || exit 1
 echo "rexctl-bytes $b" >&2`
-	objectsTarScript = `b=$(find /data -path /data/` + stagingDir + ` -prune -o -type f -exec stat -c '%i %s' {} + | awk '!seen[$1]++ { t += $2 } END { print t + 0 }') || exit 1
-tar -cf - -C /data --exclude=./` + stagingDir + ` . || exit 1
+	objectsTarScript = `b=$(find /data -path /data/` + stagingDir + ` -prune -o ` + host.FindPrune() + ` -type f -exec stat -c '%i %s' {} + | awk '!seen[$1]++ { t += $2 } END { print t + 0 }') || exit 1
+tar -cf - -C /data --exclude=./` + stagingDir + ` ` + host.ExcludeArgs() + ` . || exit 1
 echo "rexctl-bytes $b" >&2`
+	sizeScript = `for d; do find "$d" ` + host.FindPrune() + ` -type f -exec stat -c '%d:%i %s' {} + || exit 1; done | awk '!seen[$1]++ { t += $2 } END { printf "%d\n", t / 1024 }'`
 )
 
 func tarScript(short string) string {

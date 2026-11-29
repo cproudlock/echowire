@@ -242,7 +242,7 @@ func Restore(ctx context.Context, path, dir string, e *engine.Engine, opts Resto
 	if m.Database != "" {
 		progress(StageDatabase)
 		if v, ok := dataVolume(p.Model, p.Name, vols, "postgres-data"); ok && v.bind != "" {
-			if err := helper(ctx, p, image, []engine.Mount{v.mount("/data", false)}, nil, io.Discard, "find", "/data", "-mindepth", "1", "-delete"); err != nil {
+			if err := helper(ctx, p, image, []engine.Mount{v.mount("/data", false)}, nil, io.Discard, "sh", "-c", clearDataScript); err != nil {
 				return nil, &RestoreError{Part: "database", Err: err}
 			}
 		}
@@ -343,6 +343,9 @@ func keptVolumes(m *Manifest) []string {
 	out := slices.Clone(m.Left)
 	if m.WithoutUploads() {
 		out = append(out, m.Uploads.VolumeShort())
+	}
+	for _, part := range m.Omitted {
+		out = append(out, composePartVolumes[part]...)
 	}
 	return out
 }
@@ -788,7 +791,7 @@ func startPostgres(ctx context.Context, p *engine.Project) error {
 	ctx, cancel := context.WithTimeout(ctx, postgresReadyTimeout)
 	defer cancel()
 	var stderr bytes.Buffer
-	err := p.Exec(ctx, postgresService, engine.ExecOptions{Stderr: &stderr, KillOnCancel: true}, "sh", "-c",
+	err := inPostgres(ctx, p, engine.ExecOptions{Stderr: &stderr, KillOnCancel: true},
 		`until pg_isready -q -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"; do sleep 1; done`)
 	if err != nil {
 		return &RestoreError{Part: "database", Output: strings.TrimSpace(stderr.String()), Err: err}
@@ -823,6 +826,8 @@ func RestoreVolume(ctx context.Context, path string, inst *instance.Instance, p 
 	return restoreData(ctx, path, p, image, m, vols, short, func(string) {})
 }
 
+var clearDataScript = host.ClearScript("/data")
+
 func ClearVolume(ctx context.Context, inst *instance.Instance, p *engine.Project, short string) error {
 	vols, err := p.Engine.Volumes(ctx, p.Name)
 	if err != nil {
@@ -836,7 +841,7 @@ func ClearVolume(ctx context.Context, inst *instance.Instance, p *engine.Project
 	if err != nil {
 		return err
 	}
-	return helper(ctx, p, image, []engine.Mount{v.mount("/data", false)}, nil, io.Discard, "find", "/data", "-mindepth", "1", "-delete")
+	return helper(ctx, p, image, []engine.Mount{v.mount("/data", false)}, nil, io.Discard, "sh", "-c", clearDataScript)
 }
 
 func restoreData(ctx context.Context, path string, p *engine.Project, image string, m *Manifest, vols []engine.Volume, only string, progress func(string)) error {
@@ -880,7 +885,7 @@ func restoreData(ctx context.Context, path string, p *engine.Project, image stri
 			err := p.Helper(ctx, engine.HelperOptions{
 				Image:      image,
 				Entrypoint: []string{"sh", "-c"},
-				Command:    []string{"find /data -mindepth 1 -delete && exec tar -xf - -C /data"},
+				Command:    []string{clearDataScript + " && exec tar -xf - -C /data"},
 				Mounts:     []engine.Mount{v.mount("/data", false)},
 				Stdin:      pr,
 				Stderr:     s.out,
@@ -973,7 +978,7 @@ func forgetUploadsID(bind string) error {
 
 func restoreDump(ctx context.Context, p *engine.Project, r io.Reader) error {
 	var stderr bytes.Buffer
-	err := p.Exec(ctx, postgresService, engine.ExecOptions{Stdin: r, Stderr: &stderr, KillOnCancel: true}, "sh", "-c",
+	err := inPostgres(ctx, p, engine.ExecOptions{Stdin: r, Stderr: &stderr, KillOnCancel: true},
 		`exec pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --single-transaction`)
 	if err != nil {
 		return &RestoreError{Part: "database", Output: strings.TrimSpace(stderr.String()), Err: err}

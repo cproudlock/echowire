@@ -79,6 +79,7 @@ type statusJSON struct {
 	Backup         statusBackup `json:"backup"`
 	Disk           statusDisk   `json:"disk"`
 	Upgrade        string       `json:"upgrade"`
+	MissingTimers  []string     `json:"missing_timers,omitempty"`
 	Layout         string       `json:"layout,omitempty"`
 	LastRelease    string       `json:"last_release,omitempty"`
 	Newer          *statusNewer `json:"newer"`
@@ -127,9 +128,6 @@ func runStatus(ctx context.Context, app *App, watch bool) error {
 			return listVoiceMachine(ctx, app, inst)
 		}
 		return voiceMachineStatus(ctx, app, inst)
-	}
-	if moved := inst.Moved(); moved != nil {
-		return movedRefusal(inst, moved)
 	}
 	r, err := app.Runtime(ctx, inst)
 	if err != nil {
@@ -191,6 +189,7 @@ func readStatus(ctx context.Context, inst *instance.Instance, r rt.Runtime) stat
 		}
 	}
 	m.out.Backup.Schedule = backupScheduleOf(r, inst)
+	m.out.MissingTimers, _, _ = checks.TimersMissing(inst.State)
 	if dir := m.info.DataDir; dir != "" {
 		if free, err := backup.FreeSpace(dir); err == nil {
 			n := int64(free)
@@ -520,6 +519,9 @@ func statusView(m statusModel, now time.Time) ui.View {
 		}
 		v.Data = append(v.Data, ui.KV{Key: "Boot", Value: boot})
 	}
+	if t := m.out.MissingTimers; len(t) > 0 {
+		v.Data = append(v.Data, ui.KV{Key: "Timers", Value: "Not set up for " + ui.JoinAnd(t), State: ui.StateWarn, Hint: "Run rexctl doctor --verbose to see what to change."})
+	}
 	if m.out.Newer != nil && m.out.Upgrade == "" {
 		v.Data = append(v.Data, newerRow(m.out.Newer))
 	}
@@ -601,7 +603,7 @@ func watchStatus(ctx context.Context, app *App, inst *instance.Instance, r rt.Ru
 			}
 			return app.Locked(ctx, inst, func() error { return r.Restart(ctx, nil, parts) })
 		}},
-		{Key: "b", Help: "backup", Run: func(ctx context.Context, _ string) error { return runBackup(ctx, app, "manual") }},
+		{Key: "b", Help: "backup", Run: func(ctx context.Context, _ string) error { return runBackup(ctx, app, "manual", nil) }},
 		{Key: "d", Help: "doctor", Run: func(ctx context.Context, _ string) error { return runDoctor(ctx, app, false, false) }},
 		{Key: "u", Help: "upgrade", Run: func(ctx context.Context, _ string) error { return runUpgrade(ctx, app, &upgradeFlags{}) }},
 	}

@@ -21,6 +21,7 @@ import (
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/deploy"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/engine"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/envfile"
+	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/host"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/instance"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/migrate"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/native"
@@ -31,31 +32,37 @@ import (
 )
 
 const (
-	nativeModesFile    = "modes.env"
-	nativeAppProxyPort = "18084"
-	composeAppProxyURL = "http://app-proxy:8080"
-	composeVolumeLabel = "com.docker.compose.volume"
+	nativeModesFile     = "modes.env"
+	nativeAppProxyPort  = "18084"
+	composeAppProxyURL  = "http://app-proxy:8080"
+	composeVolumeLabel  = "com.docker.compose.volume"
+	composeProjectLabel = "com.docker.compose.project"
 )
 
 const migrateCommand = "rexctl migrate"
 
 type migrateFlags struct {
-	OldFlags   []string
-	To         string
-	Migrate    string
-	DryRun     bool
-	Details    bool
-	NewDir     string
-	OpenWrites bool
-	Undo       string
-	CleanUp    bool
-	Forget     bool
-	Confirm    string
-	confirmed  bool
+	OldFlags     []string
+	To           string
+	Migrate      string
+	DryRun       bool
+	Details      bool
+	NewDir       string
+	DataFolder   *string
+	Force        bool
+	OpenWrites   bool
+	Undo         string
+	CleanUp      bool
+	Forget       bool
+	OldAuthority bool
+	Confirm      string
+	Set          []string
+	confirmed    bool
 }
 
 func newMigrateCmd(app *App) *cobra.Command {
 	var f migrateFlags
+	var dataFolder string
 	c := &cobra.Command{
 		Use:   "migrate",
 		Short: "Move an older instance to the current layout",
@@ -66,17 +73,43 @@ func newMigrateCmd(app *App) *cobra.Command {
 			"The move to the systemd service runs as root, and so does every command for the new instance. " +
 			"After the move off SeaweedFS, uploads stay read-only until you open them with --open-writes.\n\n" +
 			"The old data stays until you remove it with --clean-up after a newer backup.",
-		Args: noArgs,
-		RunE: func(c *cobra.Command, _ []string) error {
+		Args: func(c *cobra.Command, args []string) error {
+			if len(args) == 1 && c.Flags().Changed("undo") && f.Undo == undoMove {
+				if !slices.Contains(undoTargets, args[0]) {
+					return ui.Usage(undoUsage)
+				}
+				return nil
+			}
+			return noArgs(c, args)
+		},
+		RunE: func(c *cobra.Command, args []string) error {
+			if len(args) == 1 {
+				f.Undo = args[0]
+			}
+			if c.Flags().Changed("undo") && !slices.Contains(undoTargets, f.Undo) {
+				return ui.Usage(undoUsage)
+			}
 			f.OldFlags = changedFlags(c, "experimental", "experimental-native")
+			if f.Force && f.To == "" {
+				return ui.Usage("Pass --force only with --to.")
+			}
+			if c.Flags().Changed("data-folder") {
+				f.DataFolder = &dataFolder
+				if err := validDataFolder(dataFolder); err != nil {
+					return err
+				}
+			}
 			return runMigrate(c.Context(), app, &f)
 		},
 	}
 	fl := c.Flags()
-	fl.StringVar(&f.Migrate, "migrate", "", "the changes to make as a comma-separated list of docker, kv, rust or storage")
+	fl.StringVar(&f.Migrate, "migrate", "", "the changes to make as a comma-separated list of docker, kv, rust or storage. On one container, s3 moves uploads to an S3-compatible store and files moves them back to plain files")
+	fl.StringArrayVar(&f.Set, "set", nil, "a setting for the object store with --migrate s3, as setting=value. Pass - as the value to type a secret or give it on stdin")
 	fl.StringVar(&f.To, "to", "", "move an instance in the older layout to docker, podman, compose or systemd, or the voice servers of a voice machine to docker, podman or systemd")
 	fl.BoolVar(&f.Details, "details", false, "show the machine, versions, date and method behind the typical figures")
 	fl.StringVar(&f.NewDir, "new-dir", "", "the folder for the moved instance, with --to")
+	fl.StringVar(&dataFolder, "data-folder", "", "the folder for Fluxer's data after a move to one container or to compose, or empty for a volume. Without it, data the old containers kept in folders on this machine moves to a new folder next to them")
+	fl.BoolVar(&f.Force, "force", false, "use a --data-folder on NTFS, FUSE or a network share, which rexctl refuses otherwise")
 	fl.StringVar(&f.NewDir, "native-dir", "", "")
 	_ = fl.MarkHidden("native-dir")
 	fl.Bool("experimental", false, "")
@@ -85,15 +118,22 @@ func newMigrateCmd(app *App) *cobra.Command {
 	_ = fl.MarkHidden("experimental-native")
 	fl.BoolVar(&f.DryRun, "dry-run", false, "show what each change saves and removes without changing anything")
 	fl.BoolVar(&f.OpenWrites, "open-writes", false, "let people upload again after the move off SeaweedFS. rexctl can't move the files back after this")
-	fl.StringVar(&f.Undo, "undo", "", "go back from a change rexctl migrate made. On its own it undoes the move to the new layout. Pass kv, or storage until you open writes")
+	fl.StringVar(&f.Undo, "undo", "", "go back from a change rexctl migrate made. On its own it undoes the move to the new layout. Pass kv, storage until you open writes, or s3 or files until --clean-up after a move of the uploads")
 	fl.Lookup("undo").NoOptDefVal = undoMove
 	fl.BoolVar(&f.CleanUp, "clean-up", false, "remove the old containers and volumes after a move, or the Valkey or SeaweedFS data a change left behind once a newer backup holds what replaced it")
 	fl.StringVar(&f.Confirm, "confirm", "", "your domain, to confirm --clean-up without a prompt")
 	fl.BoolVar(&f.Forget, "forget", false, "remove rexctl's record from a folder you set up by hand, while no move from it is open")
-	c.MarkFlagsMutuallyExclusive("migrate", "open-writes", "undo", "clean-up", "forget")
-	c.MarkFlagsMutuallyExclusive("to", "forget")
+	fl.BoolVar(&f.OldAuthority, "old-authority", false, "after a move that started Fluxer with a new local certificate authority, bring back the one the old containers used, until --clean-up")
+	c.MarkFlagsMutuallyExclusive("migrate", "open-writes", "undo", "clean-up", "forget", "old-authority")
+	c.MarkFlagsMutuallyExclusive("to", "forget", "old-authority")
 	return c
 }
+
+const migrateBackupFix = "rexctl migrate always backs up first and has no --no-backup, because it needs that backup to go back if the change fails and for rexctl migrate --undo. Run rexctl backup to try the backup on its own, fix what it reports, then run rexctl migrate again."
+
+const undoUsage = "--undo takes move, kv, storage, s3 or files. To leave the native runtime or one Rust process, restore the backup from before the change with rexctl restore."
+
+var undoTargets = []string{undoMove, string(migrate.OptKV), string(migrate.OptStorage), migrate.ToS3, migrate.ToFiles}
 
 type migrateChoice struct {
 	opt  migrate.Option
@@ -123,9 +163,12 @@ func runMigrate(ctx context.Context, app *App, f *migrateFlags) error {
 	for _, name := range f.OldFlags {
 		app.UI.Info("rexctl migrate no longer needs --%s.", name)
 	}
-	picked, err := migrate.Parse(f.Migrate)
-	if err != nil {
-		return ui.Usage(sentence(err.Error()))
+	var picked []migrate.Option
+	if !objectsOption(f.Migrate) {
+		var err error
+		if picked, err = migrate.Parse(f.Migrate); err != nil {
+			return ui.Usage(sentence(err.Error()))
+		}
 	}
 	if f.CleanUp && f.DryRun {
 		return ui.Usage("--clean-up has no dry run. Run it without --confirm to see what it deletes before you agree.")
@@ -146,11 +189,16 @@ func runMigrate(ctx context.Context, app *App, f *migrateFlags) error {
 		}
 		return runVoiceMigrate(ctx, app, inst, f.To, f.DryRun)
 	}
+	if handled, err := routeObjects(ctx, app, inst, f); handled {
+		return err
+	}
 	if slices.Contains(picked, migrate.OptDocker) && legacyCompose(inst) {
 		app.UI.Info("--migrate docker is now --to systemd.")
 		f.To = runtimeSystemd
 	}
 	switch {
+	case f.OldAuthority:
+		return runOldAuthority(ctx, app, inst, f.DryRun)
 	case f.Undo == undoMove:
 		return runUndoMove(ctx, app, inst, f.Confirm)
 	case f.CleanUp && (inst.State.MovedFrom != nil || movedNotCleaned(inst)):
@@ -191,9 +239,16 @@ func runMigrate(ctx context.Context, app *App, f *migrateFlags) error {
 	if err != nil {
 		return err
 	}
-	choices, err := migrateChoices(ctx, app, inst, m)
+	lacks := releaseLacks(inst)
+	if slices.ContainsFunc(picked, func(o migrate.Option) bool { return slices.Contains(lacks, o) }) {
+		return oldReleaseRefusal(inst)
+	}
+	choices, err := migrateChoices(ctx, app, inst, m, lacks)
 	if err != nil {
 		return err
+	}
+	if len(choices) == 0 && len(lacks) > 0 {
+		return oldReleaseRefusal(inst)
 	}
 	if len(choices) == 0 {
 		app.UI.OK("Every change is already made on this instance.")
@@ -369,7 +424,7 @@ func executeMigrate(ctx context.Context, app *App, inst *instance.Instance, step
 	case errors.As(err, &fail) && fail.Rollback == nil && r.Backup != "" && (ctx.Err() != nil || errors.Is(err, context.Canceled)):
 		return r, migrate.State{}, &ui.ExitError{Code: ui.ExitInterrupted, Msg: "Stopped the change before it finished. rexctl put your instance back as it was.", Fix: "The backup from before the change is " + r.Backup + ".", Err: err}
 	case errors.As(err, &fail) && fail.Rollback == nil && r.Backup != "":
-		return r, migrate.State{}, ui.Wrap(err, "The change didn't work, and rexctl put your instance back as it was. "+migrateReason(fail.Err), "The backup from before the change is "+r.Backup+".")
+		return r, migrate.State{}, ui.Wrap(err, "The change didn't work, and rexctl put your instance back as it was. "+migrateReason(fail.Err), seaweedFSFix(inst, fail.Err)+"The backup from before the change is "+r.Backup+".")
 	case errors.As(err, &fail) && r.Backup != "":
 		msg := "The change didn't work, and rexctl couldn't put everything back. " + migrateReason(fail.Err)
 		fix := "Run " + migrateCommand + " again to finish going back, or restore the backup from before the change with rexctl restore " + r.Backup + "."
@@ -383,8 +438,10 @@ func executeMigrate(ctx context.Context, app *App, inst *instance.Instance, step
 		return r, migrate.State{}, refused
 	case errors.As(err, &fail) && fail.Phase == migrate.PhasePreflight:
 		return r, migrate.State{}, &ui.ExitError{Code: ui.ExitRefused, Msg: "rexctl didn't change anything.", Fix: migrateReason(fail.Err), Err: err}
+	case errors.As(err, &fail) && fail.Phase == migrate.PhaseBackup && ctx.Err() == nil:
+		return r, migrate.State{}, ui.Wrap(err, "The backup before the change failed, so rexctl didn't change anything. "+migrateReason(fail.Err), migrateBackupFix)
 	case errors.As(err, &fail):
-		return r, migrate.State{}, ui.Wrap(err, "rexctl didn't change anything.", migrateReason(fail.Err))
+		return r, migrate.State{}, ui.Wrap(err, "rexctl didn't change anything.", strings.TrimSpace(migrateReason(fail.Err)+" "+seaweedFSFix(inst, fail.Err)))
 	case err != nil:
 		return r, migrate.State{}, ui.Wrap(err, "rexctl didn't change anything.", migrateReason(err))
 	}
@@ -525,7 +582,7 @@ func migrateStart(ctx context.Context, app *App, inst *instance.Instance) error 
 		}
 	}
 	return app.UI.Step(ctx, "Starting Fluxer", func(ctx context.Context, s *ui.Step) error {
-		if err := r.Start(ctx, s, rt.StartOptions{}); err != nil {
+		if err := r.Start(ctx, s, rt.StartOptions{KeepVolumes: legacyCompose(inst)}); err != nil {
 			return err
 		}
 		s.Done("Started Fluxer at %s.", inst.Origin())
@@ -590,6 +647,9 @@ func toOneContainer(inst *instance.Instance) string {
 func dockerBlocked(inst *instance.Instance) string {
 	if !nativeSupported() {
 		return "The move out of " + engineName(inst) + " works only on Linux with systemd."
+	}
+	if host.SystemUnitsReadOnly() {
+		return fmt.Sprintf("%s is read-only on this machine, and a systemd install needs to write its own service there.", host.SystemUnitDir())
 	}
 	if kind, name, ok := rootlessEngine(inst); ok {
 		return fmt.Sprintf("The move out of %s needs %s running as root, and this instance runs on it without root under the account %s.", kind, kind, name)
@@ -703,6 +763,22 @@ func phaseWords(p migrate.Phase) string {
 }
 
 var errorPrefix = regexp.MustCompile(`^([a-z]+: )+`)
+
+func seaweedFSFix(inst *instance.Instance, err error) string {
+	var sw *migrate.SeaweedFSError
+	if !errors.As(err, &sw) {
+		return ""
+	}
+	logs := instance.ComposeTool(inst.State.Engine.Kind) + " -p " + inst.Project() + " logs seaweedfs"
+	if euid() == 0 {
+		logs = "sudo " + logs
+	}
+	fix := "Check the SeaweedFS logs with " + logs + ", then try again."
+	if sw.Volume {
+		fix += " If the same file fails again, a SeaweedFS volume may be missing or damaged."
+	}
+	return fix + " "
+}
 
 func migrateReason(err error) string {
 	if err == nil {
@@ -823,7 +899,7 @@ func runOpenWrites(ctx context.Context, app *App, inst *instance.Instance) error
 
 func runUndo(ctx context.Context, app *App, inst *instance.Instance, o migrate.Option) error {
 	if o != migrate.OptKV && o != migrate.OptStorage {
-		return ui.Usage("--undo takes kv or storage. To leave the native runtime or one Rust process, restore the backup from before the change with rexctl restore.")
+		return ui.Usage(undoUsage)
 	}
 	if err := handRunUndoRefusal(inst); err != nil {
 		return err
@@ -873,7 +949,7 @@ func runCleanUp(ctx context.Context, app *App, inst *instance.Instance, confirm 
 	}
 	var newest time.Time
 	for _, b := range list {
-		if b.CreatedAt.After(newest) && !b.WithoutUploads() {
+		if b.CreatedAt.After(newest) && !b.WithoutUploads() && !b.Partial() {
 			newest = b.CreatedAt
 		}
 	}
@@ -975,7 +1051,7 @@ func migrateRefusal(err error) error {
 	return err
 }
 
-func migrateChoices(ctx context.Context, app *App, inst *instance.Instance, m migrate.Measurements) ([]migrateChoice, error) {
+func migrateChoices(ctx context.Context, app *App, inst *instance.Instance, m migrate.Measurements, lacks []migrate.Option) ([]migrateChoice, error) {
 	runtime := runtimeOf(inst)
 	done := migrate.Done(runtime, migrateValues(inst))
 	before, err := migrateInventory(ctx, app, inst, runtime, done, inst.State.Settings)
@@ -984,11 +1060,11 @@ func migrateChoices(ctx context.Context, app *App, inst *instance.Instance, m mi
 	}
 	var out []migrateChoice
 	for _, o := range migrate.All {
-		if slices.Contains(done, o) || o == migrate.OptDocker {
+		if slices.Contains(done, o) || o == migrate.OptDocker || slices.Contains(lacks, o) {
 			continue
 		}
 		to, next := migrate.Target(runtime, done, o)
-		after, err := migrateInventory(ctx, app, inst, to, next, withOptions(inst.State.Settings, o))
+		after, err := migrateInventory(ctx, app, inst, to, next, migrate.WithModes(inst.State.Settings, []migrate.Option{o}))
 		if err != nil {
 			return nil, err
 		}
@@ -1024,21 +1100,11 @@ func combinedDiff(ctx context.Context, app *App, inst *instance.Instance, m migr
 		return migrate.Diff{}, err
 	}
 	to, next := migrate.Target(runtime, done, opts...)
-	after, err := migrateInventory(ctx, app, inst, to, next, withOptions(inst.State.Settings, opts...))
+	after, err := migrateInventory(ctx, app, inst, to, next, migrate.WithModes(inst.State.Settings, opts))
 	if err != nil {
 		return migrate.Diff{}, err
 	}
 	return migrate.BuildDiff(m, runtime, done, opts, before, after), nil
-}
-
-func withOptions(chosen map[string]string, opts ...migrate.Option) map[string]string {
-	changes := map[string]string{}
-	for _, m := range migrate.Modes {
-		if slices.Contains(opts, m.Option) {
-			changes[m.Key] = m.Value
-		}
-	}
-	return merged(chosen, changes)
 }
 
 func migrateInventory(ctx context.Context, app *App, inst *instance.Instance, runtime migrate.Runtime, done []migrate.Option, chosen map[string]string) (migrate.Inventory, error) {
@@ -1047,7 +1113,7 @@ func migrateInventory(ctx context.Context, app *App, inst *instance.Instance, ru
 			c, _ := migrate.ForNative(chosen)
 			chosen = c.Settings
 		}
-		return migrate.NativeInventory(migrate.NativeChildren(done, migrate.NativeVoice(chosen))), nil
+		return migrate.NativeInventory(migrate.NativeChildren(done, chosen)), nil
 	}
 	e, err := app.Engine(ctx, inst)
 	if err != nil {
@@ -1109,6 +1175,7 @@ func migrateHost(ctx context.Context, app *App, inst *instance.Instance) (migrat
 	if err != nil {
 		return nil, err
 	}
+	p.KeepVolumes = true
 	return &composeHost{app: app, inst: inst, e: e, p: p, set: set}, nil
 }
 

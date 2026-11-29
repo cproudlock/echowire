@@ -298,6 +298,9 @@ function defaultConfig(): MasterConfig {
 			youtube: {
 				api_key: '',
 			},
+			unfurl: {
+				enabled: true,
+			},
 			cache_purge: {
 				adapter: 'none',
 				http: {

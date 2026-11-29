@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"net/netip"
 	"os"
 	"regexp"
 	"slices"
@@ -60,15 +61,45 @@ func ComposeYAML(spec engine.SingleSpec, project string, podman bool) []byte {
 			fmt.Fprintf(&b, "      - %q\n", h)
 		}
 	}
-	b.WriteString("    ports:\n")
-	for _, p := range spec.Ports {
-		fmt.Fprintf(&b, "      - %q\n", p.String())
+	if len(spec.Ports) > 0 {
+		b.WriteString("    ports:\n")
+		for _, p := range spec.Ports {
+			fmt.Fprintf(&b, "      - %q\n", p.String())
+		}
+	}
+	if spec.Network != "" {
+		b.WriteString("    networks:\n")
+		if spec.KeepDefault {
+			b.WriteString("      default: {}\n")
+		}
+		if spec.Address == "" {
+			b.WriteString("      " + spec.Network + ": {}\n")
+		} else {
+			key := "ipv4_address"
+			if a, err := netip.ParseAddr(spec.Address); err == nil && !a.Unmap().Is4() {
+				key = "ipv6_address"
+			}
+			b.WriteString("      " + spec.Network + ":\n")
+			b.WriteString("        " + key + ": " + spec.Address + "\n")
+		}
 	}
 	b.WriteString("    volumes:\n")
-	b.WriteString("      - " + spec.Volume + ":" + spec.VolumeTarget + "\n")
-	b.WriteString("\nvolumes:\n")
-	b.WriteString("  " + spec.Volume + ":\n")
-	b.WriteString("    name: " + spec.Volume + "\n")
+	for _, bind := range spec.Binds {
+		fmt.Fprintf(&b, "      - %q\n", bind)
+	}
+	if spec.Volume != "" {
+		b.WriteString("      - " + spec.Volume + ":" + spec.VolumeTarget + "\n")
+	}
+	if spec.Network != "" {
+		b.WriteString("\nnetworks:\n")
+		b.WriteString("  " + spec.Network + ":\n")
+		b.WriteString("    external: true\n")
+	}
+	if spec.Volume != "" {
+		b.WriteString("\nvolumes:\n")
+		b.WriteString("  " + spec.Volume + ":\n")
+		b.WriteString("    name: " + spec.Volume + "\n")
+	}
 	return []byte(b.String())
 }
 
@@ -136,6 +167,12 @@ func releaseDiffers(spec engine.SingleSpec, project string, podman bool) []strin
 	}
 	if len(spec.ExtraHosts) > 0 {
 		out = append(out, "the extra hosts")
+	}
+	if spec.Network != "" {
+		out = append(out, "the network")
+	}
+	if spec.Volume == "" {
+		out = append(out, "the data folder")
 	}
 	return out
 }
@@ -359,6 +396,7 @@ var ErrNotHandedOver = errors.New("runtime: compose.yaml no longer runs the volu
 
 type Undone struct {
 	Volume  string
+	Folder  string
 	Backup  string
 	Foreign []string
 	Renamed []string
@@ -378,14 +416,17 @@ func UndoHandOver(ctx context.Context, r Runtime, s *ui.Step, backupDir, oldDir 
 	if !ok {
 		return out, ErrUnsupported
 	}
-	out.Volume = VolumeName(c.inst)
+	out.Volume, out.Folder = VolumeName(c.inst), DataFolder(c.inst)
 	file := c.inst.Path(ComposeFileName)
 	p, err := eng.LoadPublished(ctx, engine.Spec{Name: c.inst.Project(), Dir: c.inst.Dir, Files: []string{file}})
 	if err != nil {
 		return out, errors.Join(ErrNotHandedOver, err)
 	}
-	if !runsVolume(p, out.Volume) {
+	if !runsData(p, out.Volume, out.Folder) {
 		return out, ErrNotHandedOver
+	}
+	if out.Folder != "" {
+		out.Volume = ""
 	}
 	set, err := deploy.ReleaseSet(c.inst)
 	if err != nil {
@@ -416,7 +457,7 @@ func UndoHandOver(ctx context.Context, r Runtime, s *ui.Step, backupDir, oldDir 
 	return out, nil
 }
 
-func runsVolume(p *engine.Project, volume string) bool {
+func runsData(p *engine.Project, volume, folder string) bool {
 	svc, ok := p.Model.Services[composeService]
 	if !ok || len(p.Model.Services) != 1 || !strings.HasPrefix(svc.Image, ImageRepo+":") {
 		return false
@@ -424,6 +465,9 @@ func runsVolume(p *engine.Project, volume string) bool {
 	for _, v := range svc.Volumes {
 		if v.Target != ContainerData {
 			continue
+		}
+		if folder != "" {
+			return v.Type == "bind" && v.Source == folder
 		}
 		if vol, ok := p.Model.Volumes[v.Source]; ok && vol.Name == volume {
 			return true

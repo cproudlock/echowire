@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -49,10 +50,10 @@ const attachmentScript = `(async()=>{const fs=require('node:fs'),path=require('n
 	`const sk=(e.FLUXER_MEDIA_PROXY_ATTACHMENT_URL_SECRETS_BASE64||'').split(',').map(s=>s.trim()).filter(Boolean)[0],secret=sk?Buffer.from(sk,'base64'):null;` +
 	`const sign=k=>{if(!secret)return '';const now=Math.floor(Date.now()/1000),hex=n=>n.toString(16).padStart(8,'0'),ex=hex(now+3600),is=hex(now);` +
 	`return '?ex='+ex+'&is='+is+'&hm='+crypto.createHmac('sha256',secret).update('fluxer-attachment-url-v1\n'+ex+'\n'+is+'\n\n'+k).digest('hex')};` +
-	`const keys=[];const walk=async(dir,rel)=>{let list;try{list=await fs.promises.readdir(dir,{withFileTypes:true})}catch{return}` +
+	`const given=process.argv[2]?JSON.parse(process.argv[2]):null,keys=given||[];const walk=async(dir,rel)=>{let list;try{list=await fs.promises.readdir(dir,{withFileTypes:true})}catch{return}` +
 	`for(const d of list){if(keys.length>=5000)return;const r=rel+'/'+d.name;` +
 	`if(d.isDirectory())await walk(path.join(dir,d.name),r);else if(d.isFile())keys.push(r)}};` +
-	`await walk(path.join(root,e.FLUXER_S3_BUCKET_CDN||'fluxer','attachments'),'attachments');` +
+	`if(!given)await walk(path.join(root,e.FLUXER_S3_BUCKET_CDN||'fluxer','attachments'),'attachments');` +
 	`for(let i=keys.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[keys[i],keys[j]]=[keys[j],keys[i]]}` +
 	`const pick=keys.slice(0,want),missing=[];let ok=0,refused=0;` +
 	`for(const k of pick){const r=await fetch(base+'/'+k.split('/').map(encodeURIComponent).join('/')+sign(k),{method:'HEAD'});` +
@@ -162,22 +163,28 @@ func (s *StorageStep) Migrate(ctx context.Context, r *Run) error {
 		return err
 	}
 	s.prepared = true
-	rep, err := s.run(ctx, r)
+	if err := r.Host.AwaitObjects(ctx); err != nil {
+		return err
+	}
+	rep, err := copyStorage(ctx, r.Host.Importer(), []string{importStorage, "--root", r.Host.ObjectsRoot()}, r.Log)
 	if err != nil {
 		return err
 	}
-	objects, bytes := rep.totals()
-	r.note("Moved %d files (%s) out of SeaweedFS, and left out %d that Fluxer no longer needs.", objects, ui.Bytes(bytes), len(rep.Skipped))
+	r.note("%s", rep.note())
 	return nil
+}
+
+func (r storageReport) note() string {
+	objects, bytes := r.totals()
+	return fmt.Sprintf("Moved %d files (%s) out of SeaweedFS, and left out %d that Fluxer no longer needs.", objects, ui.Bytes(bytes), len(r.Skipped))
 }
 
 func (s *StorageStep) Verify(context.Context, *Run) error { return nil }
 
-func (s *StorageStep) run(ctx context.Context, r *Run) (storageReport, error) {
-	args := []string{importStorage, "--root", r.Host.ObjectsRoot()}
+func copyStorage(ctx context.Context, imp Importer, args []string, log io.Writer) (storageReport, error) {
 	var rep storageReport
-	if err := runJSON(ctx, r.Host.Importer(), Job{Args: args, Objects: true, Stderr: r.Log}, &rep); err != nil {
-		return rep, err
+	if err := runJSON(ctx, imp, Job{Args: args, Objects: true, Stderr: log}, &rep); err != nil {
+		return rep, seaweedFSFailure(err)
 	}
 	if !rep.Verified {
 		return rep, fmt.Errorf("the files don't match SeaweedFS: %s", rep.problems())
@@ -199,27 +206,33 @@ func (s *StorageStep) Switch(ctx context.Context, r *Run) error {
 }
 
 func (s *StorageStep) Check(ctx context.Context, r *Run) error {
+	note, err := CheckAttachments(ctx, r.Host.Importer(), func() (map[string]string, error) { return r.Host.Env(nil) }, r.Log)
+	if note != "" {
+		r.note("%s", note)
+	}
+	return err
+}
+
+func CheckAttachments(ctx context.Context, imp Importer, env func() (map[string]string, error), log io.Writer) (string, error) {
 	var rep attachmentReport
-	j := Job{Script: attachmentScript, Args: []string{strconv.Itoa(attachmentChecks)}, Objects: true, Stderr: r.Log}
-	if err := runJSON(ctx, r.Host.Importer(), j, &rep); err != nil {
-		return fmt.Errorf("checking attachments through media-proxy: %w", err)
+	j := Job{Script: attachmentScript, Args: []string{strconv.Itoa(attachmentChecks)}, Objects: true, Stderr: log}
+	if err := runJSON(ctx, imp, j, &rep); err != nil {
+		return "", fmt.Errorf("checking attachments through media-proxy: %w", err)
 	}
 	if len(rep.Missing) > 0 {
-		return fmt.Errorf("media-proxy can't find %d of %d attachments, such as %s", len(rep.Missing), rep.Checked, rep.Missing[0])
+		return "", fmt.Errorf("media-proxy can't find %d of %d attachments, such as %s", len(rep.Missing), rep.Checked, rep.Missing[0])
 	}
 	if rep.Checked == 0 {
-		return nil
+		return "", nil
 	}
-	env, err := r.Host.Env(nil)
+	values, err := env()
 	if err != nil {
-		return err
+		return "", err
 	}
-	if rep.Signed && strings.EqualFold(strings.TrimSpace(env[settings.SignatureModeVar]), "enforce") {
-		r.note("media-proxy served %d of %d attachments rexctl checked. The checks used signed links, as signed attachments are enforced.", rep.OK, rep.Checked)
-		return nil
+	if rep.Signed && strings.EqualFold(strings.TrimSpace(values[settings.SignatureModeVar]), "enforce") {
+		return fmt.Sprintf("media-proxy served %d of %d attachments rexctl checked. The checks used signed links, as signed attachments are enforced.", rep.OK, rep.Checked), nil
 	}
-	r.note("media-proxy served %d of %d attachments rexctl checked.", rep.OK, rep.Checked)
-	return nil
+	return fmt.Sprintf("media-proxy served %d of %d attachments rexctl checked.", rep.OK, rep.Checked), nil
 }
 
 func (s *StorageStep) Rollback(ctx context.Context, _ *Run) error {

@@ -263,6 +263,9 @@ export interface APIConfig {
 			secretKey: string;
 		};
 	};
+	unfurl: {
+		enabled: boolean;
+	};
 	voice: {
 		enabled: boolean;
 		apiKey?: string;

@@ -146,7 +146,9 @@ func (s *Stack) openSpool(create bool) (*os.Root, error) {
 	return data.OpenRoot(backupsDirName)
 }
 
-func (s *Stack) Backup(ctx context.Context, set *stack.Set, dir, reason string, log io.Writer) (string, error) {
+var ErrSkipUnsupported = errors.New("native: this fluxerd can't leave parts out of a backup")
+
+func (s *Stack) Backup(ctx context.Context, set *stack.Set, dir, reason string, skip []string, log io.Writer) (string, error) {
 	spool, err := s.openSpool(true)
 	if err != nil {
 		return "", err
@@ -161,7 +163,13 @@ func (s *Stack) Backup(ctx context.Context, set *stack.Set, dir, reason string, 
 		return "", err
 	}
 	args := []string{"backup", "--dir", s.spoolDir(), "--reason", reason}
+	if len(skip) > 0 {
+		args = append(args, "--skip", strings.Join(skip, ","))
+	}
 	out, err := s.runNewer(ctx, set, log, append(args, "--include", include)...)
+	if errors.Is(err, errUnknownFlag) && len(skip) > 0 {
+		return "", errors.Join(ErrSkipUnsupported, err)
+	}
 	if errors.Is(err, errUnknownFlag) {
 		fmt.Fprintln(log, "This fluxerd is too old to put rexctl's own files in the backup. The backup holds Fluxer's data and settings, and restores into this instance.")
 		out, err = s.run(ctx, set, log, args...)
@@ -345,7 +353,7 @@ func (s *Stack) spoolIn(spool *os.Root, name string, in io.Reader) error {
 	uid, gid := 0, 0
 	if os.Geteuid() == 0 {
 		var err error
-		if uid, gid, err = serviceIDs(); err != nil {
+		if uid, gid, err = ServiceIDs(); err != nil {
 			return fmt.Errorf("native: the account %s: %w", ServiceUser, err)
 		}
 	}
@@ -411,7 +419,7 @@ func (s *Stack) stageInstanceFiles(spool *os.Root) (string, error) {
 	defer staged.Close()
 	uid, gid := -1, -1
 	if os.Geteuid() == 0 {
-		if uid, gid, err = serviceIDs(); err != nil {
+		if uid, gid, err = ServiceIDs(); err != nil {
 			return dir, err
 		}
 		if err := staged.Lchown(".", uid, gid); err != nil {

@@ -204,11 +204,35 @@ On the Fluxer machine, `rexctl voice test <id>` joins a throwaway room on a serv
 
 When nginx, another program or a Fluxer instance on the same machine has ports 80 and 443, pass `--no-edge` and your proxy's address.
 
+On a terminal, rexctl starts the server first. When the endpoint doesn't go to it yet, rexctl prints where the proxy has to send it and waits until you say the proxy is ready. Before it registers the server, it checks with the server's own key that the endpoint goes to the server on this machine. When the proxy sends it to another voice server, rexctl says so and lets you fix the proxy and check again.
+
+The endpoint can't be `wss://<your domain>/livekit`. Fluxer sends that path to the [built-in voice server](#the-built-in-voice-server), so the single container already includes voice. Give this machine a hostname or path of its own.
+
+When the endpoint's hostname points at another machine and LiveKit listens only on `127.0.0.1`, rexctl warns that a proxy there can't connect. Pass `--http-bind` with an address of this machine.
+
 ```sh
 rexctl voice join chat.example.com fvj_... --no-edge --endpoint wss://voice.example.com/livekit-fra-server-1
 ```
 
 LiveKit then listens without TLS on `127.0.0.1` from 7880 upwards, or on `--http-bind`. Point the path at it with WebSocket upgrades and a read timeout of at least 120 seconds.
+
+When the proxy runs on another machine, pass `--http-bind` with an address of this machine, or `0.0.0.0` for every address, and `--proxy-from` with the proxy's address. rexctl then opens the HTTP port in ufw or firewalld to that address only, next to the call ports. `--proxy-from private` opens it to every private address. Without `--proxy-from`, rexctl asks for the address on a terminal, and otherwise leaves the HTTP port closed and says so.
+
+```sh
+rexctl voice join chat.example.com fvj_... --no-edge --endpoint wss://voice.example.com/livekit-fra-server-1 --http-bind 0.0.0.0 --proxy-from 192.168.1.10
+```
+
+Point the proxy at this machine's own address, such as `192.168.1.20:7880`, not at `0.0.0.0`.
+
+## The built-in voice server
+
+The built-in voice server is the LiveKit server inside Fluxer. Settings and rexctl call it the bundled voice server. Each time Fluxer starts, it adds the server as `default-server-1` in the region `default`, and creates that region first when it's missing. Regions and servers you added stay as they are. When `FLUXER_LIVEKIT_DEFAULT_REGION` has another region ID, Fluxer uses that ID in place of `default`.
+
+`rexctl voice list` shows the server with the ID `default-server-1`, the region `default` and the endpoint `wss://<your domain>/livekit`. After a move from the older layout, the regions and servers you had before the move stay in the list next to it.
+
+To remove a server on a machine that's gone, run `rexctl voice remove <id> --forget`. To delete a region and every server in it, open "Voice Regions" under Platform in the admin panel and click "Delete Region". To start over, delete every region there and run `rexctl restart`, and Fluxer creates the region `default` with the built-in server again.
+
+When you delete the built-in server or its region in the admin panel, calls can't use it until Fluxer starts again and adds it back. While the region is still there, `rexctl voice resync default-server-1` adds the server back at once. To run without it for good, turn it off as the next section shows.
 
 ## Run without the bundled voice server
 

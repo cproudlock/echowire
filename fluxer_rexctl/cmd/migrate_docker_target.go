@@ -52,6 +52,9 @@ type moveBase struct {
 	units     []migrate.SavedUnit
 	mounts    []migrate.DataMount
 	dryRun    bool
+	data      *string
+	force     bool
+	hosts     []string
 }
 
 func (t *moveBase) Dir() string                 { return t.dir }
@@ -70,6 +73,9 @@ func (t *moveBase) preflight(ctx context.Context, chosen map[string]string) erro
 	if err := t.checkOldLayout(ctx); err != nil {
 		return err
 	}
+	if err := t.pickDataFolder(); err != nil {
+		return err
+	}
 	if len(t.inst.State.Voice) > 0 {
 		ids := make([]string, len(t.inst.State.Voice))
 		for i, v := range t.inst.State.Voice {
@@ -83,7 +89,7 @@ func (t *moveBase) preflight(ctx context.Context, chosen map[string]string) erro
 		}
 	}
 	entries, err := os.ReadDir(t.dir)
-	if err == nil && slices.ContainsFunc(entries, func(e os.DirEntry) bool { return !undoLeft(t.inst, e.Name()) }) {
+	if err == nil && slices.ContainsFunc(entries, func(e os.DirEntry) bool { return !undoLeft(t.inst, e.Name()) && !host.SkipSnapshot(e) }) {
 		return ui.Refused(fmt.Sprintf("The folder for the moved instance, %s, already has files in it.", t.dir), "Pass --new-dir with an empty or new folder.")
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -103,15 +109,53 @@ func undoLeft(inst *instance.Instance, name string) bool {
 	return inst.State.UndoneVolume != "" && slices.Contains(undoLeftovers, name)
 }
 
+const mediaProxyTmp = "media-proxy-tmp"
+
+func oldVolume(short string) bool {
+	return short == mediaProxyTmp || slices.ContainsFunc(oldDataPlaces, func(d dataPlace) bool { return d.short == short })
+}
+
 func volumePin(short string, def any, project string) bool {
-	if _, ok := stack.DataMounts[short]; !ok {
+	if !oldVolume(short) {
 		return false
 	}
 	fields, ok := def.(map[string]any)
-	if !ok || len(fields) != 2 || fields["external"] != true || fields["name"] != project+"_"+short {
+	if !ok {
 		return false
 	}
-	return true
+	if len(fields) == 2 && fields["external"] == true && fields["name"] == project+"_"+short {
+		return true
+	}
+	return boundVolumeDef(fields, project+"_"+short)
+}
+
+func boundVolumeDef(fields map[string]any, name string) bool {
+	driver, opts := "", map[string]string{}
+	for k, v := range fields {
+		switch k {
+		case "name":
+			if v != name {
+				return false
+			}
+		case "driver":
+			s, ok := v.(string)
+			if !ok {
+				return false
+			}
+			driver = s
+		case "driver_opts":
+			m, ok := v.(map[string]any)
+			if !ok {
+				return false
+			}
+			for key, val := range m {
+				opts[key] = fmt.Sprint(val)
+			}
+		default:
+			return false
+		}
+	}
+	return engine.BoundFolder(driver, opts) != ""
 }
 
 func (t *moveBase) checkOldLayout(ctx context.Context) error {
@@ -143,6 +187,9 @@ func (t *moveBase) checkOldLayout(ctx context.Context) error {
 			}
 			return p.Model, nil
 		}}
+	if set, err := deploy.ReleaseSet(t.inst); err == nil {
+		r.stockCaddy, _ = stack.ReadFile(set, stack.Caddyfile)
+	}
 	if err := r.read(custom); err != nil {
 		return ui.Wrap(err, fmt.Sprintf("rexctl can't read %s.", instance.CustomCompose), "Fix it "+customEditor(t.inst.State.HandRun != nil, t.inst.Dir)+", then try again.")
 	}
@@ -150,11 +197,12 @@ func (t *moveBase) checkOldLayout(ctx context.Context) error {
 	if err := r.refusal(); err != nil {
 		return err
 	}
+	t.hosts = r.hosts
 	if t.mounts, err = checkedMounts(ctx, t.live); err != nil {
 		return err
 	}
 	if storage {
-		p, err := customComposeModel(ctx, e, t.inst, withOptions(t.inst.State.Settings, migrate.OptStorage))
+		p, err := customComposeModel(ctx, e, t.inst, migrate.WithModes(t.inst.State.Settings, []migrate.Option{migrate.OptStorage}))
 		if err != nil {
 			return err
 		}
@@ -215,7 +263,7 @@ func (t *moveBase) savedUnitPaths() []string {
 			paths = append(paths, p)
 		}
 	}
-	if a, err := autoUpgradeFor(t.inst, nil); err == nil && a.Scheduler != "" {
+	if a, err := checks.AutoUpgradeFor(t.inst, nil); err == nil && a.Scheduler != "" {
 		for _, list := range [][]string{must(a.Paths()), must(a.BackupPaths())} {
 			paths = append(paths, list...)
 		}
@@ -272,14 +320,19 @@ func restoreUnits(ctx context.Context, units []migrate.SavedUnit) error {
 	var errs []error
 	reload := map[bool]bool{}
 	for _, u := range units {
-		if u.Data == nil {
-			if err := os.Remove(u.Path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		cur, err := os.ReadFile(u.Path)
+		switch {
+		case u.Data == nil:
+			if err := host.RemoveFile(u.Path); err != nil {
 				errs = append(errs, err)
+				continue
 			}
-		} else {
+		case err == nil && bytes.Equal(cur, u.Data):
+			continue
+		default:
 			errs = append(errs, envfile.WriteFileAtomic(u.Path, u.Data, false))
 		}
-		if _, ok := systemdUnit(u.Path); ok {
+		if _, ok := systemdUnit(u.Path); ok && (u.Data != nil || err == nil) {
 			reload[u.User] = true
 		}
 	}
@@ -291,8 +344,15 @@ func restoreUnits(ctx context.Context, units []migrate.SavedUnit) error {
 		if !u.Enabled || !ok {
 			continue
 		}
+		timer := strings.HasSuffix(name, ".timer")
+		enabled := systemctl(ctx, u.User, "is-enabled", "--quiet", name) == nil
 		args := []string{"enable", name}
-		if strings.HasSuffix(name, ".timer") {
+		switch {
+		case enabled && timer:
+			args = []string{"start", name}
+		case enabled:
+			continue
+		case timer:
 			args = []string{"enable", "--now", name}
 		}
 		errs = append(errs, systemctl(ctx, u.User, args...))
@@ -306,6 +366,12 @@ func (t *moveBase) install(ctx context.Context, runtimeFlag string) error {
 	}
 	args := []string{"install", "--runtime", runtimeFlag, "--for-migrate", "--migrate-from", t.inst.Dir, "--dir", t.dir, "--project", t.inst.Project(), "--domain", t.inst.Domain(), "--setup", "browser", "--no-start", "--yes"}
 	args = append(args, installNetworkArgs(t.inst.Domain(), t.chosen)...)
+	if dir := t.chosen[settings.DataFolder]; dir != "" {
+		args = append(args, "--data-folder", dir)
+		if t.force {
+			args = append(args, "--force")
+		}
+	}
 	if t.app.Flags.Verbose {
 		args = append(args, "--verbose")
 	}
@@ -317,13 +383,79 @@ func (t *moveBase) install(ctx context.Context, runtimeFlag string) error {
 		return err
 	}
 	target.State.Settings = merged(target.State.Settings, t.chosen)
-	return saveInstance(target)
+	t.keepHosts(target)
+	if err := saveInstance(target); err != nil {
+		return err
+	}
+	return t.copyOwnFiles(target)
+}
+
+var ownFileDirs = []string{instance.CertsDir, instance.CADir, instance.CaddyDropInDir}
+
+func ownFiles(dir string) []string {
+	var out []string
+	for _, sub := range ownFileDirs {
+		root := filepath.Join(dir, sub)
+		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			if d.Type().IsRegular() {
+				rel, _ := filepath.Rel(dir, p)
+				out = append(out, filepath.ToSlash(rel))
+			}
+			return nil
+		})
+	}
+	return out
+}
+
+func (t *moveBase) copyOwnFiles(target *instance.Instance) error {
+	uid, gid := -1, -1
+	if t.runtime == instance.RuntimeNative && euid() == 0 {
+		var err error
+		if uid, gid, err = native.ServiceIDs(); err != nil {
+			return err
+		}
+	}
+	for _, rel := range ownFiles(t.inst.Dir) {
+		src := t.inst.Path(filepath.FromSlash(rel))
+		dst := target.Path(filepath.FromSlash(rel))
+		if err := copyOwnFile(src, dst, uid, gid); err != nil {
+			return ui.Wrap(err, fmt.Sprintf("Couldn't copy %s into %s.", src, filepath.Dir(dst)), "Check that you can read it, then run "+migrateCommand+" again.")
+		}
+	}
+	return nil
+}
+
+func copyOwnFile(src, dst string, uid, gid int) error {
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(dst, data, info.Mode().Perm()); err != nil {
+		return err
+	}
+	if err := os.Chmod(dst, info.Mode().Perm()); err != nil {
+		return err
+	}
+	if uid < 0 {
+		return nil
+	}
+	return os.Lchown(dst, uid, gid)
 }
 
 func installNetworkArgs(domain string, chosen map[string]string) []string {
 	mode := chosen[settings.EdgeMode]
 	if mode == "" || mode == settings.EdgeBundled {
-		return nil
+		return []string{"--behind-proxy=false"}
 	}
 	bind := chosen[settings.EdgeBind]
 	args := []string{"--bind", bind}
@@ -358,6 +490,7 @@ func (t *moveBase) open(chosen map[string]string) (*instance.Instance, error) {
 	}
 	t.withGeoIP(chosen)
 	target.State.Settings = merged(target.State.Settings, chosen)
+	t.keepHosts(target)
 	target.State.BackupDir = cmpDir(t.inst.State.BackupDir, t.inst.BackupDir())
 	target.State.KeepBackups = t.inst.State.KeepBackups
 	target.State.AdminImport = t.inst.State.AdminImport
@@ -478,6 +611,9 @@ func newNativeTarget(app *App, inst *instance.Instance, dir string, dryRun bool)
 }
 
 func (t *nativeTarget) Preflight(ctx context.Context, chosen map[string]string) error {
+	if reason := dockerBlocked(t.inst); reason != "" {
+		return ui.Refused(reason, "Move it to one container with "+toOneContainer(t.inst)+" instead.")
+	}
 	if !t.dryRun {
 		if err := t.app.nativeRoot(t.inst.Dir); err != nil {
 			return err
@@ -491,6 +627,9 @@ func (t *nativeTarget) Preflight(ctx context.Context, chosen map[string]string) 
 		return err
 	}
 	if err := t.preflight(ctx, chosen); err != nil {
+		return err
+	}
+	if err := t.hostsRefusal(); err != nil {
 		return err
 	}
 	if t.chosen["FLUXER_POSTGRES_URL"] == "" {
@@ -621,6 +760,9 @@ func (t *nativeTarget) Restore(ctx context.Context, archive string) error {
 	if err := t.carryGeoIP(target); err != nil {
 		return err
 	}
+	if err := t.keepEdgeFiles(ctx, target); err != nil {
+		return err
+	}
 	return adoptNativeSecrets(target, n)
 }
 
@@ -669,6 +811,8 @@ func (t *containerTarget) Preflight(ctx context.Context, chosen map[string]strin
 	if _, err := resolveRelease(ctx, stack.EmbeddedRelease()); err != nil {
 		return err
 	}
+	t.readOnlyUnitsNote(ctx)
+	t.hostsNote()
 	if !t.dryRun || !t.checksDatabase() {
 		return nil
 	}
@@ -678,6 +822,24 @@ func (t *containerTarget) Preflight(ctx context.Context, chosen map[string]strin
 		return nil
 	}
 	return t.checkDatabase(ctx, e)
+}
+
+func (t *containerTarget) readOnlyUnitsNote(ctx context.Context) {
+	if euid() != 0 || !host.SystemUnitsReadOnly() {
+		return
+	}
+	boot := t.engine.Name() + " starts Fluxer's container again after this machine restarts."
+	if t.engine == engine.Podman && !host.PodmanRestartOn(ctx, false) {
+		boot = "Podman starts Fluxer's container again after a restart only when podman-restart.service is on."
+		if host.NixOS() {
+			boot += ` To turn it on, add systemd.services.podman-restart.wantedBy = [ "multi-user.target" ]; to /etc/nixos/configuration.nix.`
+		}
+	}
+	note := fmt.Sprintf("%s is read-only on this machine, and the move writes no services there. %s", host.SystemUnitDir(), boot)
+	if s := readSchedules(ctx, t.app, t.inst); s.auto || s.backups != "" {
+		note += " After the move, rexctl shows the timers for automatic upgrades and backups that you need to add yourself."
+	}
+	t.app.UI.Info("%s", note)
 }
 
 func (t *containerTarget) checksDatabase() bool {
@@ -724,7 +886,7 @@ func (t *containerTarget) Prepare(ctx context.Context) error {
 
 func (t *containerTarget) checkDatabase(ctx context.Context, e *engine.Engine) error {
 	return t.app.UI.Check(ctx, "Checking that a new container can connect to your database", func(ctx context.Context, s *ui.Step) error {
-		return t.reportDatabaseCheck(s, rt.CheckPostgresFromContainer(ctx, e, stack.EmbeddedRelease(), t.chosen["FLUXER_POSTGRES_URL"]))
+		return t.reportDatabaseCheck(s, rt.CheckPostgresFromContainer(ctx, e, stack.EmbeddedRelease(), t.chosen["FLUXER_POSTGRES_URL"], t.hosts))
 	})
 }
 
@@ -787,6 +949,9 @@ func (t *containerTarget) Restore(ctx context.Context, archive string) error {
 	if err := t.carryGeoIP(target); err != nil {
 		return err
 	}
+	if err := t.keepEdgeFiles(ctx, target); err != nil {
+		return err
+	}
 	return adoptSecrets(ctx, target, r)
 }
 
@@ -806,5 +971,5 @@ func (t *containerTarget) Open(ctx context.Context, chosen map[string]string) (m
 			t.app.UI.Detail("removing the service that started the old containers: %v", err)
 		}
 	}
-	return &containerHost{app: t.app, inst: target}, nil
+	return &containerHost{app: t.app, inst: target, from: t.inst}, nil
 }

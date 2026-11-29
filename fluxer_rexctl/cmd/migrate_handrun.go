@@ -103,12 +103,9 @@ func runHandRun(ctx context.Context, app *App, dir string, f *migrateFlags) erro
 	}
 	defer done()
 	plan, err := folder.Plan(ctx, e, rel, setDir)
-	if errors.Is(err, instance.ErrHandRunEdited) && from == handRunFromFiles {
-		return &ui.ExitError{Code: ui.ExitRefused, Msg: fmt.Sprintf("rexctl can't tell which release the files in %s belong to.", dir), Fix: handRunTagFix, Err: err}
-	}
 	var edited *ui.ExitError
-	if errors.Is(err, instance.ErrHandRunEdited) && from == handRunFromTag && errors.As(err, &edited) && edited.Fix != "" {
-		edited.Fix = "Check that FLUXER_IMAGE_TAG in .env is the release you run. If it is, " + strings.ToLower(edited.Fix[:1]) + edited.Fix[1:]
+	if errors.Is(err, instance.ErrHandRunEdited) && errors.As(err, &edited) && edited.Fix != "" {
+		handRunEdited(ctx, e, folder, rel, from, setDir, edited)
 	}
 	if err != nil {
 		return handRunReadError(dir, err)
@@ -133,7 +130,7 @@ func runHandRun(ctx context.Context, app *App, dir string, f *migrateFlags) erro
 	if names := migrate.Unmovable(staged.State.Settings); len(names) > 0 {
 		return ui.Refused(fmt.Sprintf("Fluxer in the new layout doesn't use %s from .env.", ui.JoinAnd(names)), fmt.Sprintf("Take %s out of .env, run docker compose up -d in %s, then run this again.", oneOrMany(len(names), "it", "them"), dir))
 	}
-	target := newMoveTarget(app, staged, f.To, f.NewDir, f.DryRun)
+	target := newMoveTarget(app, staged, f)
 	if err := movePreflight(ctx, staged, target); err != nil {
 		return err
 	}
@@ -172,6 +169,39 @@ func runHandRun(ctx context.Context, app *App, dir string, f *migrateFlags) erro
 	return err
 }
 
+func handRunEdited(ctx context.Context, e *engine.Engine, folder *instance.HandRunFolder, rel, from, setDir string, edited *ui.ExitError) {
+	if from == handRunFromFiles {
+		edited.Msg += fmt.Sprintf(" .env has no FLUXER_IMAGE_TAG, and rexctl assumed %s.", rel)
+	}
+	lower := strings.ToLower(edited.Fix[:1]) + edited.Fix[1:]
+	digest, build, running := folder.RunningAPI(ctx, e)
+	if !running {
+		switch from {
+		case handRunFromFiles:
+			edited.Fix = "If you run another release, set FLUXER_IMAGE_TAG in .env to it, then run this again. If not, " + lower
+		case handRunFromTag:
+			edited.Fix = "Check that FLUXER_IMAGE_TAG in .env is the release you run. If it is, " + lower
+		}
+		return
+	}
+	compose, _ := os.ReadFile(filepath.Join(setDir, "docker-compose.yml"))
+	if digest != "" && bytes.Contains(compose, []byte("@"+digest)) {
+		edited.Msg += fmt.Sprintf(" The containers run the images of Fluxer %s.", rel)
+		return
+	}
+	if v, err := release.ShippedWith(ctx, "fluxer-api", digest, build); err == nil && v != "" {
+		edited.Msg += fmt.Sprintf(" The containers run Fluxer %s.", v)
+		edited.Fix = fmt.Sprintf("Set FLUXER_IMAGE_TAG=%s in .env, then run this again.", v)
+		return
+	}
+	if build != "" {
+		edited.Msg += fmt.Sprintf(" The containers run fluxer-api %s, which isn't the one in Fluxer %s.", build, rel)
+	} else {
+		edited.Msg += fmt.Sprintf(" The containers run other images than Fluxer %s.", rel)
+	}
+	edited.Fix = "Set FLUXER_IMAGE_TAG in .env to the release you run, then run this again. The releases are at https://github.com/fluxerapp/fluxer/releases."
+}
+
 func handRunCommandAllowed(path string) bool {
 	parts := strings.Fields(path)
 	return len(parts) < 2 || slices.Contains([]string{"migrate", "status", "logs", "version", "docs", "help", "completion"}, parts[1])
@@ -200,9 +230,7 @@ func recordUnused(inst *instance.Instance, err error) bool {
 
 func handRunPlan(inst *instance.Instance, to string, target migrate.MoveTarget, modes []migrate.Option) []ui.PlanItem {
 	items := movePlan(inst, to, target.Dir(), modes, target.OneWay())
-	if to == runtimeCompose && len(target.Mounts()) > 0 {
-		items[len(items)-2].Detail = "the new files keep everything in Fluxer's volume, also what the old containers kept in folders on this machine"
-	}
+	dataLines(items, target)
 	record := ui.PlanItem{Verb: ui.PlanCreate, Text: fmt.Sprintf("Keep a record of this install in %s", filepath.Join(inst.Dir, instance.StateDirName)), Detail: "your own files stay as they are"}
 	if len(modes) > 0 {
 		at := 1 + len(modes)
@@ -253,8 +281,9 @@ func handRunReport(app *App, plan *instance.HandRunPlan, rel, from string, modes
 	body := []string{
 		fmt.Sprintf("The release is %s, which rexctl read from %s.", rel, from),
 		fmt.Sprintf("The compose files are %s.", ui.JoinAnd(folder.Files)),
-		fmt.Sprintf("rexctl keeps %d settings from .env.", plan.Kept),
 	}
+	body = append(body, folder.RenamedLines()...)
+	body = append(body, fmt.Sprintf("rexctl keeps %d settings from .env.", plan.Kept))
 	if len(plan.Dropped) > 0 {
 		body = append(body, fmt.Sprintf("rexctl leaves out %s, because Fluxer doesn't read %s.", ui.JoinAnd(plan.Dropped), oneOrMany(len(plan.Dropped), "it", "them")))
 	}

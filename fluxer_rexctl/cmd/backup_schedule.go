@@ -8,14 +8,13 @@ import (
 	"fmt"
 	"os"
 	"os/user"
-	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
 
-	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/engine"
+	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/checks"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/host"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/instance"
 	rt "github.com/fluxerapp/fluxer/fluxer_rexctl/internal/runtime"
@@ -42,37 +41,8 @@ func newBackupScheduleCmd(app *App) *cobra.Command {
 	return c
 }
 
-func scheduleIn(dir, project string, rootless, podman bool) (host.ScheduledBackup, error) {
-	bin, err := host.RunningBinary()
-	if err != nil {
-		return host.ScheduledBackup{}, err
-	}
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return host.ScheduledBackup{}, err
-	}
-	return host.ScheduledBackup{
-		Scheduler: host.UpgradeScheduler(),
-		Project:   project,
-		Dir:       abs,
-		Binary:    bin,
-		For:       project,
-		Podman:    podman,
-		Rootless:  rootless,
-	}, nil
-}
-
 func backupScheduleFor(r rt.Runtime, inst *instance.Instance) (host.ScheduledBackup, error) {
-	rootless, podman := false, false
-	if r.Kind() != rt.Native {
-		eng := inst.State.Engine
-		podman = eng.Kind == string(engine.Podman)
-		rootless = runtime.GOOS == "linux" && os.Geteuid() != 0
-		if eng.Host != "" {
-			rootless = strings.Contains(eng.Host, "/run/user/")
-		}
-	}
-	return scheduleIn(inst.Dir, inst.Project(), rootless, podman)
+	return checks.ScheduledBackupFor(inst, r.Kind() == rt.Native)
 }
 
 func hostSchedule(r rt.Runtime, inst *instance.Instance) string {
@@ -160,6 +130,8 @@ func runBackupScheduleShow(ctx context.Context, app *App) error {
 	return nil
 }
 
+var errTimersByHand = errors.New("backup schedule: the timers have to be added by hand")
+
 func noBackupScheduler() error {
 	return ui.Refused("rexctl can back up Fluxer by itself only on Linux with systemd or cron.", "Run rexctl backup from your own scheduler.")
 }
@@ -178,6 +150,9 @@ func runBackupSchedule(ctx context.Context, app *App, arg string) error {
 	}
 	return app.Locked(ctx, inst, func() error {
 		inside, err := setBackupSchedule(ctx, app, inst, every)
+		if errors.Is(err, errTimersByHand) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -187,7 +162,7 @@ func runBackupSchedule(ctx context.Context, app *App, arg string) error {
 				return nil
 			}
 			app.UI.OK("Fluxer backs itself up %s.", fluxerdWords(inst, every))
-			app.UI.Info("Those backups stay in Fluxer's volume %s. rexctl backup list copies them to %s, and rexctl backup copy-to sends the newest one to another machine.", rt.VolumeName(inst), inst.BackupDir())
+			app.UI.Info("Those backups stay in %s. rexctl backup list copies them to %s, and rexctl backup copy-to sends the newest one to another machine.", rt.DataPlace(inst), inst.BackupDir())
 			return nil
 		}
 		if every == host.ScheduleOff {
@@ -247,8 +222,23 @@ func setBackupSchedule(ctx context.Context, app *App, inst *instance.Instance, e
 			name = u.Username
 		}
 		app.UI.Warn("Scheduled backups run only while you're signed in to this machine.", "Ask an administrator to run sudo loginctl enable-linger "+name+" so they run after you sign out too.")
+	case errors.Is(err, host.ErrReadOnlyUnits) && every != host.ScheduleOff:
+		units, err := s.UnitFiles(every)
+		if err == nil {
+			err = timersByHand(app, inst, instance.TimersBackup, "scheduled backups", units)
+		}
+		if err != nil {
+			return false, err
+		}
+		return false, errTimersByHand
 	case err != nil:
 		return false, schedulerError(err, "Couldn't change when rexctl backs up your instance.", "rexctl backup schedule "+every, inst.Dir)
+	}
+	if _, ok := inst.State.TimersNeeded[instance.TimersBackup]; ok {
+		delete(inst.State.TimersNeeded, instance.TimersBackup)
+		if err := saveInstance(inst); err != nil {
+			return false, err
+		}
 	}
 	if every != host.ScheduleOff && fluxerdSchedule(inst) != host.ScheduleOff && r.Kind() != rt.Compose {
 		off := host.ScheduleOff
@@ -286,7 +276,7 @@ func runScheduledBackup(ctx context.Context, app *App, stamp string) error {
 	inst, err := instance.Find(dir)
 	switch {
 	case err == nil && scheduleCovers(inst, stamp):
-		return runBackup(ctx, app, "schedule")
+		return runBackup(ctx, app, "schedule", nil)
 	case err != nil && !errors.Is(err, instance.ErrNotFound):
 		return err
 	}
@@ -294,7 +284,7 @@ func runScheduledBackup(ctx context.Context, app *App, stamp string) error {
 		return err
 	}
 	removed := false
-	s, serr := scheduleIn(dir, stamp, runtime.GOOS == "linux" && os.Geteuid() != 0, false)
+	s, serr := checks.ScheduleIn(dir, stamp, runtime.GOOS == "linux" && os.Geteuid() != 0, false)
 	if serr == nil {
 		removed, serr = s.Remove(ctx)
 	}

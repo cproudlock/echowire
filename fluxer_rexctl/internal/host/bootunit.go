@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -83,6 +84,7 @@ type BootUnitState struct {
 	CopyStale bool
 	Disabled  bool
 	NoLinger  bool
+	OtherDir  string
 }
 
 func (s BootUnitState) Needed() bool {
@@ -98,9 +100,39 @@ var (
 		_, err := os.Stat("/run/systemd/system")
 		return err == nil
 	}
+	systemUnitsReadOnly = func() bool { return BootUnitSupported() && readOnlyDir(systemUnitDir) }
 )
 
+var ErrReadOnlyUnits = errors.New("host: the systemd unit folder is read-only")
+
 func BootUnitSupported() bool { return bootUnitSupported() }
+
+func SystemUnitDir() string { return systemUnitDir }
+
+func SystemUnitsReadOnly() bool { return systemUnitsReadOnly() }
+
+func unitsReadOnly(rootless bool) bool { return !rootless && systemUnitsReadOnly() }
+
+func RemoveFile(path string) error {
+	err := os.Remove(path)
+	if err == nil || errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if _, lerr := os.Lstat(path); errors.Is(lerr, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+func present(paths []string) []string {
+	var out []string
+	for _, p := range paths {
+		if _, err := os.Lstat(p); !errors.Is(err, fs.ErrNotExist) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
 
 func (u BootUnit) Name() string {
 	if u.Unit != "" {
@@ -413,6 +445,7 @@ func CheckBootUnit(ctx context.Context, u BootUnit) (BootUnitState, error) {
 		return s, err
 	default:
 		s.Stale = string(data) != u.content(ctx)
+		s.OtherDir = otherDir(data, u.Dir)
 		s.Disabled = !unitIs(ctx, u.Rootless, u.Name(), "enabled")
 	}
 	if u.copiesBinary() {
@@ -470,7 +503,7 @@ func (u BootUnit) RefreshSteps(ctx context.Context) ([]Step, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := os.Stat(path); os.IsNotExist(err) {
+	if _, err := os.Stat(path); os.IsNotExist(err) || unitsReadOnly(u.Rootless) {
 		return nil, nil
 	}
 	steps, _, err := u.writeSteps(ctx)
@@ -487,6 +520,9 @@ func (u BootUnit) RemoveSteps(ctx context.Context) ([]Step, error) {
 	}
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return nil, nil
+	}
+	if unitsReadOnly(u.Rootless) {
+		return nil, ErrReadOnlyUnits
 	}
 	return u.removeSteps(path, unitIs(ctx, u.Rootless, u.Name(), "enabled")), nil
 }
@@ -525,12 +561,19 @@ func (u BootUnit) removeSteps(path string, enabled bool) []Step {
 }
 
 func removeHostFiles(ctx context.Context, user bool, paths ...string) error {
+	paths = present(paths)
+	if len(paths) == 0 {
+		return nil
+	}
 	if !user {
 		_, err := output(ctx, false, "rm", append([]string{"-f"}, paths...)...)
+		if err != nil && len(present(paths)) == 0 {
+			return nil
+		}
 		return err
 	}
 	for _, p := range paths {
-		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+		if err := RemoveFile(p); err != nil {
 			return err
 		}
 	}
@@ -544,6 +587,9 @@ func (u BootUnit) writeSteps(ctx context.Context) ([]Step, string, error) {
 		}
 	} else if !filepath.IsAbs(u.Binary) || !filepath.IsAbs(u.Dir) {
 		return nil, "", fmt.Errorf("host: boot unit needs absolute paths, got %q and %q", u.Binary, u.Dir)
+	}
+	if unitsReadOnly(u.Rootless) {
+		return nil, "", ErrReadOnlyUnits
 	}
 	path, err := u.Path()
 	if err != nil {

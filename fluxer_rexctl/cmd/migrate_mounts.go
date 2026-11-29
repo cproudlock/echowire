@@ -16,6 +16,7 @@ import (
 
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/deploy"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/engine"
+	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/host"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/instance"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/migrate"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/stack"
@@ -133,7 +134,7 @@ func folderHoldsData(dir string) bool {
 	if err != nil {
 		return !errors.Is(err, os.ErrNotExist)
 	}
-	return len(entries) > 0
+	return slices.ContainsFunc(entries, func(e os.DirEntry) bool { return !host.SkipSnapshot(e) })
 }
 
 type mountDrift struct {
@@ -154,6 +155,10 @@ func runningMounts(ctx context.Context, p *engine.Project) ([]migrate.DataMount,
 	if err != nil {
 		return nil, err
 	}
+	vols, err := p.Engine.Volumes(ctx, p.Name)
+	if err != nil {
+		return nil, err
+	}
 	var out []migrate.DataMount
 	for _, d := range oldDataPlaces {
 		i := slices.IndexFunc(containers, func(c engine.Container) bool { return c.Service == d.service })
@@ -161,10 +166,22 @@ func runningMounts(ctx context.Context, p *engine.Project) ([]migrate.DataMount,
 			continue
 		}
 		if src, ok := containerSource(containers[i], d.target); ok {
-			out = append(out, migrate.DataMount{Service: d.service, Target: d.target, Bind: src.bind, Volume: src.volume})
+			out = append(out, migrate.DataMount{Service: d.service, Target: d.target, Bind: src.bind, Volume: src.volume, Device: boundVolume(vols, src.volume)})
 		}
 	}
 	return out, nil
+}
+
+func boundVolume(vols []engine.Volume, name string) string {
+	if name == "" {
+		return ""
+	}
+	for _, v := range vols {
+		if v.Name == name {
+			return v.Bind
+		}
+	}
+	return ""
 }
 
 func sameMount(m migrate.DataMount, service, target string) bool {
@@ -286,7 +303,17 @@ func oldFoldersOf(ctx context.Context, app *App, inst *instance.Instance) []stri
 	if err != nil {
 		return nil
 	}
-	return oldFolders(p.Model)
+	out := oldFolders(p.Model)
+	vols, err := e.Volumes(ctx, inst.Project())
+	if err != nil {
+		return out
+	}
+	for _, v := range vols {
+		if v.Bind != "" && !slices.Contains(out, v.Bind) {
+			out = append(out, v.Bind)
+		}
+	}
+	return out
 }
 
 var storageUsers = []string{"api", "worker", "media-proxy"}

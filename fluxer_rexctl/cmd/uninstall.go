@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -122,11 +123,11 @@ func runUninstall(ctx context.Context, app *App, keepData, deleteBackups bool, c
 			unrouteFromEdge(context.WithoutCancel(ctx), app, inst)
 			if _, err := removeAutoUpgrade(context.WithoutCancel(ctx), inst, rt.UninstallEngine(bare(r))); err != nil {
 				app.UI.Detail("removing automatic upgrades: %v", err)
-				s.Warn("The timer that upgrades Fluxer by itself is still on this machine.", "")
+				s.Warn("The timer that upgrades Fluxer by itself is still on this machine.", timersLeftFix(err))
 			}
 			if err := removeBackupSchedule(context.WithoutCancel(ctx), inst); err != nil && !errors.Is(err, host.ErrNoScheduler) {
 				app.UI.Detail("removing scheduled backups: %v", err)
-				s.Warn("The timer that backs up Fluxer by itself is still on this machine.", "")
+				s.Warn("The timer that backs up Fluxer by itself is still on this machine.", timersLeftFix(err))
 			}
 			s.Done("Removed Fluxer.")
 			return nil
@@ -155,8 +156,8 @@ func runUninstall(ctx context.Context, app *App, keepData, deleteBackups bool, c
 		return nil
 	}
 	leaveDir(inst.Dir)
-	if err := os.RemoveAll(inst.Dir); err != nil {
-		if entries, rerr := os.ReadDir(inst.Dir); rerr != nil || len(entries) > 0 {
+	if err := host.RemoveTree(inst.Dir); err != nil {
+		if entries, rerr := os.ReadDir(inst.Dir); rerr != nil || slices.ContainsFunc(entries, func(e os.DirEntry) bool { return !host.SkipSnapshot(e) }) {
 			return ui.Wrap(err, fmt.Sprintf("Couldn't delete %s.", inst.Dir), "Delete the folder yourself.")
 		}
 		app.UI.OK("%s", done)
@@ -194,7 +195,7 @@ func removeAllBut(dir, keep string) error {
 	}
 	for _, e := range entries {
 		path := filepath.Join(dir, e.Name())
-		if path == filepath.Clean(keep) {
+		if path == filepath.Clean(keep) || host.SkipSnapshot(e) {
 			continue
 		}
 		if inner, err := filepath.Rel(path, keep); err == nil && inner != ".." && !strings.HasPrefix(inner, ".."+string(filepath.Separator)) {
@@ -203,7 +204,7 @@ func removeAllBut(dir, keep string) error {
 			}
 			continue
 		}
-		if err := os.RemoveAll(path); err != nil {
+		if err := host.RemoveTree(path); err != nil {
 			return err
 		}
 	}

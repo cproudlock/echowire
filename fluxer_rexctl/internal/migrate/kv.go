@@ -18,6 +18,8 @@ const (
 	databaseBackendVar = "FLUXER_DATABASE_BACKEND"
 	serverMaxConnsVar  = "FLUXER_POSTGRES_SERVER_MAX_CONNECTIONS"
 	ValkeyService      = "valkey"
+	postgresService    = "postgres"
+	seaweedFSService   = "seaweedfs"
 )
 
 var (
@@ -119,18 +121,10 @@ func (s *KVStep) Writers() []string { return kvWriters }
 
 func (s *KVStep) Preflight(ctx context.Context, r *Run) error {
 	h := r.Host
-	current := h.Settings()
-	if strings.TrimSpace(current[settings.KVMode]) == settings.KVCluster {
-		return errKVCluster
-	}
-	env, err := h.Env(nil)
-	if err != nil {
+	if err := kvSource(h); err != nil {
 		return err
 	}
-	if b := strings.TrimSpace(env[databaseBackendVar]); b != "" && b != "postgres" {
-		return fmt.Errorf("%w, and FLUXER_DATABASE_BACKEND is %s", errKVDatabase, b)
-	}
-	changes := kvChanges(current)
+	changes := kvChanges(h.Settings())
 	target, err := h.Env(changes)
 	if err != nil {
 		return err
@@ -141,10 +135,28 @@ func (s *KVStep) Preflight(ctx context.Context, r *Run) error {
 	if err := h.CheckTarget(ctx, changes); err != nil {
 		return err
 	}
+	return verifyKV(ctx, r)
+}
+
+func kvSource(h Host) error {
+	if strings.TrimSpace(h.Settings()[settings.KVMode]) == settings.KVCluster {
+		return errKVCluster
+	}
+	env, err := h.Env(nil)
+	if err != nil {
+		return err
+	}
+	if b := strings.TrimSpace(env[databaseBackendVar]); b != "" && b != "postgres" {
+		return fmt.Errorf("%w, and FLUXER_DATABASE_BACKEND is %s", errKVDatabase, b)
+	}
+	return nil
+}
+
+func verifyKV(ctx context.Context, r *Run) error {
 	var rep kvReport
 	j := kvJob(r, "--verify-only")
 	j.EnvArgs = [][2]string{{"--from-url", kvURLVar}}
-	if err := runJSON(ctx, h.Importer(), j, &rep); err != nil {
+	if err := runJSON(ctx, r.Host.Importer(), j, &rep); err != nil {
 		return fmt.Errorf("reading Valkey and Postgres: %w", err)
 	}
 	if n := keys(rep.TargetKinds); n > 0 {
@@ -156,14 +168,17 @@ func (s *KVStep) Preflight(ctx context.Context, r *Run) error {
 func (s *KVStep) Migrate(ctx context.Context, r *Run) error {
 	s.host = r.Host
 	rep, err := s.copy(ctx, r, []string{"--replace"})
-	switch {
-	case err != nil:
-	case rep.Skipped > 0:
-		r.note("Moved %s from Valkey to Postgres, and left out %s for rate limits.", keyCount(rep.Copied), keyCount(rep.Skipped))
-	default:
-		r.note("Moved %s from Valkey to Postgres.", keyCount(rep.Copied))
+	if err == nil {
+		r.note("%s", rep.note())
 	}
 	return err
+}
+
+func (r kvReport) note() string {
+	if r.Skipped > 0 {
+		return fmt.Sprintf("Moved %s from Valkey to Postgres, and left out %s for rate limits.", keyCount(r.Copied), keyCount(r.Skipped))
+	}
+	return fmt.Sprintf("Moved %s from Valkey to Postgres.", keyCount(r.Copied))
 }
 
 func keyCount(n int) string {
@@ -179,10 +194,14 @@ func (s *KVStep) Verify(ctx context.Context, r *Run) error {
 }
 
 func (s *KVStep) copy(ctx context.Context, r *Run, extra []string) (kvReport, error) {
-	var rep kvReport
 	j := kvJob(r, extra...)
 	j.EnvArgs = [][2]string{{"--from-url", kvURLVar}}
-	if err := runJSON(ctx, r.Host.Importer(), j, &rep); err != nil {
+	return copyKV(ctx, r.Host.Importer(), j)
+}
+
+func copyKV(ctx context.Context, imp Importer, j Job) (kvReport, error) {
+	var rep kvReport
+	if err := runJSON(ctx, imp, j, &rep); err != nil {
 		return rep, err
 	}
 	if !rep.Verified {

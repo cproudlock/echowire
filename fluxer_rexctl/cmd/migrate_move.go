@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/backup"
+	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/checks"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/deploy"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/engine"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/host"
@@ -40,19 +41,22 @@ func moveTargetDir(inst *instance.Instance, to string) string {
 	return base
 }
 
-func newMoveTarget(app *App, inst *instance.Instance, to, dir string, dryRun bool) migrate.MoveTarget {
+func newMoveTarget(app *App, inst *instance.Instance, f *migrateFlags) migrate.MoveTarget {
+	to, dir := f.To, f.NewDir
 	if dir == "" {
 		dir = moveTargetDir(inst, to)
 	}
 	if to == runtimeSystemd {
-		return newNativeTarget(app, inst, dir, dryRun)
+		return newNativeTarget(app, inst, dir, f.DryRun)
 	}
+	kind := engine.Kind(to)
 	if to == runtimeCompose {
-		t := newContainerTarget(app, inst, dir, composeEngine(inst), dryRun)
-		t.compose = true
-		return t
+		kind = composeEngine(inst)
 	}
-	return newContainerTarget(app, inst, dir, engine.Kind(to), dryRun)
+	t := newContainerTarget(app, inst, dir, kind, f.DryRun)
+	t.compose = to == runtimeCompose
+	t.data, t.force = f.DataFolder, f.Force
+	return t
 }
 
 const runtimeCompose = "compose"
@@ -65,18 +69,43 @@ func composeEngine(inst *instance.Instance) engine.Kind {
 }
 
 func minimalModes(inst *instance.Instance) []migrate.Option {
+	before, _ := moveModesOf(inst)
+	return before
+}
+
+func moveModesOf(inst *instance.Instance) (before, during []migrate.Option) {
 	done := migrate.Done(migrate.Compose, migrateValues(inst))
 	_, uploads := backup.ExternalData(inst)
-	var out []migrate.Option
+	lacks := releaseLacks(inst)
 	for _, o := range []migrate.Option{migrate.OptKV, migrate.OptStorage} {
-		if o == migrate.OptStorage && uploads {
-			continue
+		switch {
+		case o == migrate.OptStorage && uploads, slices.Contains(done, o):
+		case slices.Contains(lacks, o):
+			during = append(during, o)
+		default:
+			before = append(before, o)
 		}
-		if !slices.Contains(done, o) {
-			out = append(out, o)
+	}
+	return before, during
+}
+
+func releaseLacks(inst *instance.Instance) []migrate.Option {
+	set, err := deploy.ReleaseSet(inst)
+	if err != nil || !legacyCompose(inst) {
+		return nil
+	}
+	var out []migrate.Option
+	for _, m := range migrate.Modes {
+		if !settings.ReleaseReads(set, m.Key) {
+			out = append(out, m.Option)
 		}
 	}
 	return out
+}
+
+func oldReleaseRefusal(inst *instance.Instance) error {
+	return ui.Refused(fmt.Sprintf("Fluxer %s is too old to make this change itself.", inst.State.Release),
+		fmt.Sprintf("The move to the new layout makes it for you. Run %s --to %s --dry-run to see the move.", migrateCommand, moveChoices(inst)[0].to))
 }
 
 func movePlan(inst *instance.Instance, to, dir string, modes []migrate.Option, oneWay bool) []ui.PlanItem {
@@ -110,11 +139,28 @@ func movePlanTo(inst *instance.Instance, to, dir string, modes []migrate.Option,
 	items = append(items,
 		ui.PlanItem{Verb: ui.PlanCreate, Text: "Back up your instance", Detail: inst.BackupDir()},
 		ui.PlanItem{Verb: ui.PlanChange, Text: "Stop Fluxer's containers", Detail: "they and their volumes stay"},
-		ui.PlanItem{Verb: ui.PlanCreate, Text: "Create " + dir + " with " + where},
 	)
+	_, during := moveModesOf(inst)
+	for _, o := range during {
+		detail := fmt.Sprintf("while Fluxer is stopped, because Fluxer %s can't make this change itself", inst.State.Release)
+		if o == migrate.OptStorage {
+			detail = "while Fluxer is stopped, and it needs free space for a second copy of the uploads"
+		}
+		items = append(items, ui.PlanItem{Verb: ui.PlanChange, Text: o.Title(), Detail: detail})
+	}
+	items = append(items, ui.PlanItem{Verb: ui.PlanCreate, Text: "Create " + dir + " with " + where})
+	if files := ownFiles(inst.Dir); len(files) > 0 {
+		items = append(items, ui.PlanItem{Verb: ui.PlanCreate, Text: "Copy your own files to " + dir, Detail: ui.JoinAnd(files) + ", and the old folder keeps them"})
+	}
 	if strings.TrimSpace(inst.State.Settings[settings.RustProcess]) != settings.RustSingle {
 		items = append(items, ui.PlanItem{Verb: ui.PlanChange, Text: migrate.OptRust.Title(), Detail: "the new instance runs the Rust services in one process"})
 	}
+	edge := ui.PlanItem{Verb: ui.PlanKeep, Text: "Copy the edge's certificates to " + dir}
+	if localCA(inst) {
+		edge.Text = "Copy the edge's certificates and local authority to " + dir
+		edge.Detail = "devices that trust its root certificate keep trusting Fluxer"
+	}
+	items = append(items, edge)
 	check := ui.PlanItem{Verb: ui.PlanRun, Text: "Check that it works", Detail: "if it doesn't, rexctl removes the new instance and starts the old containers"}
 	if oneWay {
 		check.Detail = "Fluxer " + stack.EmbeddedRelease() + " updates your own PostgreSQL database when it starts, so the move can't be undone after that"
@@ -174,7 +220,7 @@ func runMove(ctx context.Context, app *App, inst *instance.Instance, f *migrateF
 			return err
 		}
 	}
-	target := newMoveTarget(app, inst, to, f.NewDir, f.DryRun)
+	target := newMoveTarget(app, inst, f)
 	modes := minimalModes(inst)
 	items := movePlan(inst, to, target.Dir(), modes, target.OneWay())
 	if f.DryRun && st.Docker != nil {
@@ -186,9 +232,7 @@ func runMove(ctx context.Context, app *App, inst *instance.Instance, f *migrateF
 	if err := movePreflight(ctx, inst, target); err != nil {
 		return err
 	}
-	if to == runtimeCompose && len(target.Mounts()) > 0 {
-		items[len(items)-2].Detail = "the new files keep everything in Fluxer's volume, also what the old containers kept in folders on this machine"
-	}
+	dataLines(items, target)
 	if f.DryRun {
 		app.UI.Plan("rexctl would do this", items...)
 		app.UI.Info("Dry run. Nothing changed.")
@@ -220,7 +264,7 @@ func runMove(ctx context.Context, app *App, inst *instance.Instance, f *migrateF
 			return err
 		}
 		inst = fresh
-		target = newMoveTarget(app, inst, to, f.NewDir, false)
+		target = newMoveTarget(app, inst, f)
 	}
 	if err := keepHandRunFiles(ctx, app, inst); err != nil {
 		return err
@@ -233,7 +277,8 @@ func runMove(ctx context.Context, app *App, inst *instance.Instance, f *migrateF
 	var r *migrate.Run
 	err = app.Locked(ctx, inst, func() error {
 		var err error
-		r, _, err = executeMigrate(ctx, app, inst, []migrate.Step{migrate.NewDockerStep(target, recorded)}, []migrate.Option{migrate.OptDocker})
+		_, during := moveModesOf(inst)
+		r, _, err = executeMigrate(ctx, app, inst, []migrate.Step{migrate.NewDockerStep(target, recorded, during)}, []migrate.Option{migrate.OptDocker})
 		return err
 	})
 	if err != nil {
@@ -245,7 +290,7 @@ func runMove(ctx context.Context, app *App, inst *instance.Instance, f *migrateF
 	}
 	if moved.State.MovedFrom.HandsOver() {
 		app.UI.OK("Fluxer %s runs from %s. The backup from before the move is %s.", moved.State.Release, moved.Dir, r.Backup)
-		return finishHandOver(ctx, app, inst, moved, readSchedules(ctx, inst))
+		return finishHandOver(ctx, app, inst, moved, readSchedules(ctx, app, inst))
 	}
 	if moved.State.MovedFrom != nil {
 		moved.State.MovedFrom.AutoUpgrade = carrySchedules(ctx, app, inst, moved)
@@ -276,7 +321,8 @@ func unchanged(err error) error {
 }
 
 func movePreflight(ctx context.Context, inst *instance.Instance, target migrate.MoveTarget) error {
-	c, err := migrate.ForNative(maps.Clone(inst.State.Settings))
+	_, during := moveModesOf(inst)
+	c, err := migrate.ForNative(migrate.WithModes(inst.State.Settings, during))
 	if err == nil {
 		err = target.Preflight(ctx, c.Settings)
 	}
@@ -319,51 +365,78 @@ type schedules struct {
 	day, at    string
 	fullBackup string
 	backups    string
+	upgrade    host.AutoUpgrade
+	backup     host.ScheduledBackup
 }
 
-func readSchedules(ctx context.Context, inst *instance.Instance) schedules {
+func upgradeUnitFor(ctx context.Context, app *App, inst *instance.Instance) (host.AutoUpgrade, error) {
+	if scopes, err := autoUpgradeScope(ctx, app, inst, true); err == nil {
+		return scopes[0], nil
+	}
+	return checks.AutoUpgradeFor(inst, nil)
+}
+
+func readSchedules(ctx context.Context, app *App, inst *instance.Instance) schedules {
 	var out schedules
-	if !host.BootUnitSupported() || host.UpgradeScheduler() == "" {
+	if host.UpgradeScheduler() == "" {
 		return out
 	}
-	if a, err := autoUpgradeFor(inst, nil); err == nil && a.Scheduler != "" {
-		if st, err := host.CheckAutoUpgrade(ctx, a, time.Now()); err == nil && st.On {
-			out.auto = true
-			out.day, out.at = a.Requested(st.Day, st.At)
+	if a, err := upgradeUnitFor(ctx, app, inst); err == nil && a.Scheduler != "" {
+		for _, cand := range a.Scopes() {
+			st, err := host.CheckAutoUpgrade(ctx, cand, time.Now())
+			if err != nil || !st.On {
+				continue
+			}
+			was := cand
+			if st.OtherDir != "" {
+				was.Dir = st.OtherDir
+			}
+			out.auto, out.upgrade = true, cand
+			out.day, out.at = was.Requested(st.Day, st.At)
 			out.fullBackup = st.FullBackup
+			break
 		}
 	}
 	if r, err := rt.Open(ctx, inst, nil); err == nil {
 		if s, err := backupScheduleFor(r, inst); err == nil {
-			if every := s.Current(); every != host.ScheduleOff {
-				out.backups = every
+			for _, cand := range s.Scopes() {
+				if every := cand.Current(); every != host.ScheduleOff {
+					out.backups, out.backup = every, cand
+					break
+				}
 			}
 		}
 	}
 	return out
 }
 
-func dropSchedules(ctx context.Context, inst *instance.Instance, s schedules) error {
+func dropSchedules(ctx context.Context, s schedules) error {
 	var errs []error
-	if a, err := autoUpgradeFor(inst, nil); s.auto && err == nil {
-		_, err = host.RemoveAutoUpgrade(ctx, a)
+	if s.auto {
+		_, err := host.RemoveAutoUpgrade(ctx, s.upgrade)
 		errs = append(errs, err)
 	}
-	if r, err := rt.Open(ctx, inst, nil); s.backups != "" && err == nil {
-		if b, err := backupScheduleFor(r, inst); err == nil {
-			_, err = b.Remove(ctx)
-			errs = append(errs, err)
-		}
+	if s.backups != "" {
+		_, err := s.backup.Remove(ctx)
+		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
 }
 
 func applySchedules(ctx context.Context, app *App, inst *instance.Instance, s schedules) {
 	if s.auto {
-		a, err := autoUpgradeFor(inst, nil)
+		a, err := upgradeUnitFor(ctx, app, inst)
 		if err == nil {
 			a.Day, a.At, a.FullBackup = s.day, s.at, s.fullBackup
 			err = host.InstallAutoUpgrade(ctx, a)
+			if errors.Is(err, host.ErrReadOnlyUnits) {
+				err = upgradeTimersByHand(app, inst, a)
+			}
+		}
+		if s.upgrade.Scheduler != "" && (err != nil || !s.upgrade.SameFiles(a)) {
+			if _, rerr := host.RemoveAutoUpgrade(ctx, s.upgrade); rerr != nil {
+				app.UI.Detail("removing the automatic upgrade timer for %s: %v", s.upgrade.Dir, rerr)
+			}
 		}
 		if err != nil {
 			app.UI.Detail("%v", err)
@@ -371,11 +444,22 @@ func applySchedules(ctx context.Context, app *App, inst *instance.Instance, s sc
 		}
 	}
 	if s.backups != "" {
+		var b host.ScheduledBackup
 		r, err := rt.Open(ctx, inst, nil)
 		if err == nil {
-			var b host.ScheduledBackup
 			if b, err = backupScheduleFor(r, inst); err == nil {
 				err = b.Set(ctx, s.backups)
+			}
+			if errors.Is(err, host.ErrReadOnlyUnits) {
+				var units []host.UnitFile
+				if units, err = b.UnitFiles(s.backups); err == nil {
+					err = timersByHand(app, inst, instance.TimersBackup, "scheduled backups", units)
+				}
+			}
+		}
+		if s.backup.Scheduler != "" && (err != nil || !s.backup.SameFiles(b)) {
+			if _, rerr := s.backup.Remove(ctx); rerr != nil {
+				app.UI.Detail("removing the backup timer for %s: %v", s.backup.Dir, rerr)
 			}
 		}
 		if err != nil {
@@ -386,10 +470,7 @@ func applySchedules(ctx context.Context, app *App, inst *instance.Instance, s sc
 }
 
 func carrySchedules(ctx context.Context, app *App, from, to *instance.Instance) bool {
-	s := readSchedules(ctx, from)
-	if err := dropSchedules(ctx, from, s); err != nil {
-		app.UI.Detail("removing the schedules of %s: %v", from.Dir, err)
-	}
+	s := readSchedules(ctx, app, from)
 	applySchedules(ctx, app, to, s)
 	return s.auto
 }
@@ -455,8 +536,8 @@ func runUndoMove(ctx context.Context, app *App, inst *instance.Instance, confirm
 	if err := runner.self(ctx, migrateOutput(app), nil, "backup", "--dir", moved.Dir); err != nil {
 		return ui.Wrap(err, "Couldn't back up the new instance, so rexctl didn't go back.", "Run rexctl backup --dir "+shellWord(moved.Dir)+" to see why.")
 	}
-	s := readSchedules(ctx, moved)
-	if err := dropSchedules(ctx, moved, s); err != nil {
+	s := readSchedules(ctx, app, moved)
+	if err := dropSchedules(ctx, s); err != nil {
 		app.UI.Detail("removing the schedules of %s: %v", moved.Dir, err)
 	}
 	rules := moved.State.MovedFrom.Firewall
@@ -514,7 +595,7 @@ func finishUndo(ctx context.Context, app *App, old *instance.Instance, rules []i
 		app.remember(old.Dir)
 		if old.State.BootService != instance.BootServiceOff {
 			if e, err := app.Engine(ctx, old); err == nil {
-				if err := refreshBootUnit(ctx, app, old, e, nil); err != nil {
+				if err := undoBootUnit(ctx, app, old, e); err != nil {
 					app.UI.Detail("%v", err)
 					app.UI.Warn("Couldn't put back the service that starts Fluxer with this machine.", "Run rexctl doctor --fix --dir "+shellWord(old.Dir)+".")
 				}
@@ -527,6 +608,21 @@ func finishUndo(ctx context.Context, app *App, old *instance.Instance, rules []i
 		app.UI.OK("Fluxer %s runs from the old containers in %s again.", old.State.Release, old.Dir)
 		return nil
 	})
+}
+
+func undoBootUnit(ctx context.Context, app *App, old *instance.Instance, e *engine.Engine) error {
+	if checks.BootServiceWant(old.State.BootService, e.Kind == engine.Podman, false) != checks.BootOn {
+		return refreshBootUnit(ctx, app, old, e, nil)
+	}
+	u, err := checks.BootUnitFor(old, e, nil)
+	if err != nil {
+		return err
+	}
+	steps, err := u.InstallSteps(ctx)
+	if err != nil {
+		return err
+	}
+	return host.RunSteps(ctx, steps)
 }
 
 func runCleanUpMove(ctx context.Context, app *App, inst *instance.Instance, confirm string) error {
@@ -595,11 +691,15 @@ func runCleanUpMove(ctx context.Context, app *App, inst *instance.Instance, conf
 			app.UI.Warn(left, "")
 		}
 	}
+	oldDir := moved.State.MovedFrom.Dir
 	moved.State.MovedFrom = nil
 	if err := saveInstance(moved); err != nil {
 		return err
 	}
 	app.UI.OK("The move to %s is complete.", moved.Dir)
+	if _, err := moveFolderTarget(moved, oldDir); !handsOver && err == nil {
+		app.UI.Info("To move this instance back to %s, run %s.", oldDir, runThere(moved.Dir, "move-folder", oldDir))
+	}
 	handRunCleanedUp(app, old)
 	if handsOver {
 		stepAway(app, moved)
@@ -616,6 +716,7 @@ func runCleanUpMove(ctx context.Context, app *App, inst *instance.Instance, conf
 type containerHost struct {
 	app  *App
 	inst *instance.Instance
+	from *instance.Instance
 }
 
 func (h *containerHost) Runtime() migrate.Runtime        { return migrate.Runtime(instance.RuntimeContainer) }
@@ -644,6 +745,7 @@ func (h *containerHost) CheckTarget(context.Context, map[string]string) error {
 func (h *containerHost) FreePorts(context.Context, []int) error { return errContainerHost }
 func (h *containerHost) CheckObjects(context.Context) error     { return errContainerHost }
 func (h *containerHost) PrepareObjects(context.Context) error   { return errContainerHost }
+func (h *containerHost) AwaitObjects(context.Context) error     { return errContainerHost }
 func (h *containerHost) RetireValkey(context.Context, string) (string, error) {
 	return "", errContainerHost
 }
@@ -661,6 +763,32 @@ func (h *containerHost) Halt(ctx context.Context) error {
 	return h.app.UI.Step(ctx, "Stopping Fluxer", func(ctx context.Context, s *ui.Step) error { return r.Stop(ctx, s) })
 }
 
+const moveCheckLog = "move-check.log"
+
+const moveCheckTail = 40
+
+func (h *containerHost) partFailed(ctx context.Context, r rt.Runtime, part, msg string) error {
+	ctx = context.WithoutCancel(ctx)
+	ee := &ui.ExitError{Code: ui.ExitFailed, Msg: msg}
+	var tail strings.Builder
+	if err := r.Logs(ctx, &tail, rt.LogOptions{Parts: []string{part}, Tail: moveCheckTail}); err == nil {
+		ee.Tail = strings.Split(strings.TrimRight(tail.String(), "\n"), "\n")
+	}
+	if h.from == nil {
+		return ee
+	}
+	f, err := openStateLog(h.from, moveCheckLog, os.O_CREATE|os.O_WRONLY|os.O_TRUNC)
+	if err != nil {
+		return ee
+	}
+	defer f.Close()
+	fmt.Fprintf(f, "rexctl: %s\n\n", msg)
+	if err := r.Logs(ctx, f, rt.LogOptions{}); err == nil {
+		ee.LogPath = h.from.Path(instance.StateDirName, moveCheckLog)
+	}
+	return ee
+}
+
 func (h *containerHost) Check(ctx context.Context) error {
 	r, err := h.app.Runtime(ctx, h.inst)
 	if err != nil {
@@ -676,7 +804,7 @@ func (h *containerHost) Check(ctx context.Context) error {
 		}
 		for _, p := range st.Parts {
 			if !p.Optional && (p.State == rt.PartFailed || p.State == rt.PartStopped) {
-				return fmt.Errorf("%s is %s", p.Name, p.State)
+				return h.partFailed(ctx, r, p.Name, fmt.Sprintf("%s is %s", p.Name, p.State))
 			}
 		}
 		s.Done("Fluxer runs in its container.")

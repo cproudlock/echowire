@@ -144,11 +144,8 @@ func newRoot(app *App) *cobra.Command {
 		_ = display.apply(app.UI)
 		app.init(c)
 		app.UI.Begin(c.CommandPath())
-		return &ui.ExitError{
-			Code: ui.ExitUsage,
-			Msg:  flagErrorText(err),
-			Fix:  "Run " + c.CommandPath() + " --help to see every flag.",
-		}
+		msg, fix := flagError(c, err)
+		return &ui.ExitError{Code: ui.ExitUsage, Msg: msg, Fix: fix}
 	})
 	pf := root.PersistentFlags()
 	pf.BoolP("help", "h", false, "show help for a command")
@@ -176,6 +173,7 @@ func newRoot(app *App) *cobra.Command {
 		newRestartCmd(app),
 		newUpgradeCmd(app),
 		newMigrateCmd(app),
+		newMoveFolderCmd(app),
 		newAutoUpgradeCmd(app),
 		newBootCmd(app),
 		newRollbackCmd(app),
@@ -254,7 +252,7 @@ var commandGroups = map[string][]string{
 	"everyday": {"status", "logs", "start", "stop", "restart", "upgrade", "backup", "restore"},
 	"setup":    {"install", "setup", "proxy", "boot", "auto-upgrade", "use"},
 	"manage":   {"users", "admins", "invites", "voice", "registration", "email", "branding", "search", "config"},
-	"advanced": {"doctor", "rollback", "migrate", "postgres", "down", "detach", "adopt", "uninstall"},
+	"advanced": {"doctor", "rollback", "migrate", "move-folder", "postgres", "down", "detach", "adopt", "uninstall"},
 	"other":    {"version", "docs"},
 }
 

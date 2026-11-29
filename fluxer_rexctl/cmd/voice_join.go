@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -73,6 +74,9 @@ func newVoiceJoinCmd(app *App) *cobra.Command {
 			if err := checkHTTPBind(f, voice.InterfaceAddresses()); err != nil {
 				return err
 			}
+			if err := proxyFromFlag(c, app, f); err != nil {
+				return err
+			}
 			token, err := joinToken(c, app, args, f)
 			if err != nil {
 				return err
@@ -88,9 +92,42 @@ func newVoiceJoinCmd(app *App) *cobra.Command {
 	fl.StringVar(&f.Endpoint, "endpoint", "", "public wss:// URL of the server behind your own proxy")
 	fl.IntVar(&f.HTTPPort, "http-port", 0, "port for your own proxy, with --no-edge")
 	fl.StringVar(&f.HTTPBind, "http-bind", "", "address the port for your own proxy listens on, with --no-edge (default 127.0.0.1)")
+	fl.StringVar(&f.ProxyFrom, "proxy-from", "", "addresses or ranges your proxy connects from, or private for any private address. rexctl opens the HTTP port to them in ufw or firewalld, with --http-bind")
 	fl.BoolVar(&f.TokenStdin, "token-stdin", false, "read the join token from standard input")
 	fl.StringVar(&f.Runtime, "runtime", "", "where the voice server runs, systemd, docker or podman (default systemd on Debian or Ubuntu as root, otherwise a container)")
 	return c
+}
+
+func proxyFromFlag(c *cobra.Command, app *App, f *voiceFlags) error {
+	open := f.NoEdge && !voice.HTTPBindPrivate(f.HTTPBind)
+	if f.ProxyFrom != "" {
+		if !open {
+			return ui.Usage("Pass --proxy-from only with --no-edge and an --http-bind other machines can connect to.")
+		}
+		if err := validateProxyFrom(f.ProxyFrom); err != nil {
+			return ui.Usage(fmt.Sprintf("--proxy-from can't be %s. %s", f.ProxyFrom, err.Error()))
+		}
+		return nil
+	}
+	if !open || f.NoFirewall || f.DryRun || !app.UI.Interactive() {
+		return nil
+	}
+	if fw, err := host.DetectFirewall(c.Context()); err != nil || fw == host.FirewallNone {
+		return nil
+	}
+	field := ui.Field{Title: "Your proxy's address", Description: "rexctl opens the port for your own proxy in the firewall to this address only. Enter an IP address or range, or private for any private address.", Value: &f.ProxyFrom, Validate: validateProxyFrom}
+	if err := app.UI.Ask(c, field); err != nil {
+		return err
+	}
+	f.ProxyFrom = strings.TrimSpace(f.ProxyFrom)
+	return nil
+}
+
+func proxyHTTPPorts(srv *instance.VoiceServer, from string) []host.Port {
+	if srv.Edge != voice.EdgeNone || voice.HTTPBindPrivate(srv.HTTPBind) || from == "" {
+		return nil
+	}
+	return proxyPorts(net.JoinHostPort(srv.HTTPBind, strconv.Itoa(srv.HTTPPort)), from)
 }
 
 func joinToken(c *cobra.Command, app *App, args []string, f *voiceFlags) (string, error) {
@@ -194,6 +231,9 @@ func runVoiceJoin(ctx context.Context, app *App, domain, token string, f *voiceF
 	if runtime.GOOS != "linux" && !f.DryRun {
 		return ui.Refused("Voice servers run on Linux.", "Run this on a Linux machine.")
 	}
+	if err := checkJoinEndpoint(domain, f.Endpoint); err != nil {
+		return err
+	}
 	hc := &http.Client{Timeout: 20 * time.Second}
 	client := &voice.Client{HTTP: hc}
 	disc, err := client.Discover(ctx, domain)
@@ -255,6 +295,7 @@ func runVoiceJoin(ctx context.Context, app *App, domain, token string, f *voiceF
 	if plan.rel, err = voiceHostRelease(ctx, inst, plan.preview.Release); err != nil {
 		return err
 	}
+	warnLoopbackProxy(ctx, app, plan)
 	showJoinSummary(app, plan, f)
 	if f.DryRun {
 		return nil
@@ -391,7 +432,11 @@ func finishJoin(ctx context.Context, app *App, client *voice.Client, e *engine.E
 	if saved.Edge == voice.EdgeOwn {
 		ports = append(ports, host.Port{Number: 80, Proto: "tcp"}, host.Port{Number: 443, Proto: "tcp"})
 	}
+	ports = append(ports, proxyHTTPPorts(saved, f.ProxyFrom)...)
 	opened := openVoiceFirewall(ctx, app, ports, f.NoFirewall)
+	if saved.Edge == voice.EdgeNone && !voice.HTTPBindPrivate(saved.HTTPBind) && f.ProxyFrom == "" && !f.NoFirewall {
+		warnProxyPortClosed(ctx, app, saved.HTTPPort)
+	}
 	for _, o := range opened {
 		if (o == "80/tcp" || o == "443/tcp") && inst.State.VoiceEdge != nil {
 			inst.State.VoiceEdge.Opened = append(inst.State.VoiceEdge.Opened, o)
@@ -405,6 +450,9 @@ func finishJoin(ctx context.Context, app *App, client *voice.Client, e *engine.E
 	edgeAddr := "127.0.0.1:443"
 	if saved.Edge == voice.EdgeNone {
 		edgeAddr = ""
+	}
+	if err := waitForProxySetup(ctx, app, saved, undo); err != nil {
+		return err
 	}
 	err = app.UI.Step(ctx, "Waiting for "+srv.Endpoint, func(ctx context.Context, s *ui.Step) error {
 		var err error
@@ -426,9 +474,12 @@ func finishJoin(ctx context.Context, app *App, client *voice.Client, e *engine.E
 			if u, perr := url.Parse(srv.Endpoint); perr == nil && u.Path != "" {
 				path = u.Path
 			}
-			check = fmt.Sprintf("Check that your proxy sends %s to %s with WebSocket upgrades", path, voice.HTTPAddress(saved.HTTPBind, saved.HTTPPort))
+			check = fmt.Sprintf("Check that your proxy sends %s to %s with WebSocket upgrades", path, voice.ProxyTarget(saved.HTTPBind, saved.HTTPPort))
 		}
 		return ui.Wrap(err, fmt.Sprintf("%s doesn't respond yet.", srv.Endpoint), check+", then "+strings.ToLower(undo[:1])+undo[1:])
+	}
+	if err := checkEndpointOwner(ctx, app, saved, undo); err != nil {
+		return err
 	}
 	joined, err := joinWithRetries(ctx, app, client, e, inst, token, plan, saved)
 	if err != nil {
@@ -579,7 +630,7 @@ func joinError(err error, domain, id string) error {
 		}
 		return ui.Refused(fmt.Sprintf("%s doesn't accept the server's endpoint%s.", domain, detail), "Use a hostname that resolves to a public address, or the machine's public IPv4 address.")
 	case voice.CodeKeyMismatch:
-		return ui.Failed("The voice server rejected its own key.", fmt.Sprintf("Run rexctl voice remove %s, then join again.", id))
+		return ui.Failed(fmt.Sprintf("From %s, the server's endpoint goes to another voice server, not the one on this machine.", domain), fmt.Sprintf("Check where your proxy sends the endpoint, and what its hostname resolves to on the Fluxer machine. Then run the same command again, or rexctl voice remove %s to undo.", id))
 	case voice.CodeIDInUse, voice.CodeKeyInUse:
 		return ui.Refused(fmt.Sprintf("%s already has a server with this ID or key.", domain), "Pass --id with another ID.")
 	case voice.CodeUnknownRegion:

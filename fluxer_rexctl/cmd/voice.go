@@ -20,6 +20,7 @@ import (
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/adminapi"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/deploy"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/engine"
+	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/host"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/instance"
 	rt "github.com/fluxerapp/fluxer/fluxer_rexctl/internal/runtime"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/settings"
@@ -1062,7 +1063,7 @@ func removeVoiceMachine(ctx context.Context, app *App, e *engine.Engine, inst *i
 	}
 	if _, err := removeAutoUpgrade(ctx, inst, e); err != nil {
 		app.UI.Detail("removing automatic upgrades: %v", err)
-		app.UI.Warn("The timer that upgrades the voice servers by itself is still on this machine.", "")
+		app.UI.Warn("The timer that upgrades the voice servers by itself is still on this machine.", timersLeftFix(err))
 	}
 	app.forget(inst.Dir)
 	removeVoiceSysctl(app)
@@ -1082,7 +1083,7 @@ func removeVoiceSysctl(app *App) {
 			return
 		}
 	}
-	if err := os.Remove(voiceSysctlFile); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := host.RemoveFile(voiceSysctlFile); err != nil {
 		app.UI.Detail("removing %s: %v", voiceSysctlFile, err)
 	}
 }

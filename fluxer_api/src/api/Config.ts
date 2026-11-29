@@ -549,6 +549,9 @@ export function buildAPIConfigFromMaster(master: MasterConfig): APIConfig {
 					}
 				: undefined,
 		},
+		unfurl: {
+			enabled: master.integrations.unfurl.enabled,
+		},
 		voice: {
 			enabled: master.integrations.voice.enabled,
 			apiKey: master.integrations.voice.api_key,

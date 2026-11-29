@@ -58,6 +58,7 @@ const (
 	FromPicked
 	FromFallback
 	FromSudoer
+	FromMoved
 )
 
 type Located struct {
@@ -81,6 +82,8 @@ func (l Located) Why() string {
 		return "the only instance rexctl remembers"
 	case FromSudoer:
 		return "the instance of the account that ran sudo"
+	case FromMoved:
+		return "the folder Fluxer moved to"
 	case FromRecord:
 		if l.Scope == ScopeMachine {
 			return "the default for this machine"
@@ -324,6 +327,20 @@ func RememberFirst(s Scope, dir string) error {
 			return r
 		}
 		return r.remember(dir, false)
+	})
+}
+
+func Rename(s Scope, from, to string) error {
+	return updateRecord(s, func(r Record) Record {
+		out := r.Without(from)
+		if !r.Has(from) {
+			return out
+		}
+		out = out.With(to)
+		if same(r.Default, from) {
+			out.Default, out.Used = clean(to), r.Used
+		}
+		return out
 	})
 }
 

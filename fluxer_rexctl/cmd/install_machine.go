@@ -69,7 +69,7 @@ func (in *installer) machineSummary() string {
 }
 
 func (in *installer) checkEnv() *checks.Env {
-	env := &checks.Env{Dir: in.dir, Domain: normaliseDomain(in.f.Domain), Engine: in.engine, Host: in.host, Behind: in.f.BehindProxy, Native: in.native, Name: in.f.Project, Bind: in.f.Bind, Settings: in.settings(), Prefer: engine.Kind(in.f.Engine)}
+	env := &checks.Env{Dir: in.dir, Domain: normaliseDomain(in.f.Domain), Engine: in.engine, Host: in.host, Behind: in.f.BehindProxy, Native: in.native, Name: in.f.Project, Bind: in.f.Bind, Settings: in.settings(), Prefer: engine.Kind(in.f.Engine), ForceDataFolder: in.f.Force}
 	if in.engine == nil && !in.native {
 		env.SetEngine(in.found, in.findErr)
 	}
@@ -119,6 +119,10 @@ func checkLabel(id string) string {
 		return "Overcommit"
 	case "objects-filesystem":
 		return "Upload folder"
+	case "data-folder":
+		return "Data folder"
+	case "container-network":
+		return "Network"
 	case "podman-subids":
 		return "User IDs"
 	case "windows-linux-containers":
@@ -400,7 +404,7 @@ func (in *installer) podmanSetup(ctx context.Context) *ui.Task {
 	}
 	s := host.CheckPodman(ctx, in.engine.Rootless, false)
 	steps := s.Steps()
-	if in.f.Runtime == runtimePodman && in.f.BootService != instance.BootServiceOff && !host.PodmanRestartOn(ctx, in.engine.Rootless) {
+	if in.f.Runtime == runtimePodman && in.f.BootService != instance.BootServiceOff && !host.PodmanRestartOn(ctx, in.engine.Rootless) && (in.engine.Rootless || !host.SystemUnitsReadOnly()) {
 		steps = append(steps, host.PodmanRestartStep(in.engine.Rootless))
 	}
 	if len(steps) == 0 || !in.f.SetupPodman || in.allowed("setup-podman", true, nil) != nil {

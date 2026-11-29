@@ -260,17 +260,17 @@ func (s *Stack) RemoveData() error {
 func RemoveData(root string) error {
 	keep := Nested(root)
 	if len(keep) == 0 {
-		return os.RemoveAll(root)
+		return host.RemoveTree(root)
 	}
 	ents, err := os.ReadDir(root)
 	if err != nil {
 		return err
 	}
 	for _, e := range ents {
-		if slices.Contains(keep, e.Name()) {
+		if slices.Contains(keep, e.Name()) || host.SkipSnapshot(e) {
 			continue
 		}
-		if err := os.RemoveAll(filepath.Join(root, e.Name())); err != nil {
+		if err := host.RemoveTree(filepath.Join(root, e.Name())); err != nil {
 			return err
 		}
 	}
@@ -440,7 +440,11 @@ func (s *Stack) Environment(set *stack.Set) (env, secrets map[string]string, err
 		}
 		host, _, _ := net.SplitHostPort(bind)
 		if st.IsContainer() {
+			own := bind
 			bind, host = ContainerProxyBind, "0.0.0.0"
+			if _, port, err := net.SplitHostPort(own); err == nil && settings.OwnNetwork(st.Settings) {
+				bind = net.JoinHostPort(host, port)
+			}
 		}
 		env[edgeBindEnv] = bind
 		env[edgeListenEnv] = host
@@ -557,7 +561,7 @@ func writeIfChanged(path string, data []byte) (bool, error) {
 	return true, envfile.WriteFileAtomic(path, data, true)
 }
 
-func serviceIDs() (int, int, error) {
+func ServiceIDs() (int, int, error) {
 	u, err := user.Lookup(ServiceUser)
 	if err != nil {
 		return 0, 0, err
@@ -577,7 +581,7 @@ func (s *Stack) chownData(paths ...string) error {
 	if os.Geteuid() != 0 {
 		return nil
 	}
-	uid, gid, err := serviceIDs()
+	uid, gid, err := ServiceIDs()
 	if err != nil {
 		return fmt.Errorf("native: the account %s: %w", ServiceUser, err)
 	}

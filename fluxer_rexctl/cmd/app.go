@@ -18,11 +18,11 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/adminapi"
+	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/checks"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/deploy"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/engine"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/host"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/instance"
-	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/native"
 	rt "github.com/fluxerapp/fluxer/fluxer_rexctl/internal/runtime"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/settings"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/stack"
@@ -45,12 +45,14 @@ type App struct {
 	exit       int
 	outcome    string
 	moveNotice string
+	forceData  bool
 	putBack    []string
 	held       *instance.Instance
 	engine     *engine.Engine
 	warned     bool
 	located    *instance.Located
 	command    string
+	cmd        *cobra.Command
 	errorFile  string
 
 	keepLayout bool
@@ -58,6 +60,7 @@ type App struct {
 
 func (a *App) init(c *cobra.Command) {
 	a.command = c.CommandPath()
+	a.cmd = c
 	a.UI.SetOptions(ui.Options{
 		Context: c.Context(),
 		Yes:     a.Flags.Yes,
@@ -171,6 +174,10 @@ func (a *App) locate() (instance.Located, error) {
 	case err != nil:
 		return l, untrustedRefusal(err)
 	}
+	l, err = a.followMove(l)
+	if err != nil {
+		return l, err
+	}
 	a.located = &l
 	return l, nil
 }
@@ -272,7 +279,7 @@ func (a *App) InstanceRepairing(keys []string) (*instance.Instance, error) {
 	case errors.Is(err, instance.ErrLegacy):
 		return nil, folderRefusal(dir, err)
 	case errors.Is(err, instance.ErrNewerState):
-		return nil, ui.Refused(fmt.Sprintf("A newer rexctl manages the instance in %s.", dir), "Download the latest rexctl, then try again.")
+		return nil, a.newerStateRefusal(dir)
 	case errors.As(err, &se):
 		return nil, settingRefusal(dir, se)
 	}
@@ -525,7 +532,7 @@ func (a *App) adminFor(inst *instance.Instance, t adminapi.Transport) *adminapi.
 
 func (a *App) Locked(ctx context.Context, inst *instance.Instance, fn func() error) error {
 	l, err := inst.Lock(ctx)
-	if errors.Is(err, instance.ErrLocked) && host.BootUnitStarting(ctx, bootUnitName(inst)) {
+	if errors.Is(err, instance.ErrLocked) && host.BootUnitStarting(ctx, checks.BootUnitName(inst)) {
 		l, err = a.waitForBootStart(ctx, inst)
 	}
 	if errors.Is(err, instance.ErrLocked) {
@@ -535,13 +542,6 @@ func (a *App) Locked(ctx context.Context, inst *instance.Instance, fn func() err
 		return err
 	}
 	return a.holding(ctx, inst, l, fn)
-}
-
-func bootUnitName(inst *instance.Instance) string {
-	if inst.State.IsNative() {
-		return native.New(inst).Unit()
-	}
-	return inst.Project() + ".service"
 }
 
 func (a *App) lockedNow(ctx context.Context, inst *instance.Instance, fn func() error) error {
@@ -558,7 +558,7 @@ func (a *App) lockedNow(ctx context.Context, inst *instance.Instance, fn func() 
 func (a *App) waitForBootStart(ctx context.Context, inst *instance.Instance) (*instance.Lock, error) {
 	deadline := time.Now().Add(bootLockWait)
 	return a.waitForLock(ctx, inst, "Waiting for Fluxer to finish starting", "Fluxer finished starting.", func() bool {
-		return time.Now().Before(deadline) && host.BootUnitStarting(ctx, bootUnitName(inst))
+		return time.Now().Before(deadline) && host.BootUnitStarting(ctx, checks.BootUnitName(inst))
 	})
 }
 
@@ -744,6 +744,9 @@ func movedRefusal(old *instance.Instance, moved *instance.MovedError) *ui.ExitEr
 	}
 	status, reachable := movedStatus(moved)
 	fix := "To manage it, run " + status + "."
+	if same := movedCommand(moved.To); same != "" {
+		fix = "Run " + same + " instead."
+	}
 	if reachable && !moved.CleanedUp && !oneWayMove(old, moved.Release) {
 		fix += " To go back, run rexctl migrate --undo there."
 	}
@@ -1006,4 +1009,50 @@ func insideRexctl(dir string) bool {
 		}
 	}
 	return false
+}
+
+func (a *App) newerStateRefusal(dir string) error {
+	self, _ := os.Executable()
+	if real, err := filepath.EvalSymlinks(self); err == nil {
+		self = real
+	}
+	msg := fmt.Sprintf("A newer rexctl manages the instance in %s. This is rexctl %s at %s.", dir, a.Version, self)
+	others := otherRexctls(self)
+	if len(others) == 0 {
+		return ui.Refused(msg, "Install the latest rexctl with curl -fsSL https://fluxer.dev/install.sh | sudo sh, then try again.")
+	}
+	return ui.Refused(msg+" This machine has another rexctl at "+ui.JoinAnd(others)+".", fmt.Sprintf("Run %s instead, and delete %s if you no longer need it. If that one refuses too, install the latest rexctl with curl -fsSL https://fluxer.dev/install.sh | sudo sh.", shellWord(others[0]), shellWord(self)))
+}
+
+func otherRexctls(self string) []string {
+	dirs := filepath.SplitList(os.Getenv("PATH"))
+	dirs = append(dirs, "/usr/local/bin", "/usr/bin")
+	if home, err := os.UserHomeDir(); err == nil {
+		dirs = append(dirs, filepath.Join(home, ".local", "bin"))
+	}
+	if user := os.Getenv("SUDO_USER"); user != "" {
+		dirs = append(dirs, filepath.Join("/home", user, ".local", "bin"))
+	}
+	seen := map[string]bool{self: true}
+	var out []string
+	for _, d := range dirs {
+		if d == "" {
+			continue
+		}
+		p := filepath.Join(d, "rexctl")
+		info, err := os.Stat(p)
+		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
+			continue
+		}
+		real := p
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			real = r
+		}
+		if seen[real] {
+			continue
+		}
+		seen[real] = true
+		out = append(out, real)
+	}
+	return out
 }

@@ -63,6 +63,10 @@ type SingleSpec struct {
 	CapAdd       []string
 	SecurityOpt  []string
 	ExtraHosts   []string
+	Network      string
+	Address      string
+	KeepDefault  bool
+	NetworkOf    string
 }
 
 type Single struct {
@@ -78,6 +82,7 @@ type Single struct {
 	Labels       map[string]string
 	Restart      string
 	Ports        []PortMap
+	Networks     map[string]string
 }
 
 func (s Single) Running() bool { return s.State == "running" || s.State == "restarting" }
@@ -126,6 +131,22 @@ func (e *Engine) Inspect(ctx context.Context, name string) (Single, bool, error)
 			}
 		}
 	}
+	if r.NetworkSettings != nil && len(r.NetworkSettings.Networks) > 0 {
+		out.Networks = map[string]string{}
+		for name, ep := range r.NetworkSettings.Networks {
+			addr := ""
+			switch {
+			case ep == nil:
+			case ep.IPAMConfig != nil && ep.IPAMConfig.IPv4Address.IsValid():
+				addr = ep.IPAMConfig.IPv4Address.String()
+			case ep.IPAMConfig != nil && ep.IPAMConfig.IPv6Address.IsValid():
+				addr = ep.IPAMConfig.IPv6Address.String()
+			case ep.IPAddress.IsValid():
+				addr = ep.IPAddress.String()
+			}
+			out.Networks[name] = addr
+		}
+	}
 	if st := r.State; st != nil {
 		out.State, out.ExitCode = string(st.Status), st.ExitCode
 		if st.Health != nil {
@@ -148,8 +169,15 @@ func createOptions(s SingleSpec) (client.ContainerCreateOptions, error) {
 		cfg.AttachStdout, cfg.AttachStderr = true, true
 	}
 	hc := &container.HostConfig{Sysctls: s.Sysctls, Binds: s.Binds, CapDrop: s.CapDrop, CapAdd: s.CapAdd, SecurityOpt: s.SecurityOpt, ExtraHosts: s.ExtraHosts}
-	if s.HostNetwork {
+	var nc *network.NetworkingConfig
+	switch {
+	case s.HostNetwork:
 		hc.NetworkMode = "host"
+	case s.NetworkOf != "":
+		hc.NetworkMode = container.NetworkMode("container:" + s.NetworkOf)
+	case s.Network != "" && !s.KeepDefault:
+		hc.NetworkMode = container.NetworkMode(s.Network)
+		nc = &network.NetworkingConfig{EndpointsConfig: map[string]*network.EndpointSettings{s.Network: endpoint(s.Address, 0)}}
 	}
 	if s.Restart != "" {
 		hc.RestartPolicy = container.RestartPolicy{Name: container.RestartPolicyMode(s.Restart)}
@@ -181,7 +209,7 @@ func createOptions(s SingleSpec) (client.ContainerCreateOptions, error) {
 			hc.PortBindings[port] = append(hc.PortBindings[port], b)
 		}
 	}
-	return client.ContainerCreateOptions{Name: s.Name, Config: cfg, HostConfig: hc}, nil
+	return client.ContainerCreateOptions{Name: s.Name, Config: cfg, HostConfig: hc, NetworkingConfig: nc}, nil
 }
 
 func (e *Engine) CreateSingle(ctx context.Context, s SingleSpec) error {
@@ -193,8 +221,14 @@ func (e *Engine) CreateSingle(ctx context.Context, s SingleSpec) error {
 	if err != nil {
 		return &Error{Op: "create", Class: ClassInvalidConfig, Err: err}
 	}
-	_, err = c.ContainerCreate(ctx, opts)
-	return e.single("create", err)
+	if _, err = c.ContainerCreate(ctx, opts); err != nil {
+		return e.single("create", err)
+	}
+	if err := e.connectSecond(ctx, s); err != nil {
+		_, _ = c.ContainerRemove(context.WithoutCancel(ctx), s.Name, client.ContainerRemoveOptions{Force: true})
+		return err
+	}
+	return nil
 }
 
 func (e *Engine) StartSingle(ctx context.Context, name string) error {

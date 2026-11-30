@@ -2,12 +2,14 @@
 
 use core::hash::Hash;
 use std::collections::{BTreeSet, VecDeque};
+use std::sync::Arc;
 
 use crate::budget::{Budget, Meter};
 use crate::core::{Dispatch, Group, Row, SyncBody, Target};
 use crate::diffs::{self, Cell, Diffs, Run, Snap, Split};
 use crate::digits;
 use crate::fragments::{Fragments, Revs};
+use crate::held::{self, Held};
 use crate::ids::{GuildId, Slot, UserId};
 use crate::members::Members;
 use crate::payloads::{Payload, PayloadCache, PayloadWriter};
@@ -116,6 +118,7 @@ pub struct Ctx<'a, P> {
     pub fragments: &'a mut Fragments,
     pub payloads: &'a mut PayloadCache,
     pub diffs: &'a mut Diffs<P>,
+    pub held: &'a mut Held<P>,
     pub budget: Budget,
     pub meter: Meter,
 }
@@ -183,6 +186,51 @@ fn stamp(members: &Members, body: &SyncBody, row_slots: &[Option<Slot>]) -> Vec<
         }
     }
     out
+}
+
+pub fn stamp_of(members: &Members, body: &SyncBody) -> Vec<u64> {
+    let row_slots: Vec<Option<Slot>> = row_users(body).map(|user| members.find(user)).collect();
+    stamp(members, body, &row_slots)
+}
+
+pub fn same_rows(a: &[u64], b: &[u64]) -> bool {
+    if a.len() != b.len() || a.get(2).is_none() || a.get(2) != b.get(2) {
+        return false;
+    }
+    let groups = a
+        .get(2)
+        .and_then(|n| usize::try_from(*n).ok())
+        .unwrap_or(usize::MAX);
+    let mut at = 3usize;
+    for _ in 0..groups {
+        if a.get(at).is_none() || a.get(at) != b.get(at) {
+            return false;
+        }
+        at = at.saturating_add(2);
+    }
+    while at < a.len() {
+        let (width, count) = match a.get(at) {
+            Some(1) => (3, None),
+            Some(2) => (3, Some(2)),
+            Some(3) => (6, None),
+            Some(4) => (2, None),
+            _ => return false,
+        };
+        let end = at.saturating_add(width);
+        let (Some(x), Some(y)) = (a.get(at..end), b.get(at..end)) else {
+            return false;
+        };
+        let differs = x
+            .iter()
+            .zip(y)
+            .enumerate()
+            .any(|(k, (x, y))| Some(k) != count && x != y);
+        if differs {
+            return false;
+        }
+        at = end;
+    }
+    true
 }
 
 fn ranges_of(body: &SyncBody) -> Vec<Range> {
@@ -515,7 +563,7 @@ struct Full {
 }
 
 enum Produced<P> {
-    One(Payload),
+    One(Payload, bool),
     Many(Vec<Sent<P>>),
 }
 
@@ -712,13 +760,17 @@ pub fn drive<P: Copy + Eq + Hash>(ctx: &mut Ctx<'_, P>, job: &mut Job<P>) -> Ste
             let row_slots: Vec<Option<Slot>> =
                 row_users(body).map(|user| ctx.members.find(user)).collect();
             let stamp = stamp(ctx.members, body, &row_slots);
+            let kept: Option<Arc<[u64]>> = match ctx.held.enabled() && !ctx.diffs.enabled() {
+                true => Some(Arc::from(stamp.as_slice())),
+                false => None,
+            };
             let produced = match &dispatch.target {
                 Target::Sessions(pids) if ctx.diffs.enabled() => {
                     sends(ctx, &missing, body, &ranges, stamp, &row_slots, rows, pids)
                         .map(Produced::Many)
                 }
                 _ => full_payload(ctx, &missing, body, &ranges, stamp, &row_slots, rows)
-                    .map(|full| Produced::One(full.payload)),
+                    .map(|full| Produced::One(full.payload, full.complete)),
             };
             match produced {
                 Err(needs) => {
@@ -727,14 +779,35 @@ pub fn drive<P: Copy + Eq + Hash>(ctx: &mut Ctx<'_, P>, job: &mut Job<P>) -> Ste
                     return ask(job, needs);
                 }
                 Ok(Produced::Many(found)) => sent.extend(found),
-                Ok(Produced::One(payload)) => {
+                Ok(Produced::One(payload, complete)) => {
                     if let Target::Session(pid) = &dispatch.target {
                         ctx.diffs.forget(*pid);
                     }
-                    sent.push(Sent {
-                        target: dispatch.target,
-                        payload,
-                    });
+                    let pids: &[P] = match &dispatch.target {
+                        Target::Sessions(pids) => pids,
+                        Target::Session(pid) => core::slice::from_ref(pid),
+                    };
+                    let target = match (&kept, complete, &dispatch.target) {
+                        (Some(stamp), true, Target::Sessions(_)) => {
+                            let digest = held::digest(payload.as_bytes());
+                            let fresh = ctx.held.unchanged(pids, body.channel, stamp, digest);
+                            ctx.held.record(&fresh, body.channel, stamp, digest);
+                            Target::Sessions(fresh)
+                        }
+                        (Some(stamp), true, Target::Session(_)) => {
+                            let digest = held::digest(payload.as_bytes());
+                            ctx.held.record(pids, body.channel, stamp, digest);
+                            dispatch.target
+                        }
+                        _ => {
+                            ctx.held.forget_all(pids);
+                            dispatch.target
+                        }
+                    };
+                    let empty = matches!(&target, Target::Sessions(found) if found.is_empty());
+                    if !empty {
+                        sent.push(Sent { target, payload });
+                    }
                 }
             }
             if !queue.is_empty() && !ctx.budget.fits(ctx.meter.spent()) {

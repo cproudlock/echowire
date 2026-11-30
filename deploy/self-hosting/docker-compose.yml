@@ -596,8 +596,11 @@ services:
       valkey: {condition: service_healthy}
       nats: {condition: service_healthy}
       seaweedfs-init: {condition: service_completed_successfully}
+      snowflakes: {condition: service_healthy}
       snowflakes-shard: {condition: service_healthy}
+      messages: {condition: service_healthy}
       messages-shard: {condition: service_healthy}
+      users: {condition: service_healthy}
       users-shard: {condition: service_healthy}
 
   gateway:

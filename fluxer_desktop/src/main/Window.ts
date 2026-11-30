@@ -48,6 +48,7 @@ import {openExternalDeduped} from '@electron/main/OpenExternal';
 import {registerSpellcheck} from '@electron/main/Spellcheck';
 import {resetStreamingPriority} from '@electron/main/StreamingPriority';
 import {getMainWindowRendererGoneAction} from '@electron/main/WindowRendererLifecycle';
+import {forwardWindowShownChanges} from '@electron/main/WindowShown';
 import {refreshWindowsBadgeOverlay} from '@electron/main/WindowsBadge';
 import {DESKTOP_BOOT_STATE_CHANNELS, type DesktopBootFrame} from '@fluxer/desktop_ipc/src/BootStateContract';
 import {NATIVE_GATEWAY_TRANSPORT_AVAILABLE_RENDERER_ARG} from '@fluxer/desktop_ipc/src/GatewayTransportContract';
@@ -164,6 +165,9 @@ let lastRestorableMainWindowMaximized = false;
 let mainWindowRendererGone = false;
 let closingMainWindowForUpdate = false;
 let quitAfterMainWindowCloses = false;
+let mainWindowUserCloseRequested = false;
+const WM_SYSCOMMAND = 0x0112;
+const SC_CLOSE = 0xf060;
 const SHELL_PAGE_URL_PREFIX = 'file:';
 let pendingMainWindowReveal: {readonly window: BrowserWindow; readonly requestShow: () => void} | null = null;
 
@@ -357,6 +361,18 @@ function shouldHideMainWindowOnClose(): boolean {
 function shouldHideMainWindowOnMinimize(): boolean {
 	const settings = getDesktopWindowBehaviorSettings();
 	return hasActiveDesktopTray() && settings.showTrayIcon && settings.minimizeToTray;
+}
+
+export function closeWindowFromUser(window: BrowserWindow): void {
+	if (window === mainWindow) {
+		mainWindowUserCloseRequested = true;
+	}
+	window.close();
+}
+
+function readSystemCommand(wParam: Buffer): number {
+	const command = wParam.length >= 8 ? Number(wParam.readBigUInt64LE(0) & 0xffffn) : wParam.readUInt32LE(0);
+	return command & 0xfff0;
 }
 
 export function getMainWindow(): BrowserWindow | null {
@@ -797,6 +813,7 @@ export function createWindow(options: CreateWindowOptions = {}): BrowserWindow {
 	}
 	mainWindow = new BrowserWindow(windowOptions);
 	armHiddenWindowMemoryRelease(mainWindow);
+	forwardWindowShownChanges(mainWindow);
 	signalMainWindowCreated(mainWindow);
 	mainWindowRendererGone = false;
 	installHtmlFullscreenChromeGuard(mainWindow);
@@ -975,15 +992,25 @@ export function createWindow(options: CreateWindowOptions = {}): BrowserWindow {
 	mainWindow.on('show', refreshDesktopTrayMenu);
 	mainWindow.on('show', wakeDesktopUpdatePoll);
 	mainWindow.on('hide', refreshDesktopTrayMenu);
+	if (process.platform === 'win32') {
+		mainWindow.hookWindowMessage(WM_SYSCOMMAND, (wParam) => {
+			if (readSystemCommand(wParam) === SC_CLOSE) {
+				mainWindowUserCloseRequested = true;
+			}
+		});
+	}
 	mainWindow.on('close', (event) => {
 		if (saveTimeout) clearTimeout(saveTimeout);
 		endLiveResize();
 		saveWindowBounds();
+		const externalCloseRequest = !mainWindowUserCloseRequested;
+		mainWindowUserCloseRequested = false;
 		const closeAction = getMainWindowCloseAction({
 			platform: process.platform,
 			isQuitting,
 			closingForUpdate: closingMainWindowForUpdate,
 			keepInTray: shouldKeepMainWindowInTrayOnClose(),
+			externalCloseRequest,
 		});
 		quitAfterMainWindowCloses = closeAction === 'quit';
 		if (closeAction === 'hide') {

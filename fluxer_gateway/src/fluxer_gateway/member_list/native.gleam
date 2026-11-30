@@ -20,6 +20,7 @@ pub type MlConfig {
     payload_budget_bytes: Int,
     seed: Int,
     keyframe_every: Int,
+    counts_wait_flushes: Int,
   )
 }
 
@@ -77,6 +78,7 @@ pub type MlEvent {
   Flush
   SetUpdates(updates: Updates)
   SetDiffOps(on: Bool)
+  SetShareSyncs(on: Bool)
 }
 
 pub type MlItem {

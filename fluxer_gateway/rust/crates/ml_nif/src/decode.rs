@@ -361,6 +361,14 @@ pub fn event(term: Term<'_>) -> Decoded<Event<Subscriber>> {
             "event.set_diff_ops.on",
         )?));
     }
+    if tag == atoms::set_share_syncs() {
+        let p = "event.set_share_syncs";
+        let f = tagged(term, &[tag], 2, p)?;
+        return Ok(Event::ShareSyncs(boolean(
+            at(&f, 1, p)?,
+            "event.set_share_syncs.on",
+        )?));
+    }
     fail("event", "unknown event")
 }
 
@@ -373,7 +381,7 @@ pub fn events(term: Term<'_>) -> Decoded<Vec<Event<Subscriber>>> {
 
 pub fn config(term: Term<'_>) -> Decoded<Config> {
     let p = "config";
-    let f = tagged(term, &[atoms::ml_config(), atoms::config()], 8, p)?;
+    let f = tagged(term, &[atoms::ml_config(), atoms::config()], 9, p)?;
     let config = Config {
         offline_threshold: small(at(&f, 1, p)?, "config.offline_threshold")?,
         offline_drop: small(at(&f, 2, p)?, "config.offline_drop")?,
@@ -382,6 +390,7 @@ pub fn config(term: Term<'_>) -> Decoded<Config> {
         payload_budget_bytes: int(at(&f, 5, p)?, "config.payload_budget_bytes")?,
         seed: int(at(&f, 6, p)?, "config.seed")?,
         keyframe_every: small(at(&f, 7, p)?, "config.keyframe_every")?,
+        counts_wait_flushes: small(at(&f, 8, p)?, "config.counts_wait_flushes")?,
     };
     if config.work_budget_units == 0 {
         return fail("config.work_budget_units", "must be positive");

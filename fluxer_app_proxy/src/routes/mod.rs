@@ -3,6 +3,7 @@
 mod android_association;
 mod apple_association;
 mod assets_proxy;
+mod echowire_published;
 pub(crate) mod file_stream;
 mod health;
 mod spa_index;
@@ -44,6 +45,14 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/.well-known/assetlinks.json",
             get(android_association::assetlinks),
+        )
+        .route(
+            "/.well-known/echowire-signing-key.asc",
+            get(echowire_published::release_signing_key),
+        )
+        .route(
+            "/og-image-default.png",
+            get(echowire_published::og_image_default),
         )
         .route(
             "/.well-known/fluxer",

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import backfillStageRequestToSpeak from '@app/api/stage/StagePermissionBackfill';
 import applicationProcessDeletion from '@app/api/worker/tasks/ApplicationProcessDeletion';
 import bulkAddGuildMembers from '@app/api/worker/tasks/admin_bulk/BulkAddGuildMembers';
 import bulkBanFileShas from '@app/api/worker/tasks/admin_bulk/BulkBanFileShas';
@@ -21,6 +22,7 @@ import countBulkMessageDeletionTargets from '@app/api/worker/tasks/CountBulkMess
 import crosspostMessage from '@app/api/worker/tasks/CrosspostMessage';
 import crosspostMessageChunk from '@app/api/worker/tasks/CrosspostMessageChunk';
 import deleteUserMessagesInGuildByTime from '@app/api/worker/tasks/DeleteUserMessagesInGuildByTime';
+import deleteUserMessagesInScope from '@app/api/worker/tasks/DeleteUserMessagesInScope';
 import drainActivitySpool from '@app/api/worker/tasks/DrainActivitySpool';
 import endExpiredPlannedJoinWaves from '@app/api/worker/tasks/EndExpiredPlannedJoinWaves';
 import expireAttachments from '@app/api/worker/tasks/ExpireAttachments';
@@ -67,6 +69,7 @@ import processPremiumStateReconciliationQueue from '@app/api/worker/tasks/Proces
 import processStorePurchaseRefreshQueue from '@app/api/worker/tasks/ProcessStorePurchaseRefreshQueue';
 import processStripeWebhook from '@app/api/worker/tasks/ProcessStripeWebhook';
 import prunePostgresKvTtl from '@app/api/worker/tasks/PrunePostgresKvTtl';
+import purgeChannelMessages from '@app/api/worker/tasks/PurgeChannelMessages';
 import reconcileAttachmentDecay from '@app/api/worker/tasks/ReconcileAttachmentDecay';
 import reconcileUserPayments from '@app/api/worker/tasks/ReconcileUserPayments';
 import recordOperatorPassDelivery from '@app/api/worker/tasks/RecordOperatorPassDelivery';
@@ -85,6 +88,7 @@ import syncCrosspostCopies from '@app/api/worker/tasks/SyncCrosspostCopies';
 import syncCrosspostedMessage from '@app/api/worker/tasks/SyncCrosspostedMessage';
 import syncDiscoveryIndex from '@app/api/worker/tasks/SyncDiscoveryIndex';
 import syncFileShaBlocklists from '@app/api/worker/tasks/SyncFileShaBlocklists';
+import syncStageRelays from '@app/api/worker/tasks/SyncStageRelays';
 import syncStripeCustomerEmail from '@app/api/worker/tasks/SyncStripeCustomerEmail';
 import syncUrlBlocklists from '@app/api/worker/tasks/SyncUrlBlocklists';
 import {
@@ -103,11 +107,13 @@ export const workerTasks: Record<WorkerTaskName, WorkerTaskHandler> = {
 	applicationProcessDeletion,
 	archiveInactiveThreads,
 	deleteChannelThreads,
+	purgeChannelMessages,
 	removeThreadMembershipsForGuildMember,
 	repairThreadIndexes,
 	syncThreadSearchDocument,
 	backfillThreadSearch,
 	backfillDeletedUsers,
+	backfillStageRequestToSpeak,
 	backfillFavoriteMemeNsfw,
 	backfillHiddenProfileBadges,
 	backfillPasskeyTrait,
@@ -127,6 +133,7 @@ export const workerTasks: Record<WorkerTaskName, WorkerTaskHandler> = {
 	crosspostMessage,
 	crosspostMessageChunk,
 	deleteUserMessagesInGuildByTime,
+	deleteUserMessagesInScope,
 	drainActivitySpool,
 	endGuildVisitsForCode: endGuildVisitsForCodeTask,
 	endUnassignedGuildVisits: endUnassignedGuildVisitsTask,
@@ -174,6 +181,7 @@ export const workerTasks: Record<WorkerTaskName, WorkerTaskHandler> = {
 	prunePostgresKvTtl,
 	sweepFilesystemStorage,
 	sweepVoiceParticipants,
+	syncStageRelays,
 	pruneGuildVisits: pruneGuildVisitsTask,
 	refreshSearchIndex,
 	seedThreadPermissions,

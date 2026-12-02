@@ -6,7 +6,6 @@ import {
 	type NagbarState,
 	NagbarType,
 } from '@app/features/app/components/layout/app_layout/AppLayoutTypes';
-import {useAndroidAppNagbarStarted} from '@app/features/app/components/layout/app_layout/nagbars/AndroidAppNagbarSchedule';
 import {
 	useInstanceNoticeRefresh,
 	useVisibleInstanceNotice,
@@ -23,7 +22,6 @@ import Channels from '@app/features/channel/state/Channels';
 import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
 import * as NotificationUtils from '@app/features/notification/utils/NotificationUtils';
-import {isIOSMobileOrTabletUserAgent} from '@app/features/platform/notifications/NotificationAlertOptions';
 import {resolvePriceAnnouncementCampaign} from '@app/features/premium/config/PriceAnnouncementCampaign';
 import {resolvePurchaseAccountState} from '@app/features/premium/hooks/usePurchaseAccountGate';
 import PremiumState from '@app/features/premium/state/PremiumState';
@@ -205,15 +203,13 @@ export const useNagbarConditions = (): NagbarConditions => {
 		if (nagbarState.forceDesktopDownload) return true;
 		return isDesktopBrowser && syncedDismissalsLoaded && !nagbarState.desktopDownloadDismissed;
 	})();
-	const androidAppNagbarStarted = useAndroidAppNagbarStarted();
-	const canShowAndroidApp = (() => {
-		// Echowire: the nagbar promotes the Fluxer app on Google Play; echowire ships its own Android app.
+	const canShowMobileApp = (() => {
+		// Echowire: the nagbar promotes the Fluxer apps in both stores; echowire ships its own apps.
 		if (isSelfHosted) return false;
-		if (nagbarState.forceHideAndroidApp) return false;
-		if (nagbarState.forceAndroidApp) return true;
+		if (nagbarState.forceHideMobileApp) return false;
+		if (nagbarState.forceMobileApp) return true;
 		if (hasBrokenElectronNativeContext) return false;
-		if (isIOSMobileOrTabletUserAgent(navigator.userAgent, navigator.maxTouchPoints)) return false;
-		return androidAppNagbarStarted && syncedDismissalsLoaded && !nagbarState.androidAppDismissed;
+		return syncedDismissalsLoaded && !nagbarState.mobileAppDismissed;
 	})();
 	const canShowVisionaryMfa = (() => {
 		if (isSelfHosted) return false;
@@ -391,7 +387,7 @@ export const useNagbarConditions = (): NagbarConditions => {
 		canShowLegacyPriceOptIn,
 		canShowGiftInventory,
 		canShowDesktopDownload,
-		canShowAndroidApp,
+		canShowMobileApp,
 		canShowGuildMembershipCta,
 		canShowVisionaryMfa,
 		canShowVoiceSessionRestore,
@@ -515,9 +511,9 @@ export const useActiveNagbars = (conditions: NagbarConditions): Array<NagbarStat
 				dismissible: true,
 			},
 			{
-				type: NagbarType.ANDROID_APP,
+				type: NagbarType.MOBILE_APP,
 				priority: 7.5,
-				visible: conditions.canShowAndroidApp,
+				visible: conditions.canShowMobileApp,
 				dismissible: true,
 			},
 			{

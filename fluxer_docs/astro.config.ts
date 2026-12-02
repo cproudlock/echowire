@@ -351,6 +351,8 @@ export default defineConfig({
 								'http-api/calls',
 								'http-api/peer-to-peer-voice',
 								'http-api/streams',
+								'http-api/stage-instances',
+								'http-api/guild-voice-states',
 								'http-api/entrance-sounds',
 							],
 						},

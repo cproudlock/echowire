@@ -53,7 +53,7 @@ import {IpAuthorizationRepository} from '@app/api/user/repositories/auth/IpAutho
 import {MfaBackupCodeRepository} from '@app/api/user/repositories/auth/MfaBackupCodeRepository';
 import {TokenRepository} from '@app/api/user/repositories/auth/TokenRepository';
 import {WebAuthnRepository} from '@app/api/user/repositories/auth/WebAuthnRepository';
-import {GiftCodeRepository} from '@app/api/user/repositories/GiftCodeRepository';
+import {type GiftClaimRules, GiftCodeRepository, type GiftLink} from '@app/api/user/repositories/GiftCodeRepository';
 import {PaymentRepository} from '@app/api/user/repositories/PaymentRepository';
 import {PushSubscriptionRepository} from '@app/api/user/repositories/PushSubscriptionRepository';
 import {RecentMentionRepository} from '@app/api/user/repositories/RecentMentionRepository';
@@ -362,8 +362,8 @@ export class UserRepository {
 		return this.ipAuthorizationRepository.checkIpAuthorized(userId, ip);
 	}
 
-	async createAuthorizedIp(userId: UserID, ip: string): Promise<void> {
-		return this.ipAuthorizationRepository.createAuthorizedIp(userId, ip);
+	async createAuthorizedIp(user: Pick<User, 'id' | 'authenticatorTypes'>, ip: string): Promise<void> {
+		return this.ipAuthorizationRepository.createAuthorizedIp(user, ip);
 	}
 
 	async createIpAuthorizationToken(userId: UserID, token: string, email: string): Promise<void> {
@@ -377,12 +377,8 @@ export class UserRepository {
 		return this.ipAuthorizationRepository.authorizeIpByToken(token);
 	}
 
-	async getAuthorizedIps(userId: UserID): Promise<
-		Array<{
-			ip: string;
-		}>
-	> {
-		return this.ipAuthorizationRepository.getAuthorizedIps(userId);
+	async listAuthorizedNetworks(userId: UserID): Promise<Array<{lastUsedAt: Date}>> {
+		return this.ipAuthorizationRepository.listAuthorizedNetworks(userId);
 	}
 
 	async deleteAllAuthorizedIps(userId: UserID): Promise<void> {
@@ -650,6 +646,22 @@ export class UserRepository {
 
 	async findGiftCode(code: string): Promise<GiftCode | null> {
 		return this.giftCodeRepository.findGiftCode(code);
+	}
+
+	async findGiftCodeByLinkCode(linkCode: string): Promise<GiftCode | null> {
+		return this.giftCodeRepository.findGiftCodeByLinkCode(linkCode);
+	}
+
+	async isGiftCodeTaken(code: string): Promise<boolean> {
+		return this.giftCodeRepository.isGiftCodeTaken(code);
+	}
+
+	async setGiftClaimRules(code: string, rules: GiftClaimRules): Promise<void> {
+		return this.giftCodeRepository.setGiftClaimRules(code, rules);
+	}
+
+	async replaceGiftLink(code: string, previousLinkCode: string | null, link: GiftLink | null): Promise<void> {
+		return this.giftCodeRepository.replaceGiftLink(code, previousLinkCode, link);
 	}
 
 	async findGiftCodeByPaymentIntent(paymentIntentId: string): Promise<GiftCode | null> {

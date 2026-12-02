@@ -550,7 +550,7 @@ async function createAccountUnlocked(
 	if (rawEmail && !input.emailProven && emailEnabled) {
 		await sendVerificationEmail(ctx, {user, email: rawEmail});
 	}
-	await users.createAuthorizedIp(userId, clientIp);
+	await users.createAuthorizedIp(user, clientIp);
 	if (instant) await recordInstantAccountCreated(budgetEnv, clientIp);
 	if (registrationAccess.pendingApproval) {
 		// Echowire: tell operators a registration is waiting for approval.

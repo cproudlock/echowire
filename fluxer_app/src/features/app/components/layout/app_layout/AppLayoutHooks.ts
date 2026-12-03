@@ -10,6 +10,7 @@ import {
 	useInstanceNoticeRefresh,
 	useVisibleInstanceNotice,
 } from '@app/features/app/components/layout/app_layout/nagbars/InstanceNoticeState';
+import {useStageSpeakerInvite} from '@app/features/app/components/layout/app_layout/nagbars/StageSpeakerInviteNagbar';
 import {isScheduledMaintenanceNagbarDismissed} from '@app/features/app/components/layout/app_layout/ScheduledMaintenanceDismissal';
 import Config from '@app/features/app/config/Config';
 import DomainMovedNotice from '@app/features/app/domain_migration/DomainMovedNotice';
@@ -282,6 +283,7 @@ export const useNagbarConditions = (): NagbarConditions => {
 			startupVoiceSessionRestoreSnapshotKey && startupVoiceSessionRestoreSnapshotKey === voiceSessionRestoreSnapshotKey,
 		);
 	})();
+	const canShowStageSpeakerInvite = useStageSpeakerInvite() !== null;
 	const canShowSoftwareEncoder = SoftwareEncoderWarning.showWarning;
 	const canShowStreamerMode = StreamerMode.shouldShowNagbar;
 	const canShowWindowsFont =
@@ -391,6 +393,7 @@ export const useNagbarConditions = (): NagbarConditions => {
 		canShowGuildMembershipCta,
 		canShowVisionaryMfa,
 		canShowVoiceSessionRestore,
+		canShowStageSpeakerInvite,
 		needsTermsAcceptance,
 		canShowSoftwareEncoder,
 		canShowStreamerMode,
@@ -466,6 +469,12 @@ export const useActiveNagbars = (conditions: NagbarConditions): Array<NagbarStat
 				type: NagbarType.PREMIUM_GRACE_PERIOD,
 				priority: 1,
 				visible: conditions.canShowPremiumGracePeriod,
+				dismissible: true,
+			},
+			{
+				type: NagbarType.STAGE_SPEAKER_INVITE,
+				priority: -4.5,
+				visible: conditions.canShowStageSpeakerInvite,
 				dismissible: true,
 			},
 			{

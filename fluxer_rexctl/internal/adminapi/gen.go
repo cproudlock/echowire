@@ -3450,7 +3450,7 @@ type StageChannelsConfigResponse struct {
 	// AudienceListMs Interval between audience list updates to one subscriber
 	AudienceListMs int `json:"audience_list_ms"`
 
-	// AutoCloseMs Time without speakers after which a stage ends on its own
+	// AutoCloseMs Time without speakers or moderators after which a stage ends on its own
 	AutoCloseMs int `json:"auto_close_ms"`
 
 	// ConfirmFlushMs Interval between listener join and leave confirmation flushes
@@ -3522,7 +3522,7 @@ type StageChannelsConfigUpdateRequest struct {
 	// AudienceListMs Interval between audience list updates to one subscriber
 	AudienceListMs *int `json:"audience_list_ms,omitempty"`
 
-	// AutoCloseMs Time without speakers after which a stage ends on its own
+	// AutoCloseMs Time without speakers or moderators after which a stage ends on its own
 	AutoCloseMs *int `json:"auto_close_ms,omitempty"`
 
 	// ConfirmFlushMs Interval between listener join and leave confirmation flushes

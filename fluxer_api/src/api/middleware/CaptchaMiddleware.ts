@@ -9,10 +9,11 @@ import {getKVClient} from '@app/api/middleware/ServiceRegistry';
 import type {User} from '@app/api/models/User';
 import type {HonoEnv} from '@app/api/types/HonoEnv';
 import {extractEmailDomain} from '@app/api/utils/EmailDomainUtils';
+import {isFluxerNativeUserAgent, parseReportedClientApp} from '@app/api/utils/SessionClientIdentity';
 import {type CaptchaProvider, CaptchaProviders} from '@fluxer/constants/src/CaptchaConstants';
 import {Headers} from '@fluxer/constants/src/Headers';
 import {UserFlags} from '@fluxer/constants/src/UserConstants';
-import {CaptchaRequiredError, InvalidCaptchaError} from '@fluxer/errors/src/CaptchaErrors';
+import {CaptchaRequiredError, ClientUpdateRequiredError, InvalidCaptchaError} from '@fluxer/errors/src/CaptchaErrors';
 import {extractClientIp} from '@fluxer/ip_utils/src/ClientIp';
 import {type CaptchaConfig, isCaptchaActive} from '@fluxer/schema/src/domains/admin/CaptchaSchemas';
 import type {ICaptchaProvider} from '@pkgs/captcha/src/ICaptchaProvider';
@@ -24,6 +25,7 @@ import {createMiddleware} from 'hono/factory';
 
 const ALTCHA_SPENT_CHALLENGE_KEY_PREFIX = 'captcha:altcha:spent:';
 const TEST_ENABLE_CAPTCHA_HEADER = 'x-fluxer-test-enable-captcha';
+const FIRST_ALTCHA_APP_VERSION = [2026, 10] as const;
 
 function deriveAltchaSecret(label: string): string {
 	return createHmac('sha256', Config.auth.sudoModeSecret).update(label).digest('hex');
@@ -101,6 +103,17 @@ function isCaptchaBypassedForTest(ctx: Context<HonoEnv>): boolean {
 	return Config.dev.testModeEnabled && ctx.req.header(TEST_ENABLE_CAPTCHA_HEADER) !== 'true';
 }
 
+function isPreAltchaApp(ctx: Context<HonoEnv>): boolean {
+	if (!isFluxerNativeUserAgent(ctx.req.header('user-agent') ?? null)) return false;
+	const app = parseReportedClientApp(ctx.req.header('x-fluxer-client-properties') ?? null);
+	if (!app?.version) return false;
+	const [major = 0, minor = 0] = app.version.split('.').map(Number);
+	const [firstMajor, firstMinor] = FIRST_ALTCHA_APP_VERSION;
+	if (major > firstMajor || (major === firstMajor && minor >= firstMinor)) return false;
+	Logger.info({platform: app.platform, version: app.version}, 'Pre-ALTCHA app asked to update');
+	return true;
+}
+
 function escalatedCaptchaCost(baseCost: number, steps: number): number {
 	const boundedSteps = Math.min(Math.max(0, Math.floor(steps)), MAX_CAPTCHA_ESCALATION_STEPS);
 	return baseCost * 2 ** boundedSteps;
@@ -141,6 +154,9 @@ export async function verifyCaptchaToken(ctx: Context<HonoEnv>, escalationSteps 
 	const offered = config.provider as ActiveCaptchaProvider;
 	const token = ctx.req.header(Headers.X_CAPTCHA_TOKEN);
 	if (!token) {
+		// Echowire: only when ALTCHA is the sole offer. With Turnstile or hCaptcha offered,
+		// an older app can still render that widget and does not need to update.
+		if (offered === CaptchaProviders.ALTCHA && isPreAltchaApp(ctx)) throw new ClientUpdateRequiredError();
 		throw new CaptchaRequiredError(await challengeData(offered, altcha, cost));
 	}
 	const resolved = requestedProvider(ctx) ?? (isAltchaPayload(token) ? CaptchaProviders.ALTCHA : offered);

@@ -82,6 +82,17 @@ describe('Captcha challenge', () => {
 		expect(rejected.altcha_challenge?.signature).toBeTruthy();
 	});
 
+	it('asks only a pre-ALTCHA Fluxer app to update, never an Echowire app', async () => {
+		const properties = Buffer.from(JSON.stringify({client_platform: 'android', client_version: '1.7.55'})).toString(
+			'base64',
+		);
+		const from = (userAgent: string) =>
+			forgot(harness).header('user-agent', userAgent).header('x-fluxer-client-properties', properties);
+
+		await rejectWith(from('Fluxer Android/1.7.55'), APIErrorCodes.CLIENT_UPDATE_REQUIRED);
+		await rejectWith(from('Echowire Android/1.7.55'), APIErrorCodes.CAPTCHA_REQUIRED);
+	});
+
 	it('skips the check once an admin turns it off', async () => {
 		const admin = await setUserACLs(harness, await createTestAccount(harness), [
 			AdminACLs.AUTHENTICATE,

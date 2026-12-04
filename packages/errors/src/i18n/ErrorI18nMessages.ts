@@ -304,7 +304,7 @@ export const ERROR_I18N_MESSAGES = {
 	'calls_and_voice.voice_server_id_in_use': 'Another voice server already uses this ID.',
 	'calls_and_voice.voice_messages_require_single_attachment': 'Voice messages must contain exactly one attachment.',
 	'captcha.client_update_required':
-		'This version of the Fluxer app is out of date. Download the latest version from fluxer.com/download',
+		'This version of the echowire app is out of date. Download the latest version from echowire.org/download',
 	'captcha.invalid': 'Verification failed. Try again.',
 	'captcha.required': 'Verification required. Try again.',
 	'channels_and_guilds.afk_channel_must_be_in_guild': 'AFK channel must be in this community.',

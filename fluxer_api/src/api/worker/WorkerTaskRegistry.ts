@@ -8,15 +8,9 @@ import bulkDeleteMessagesForUsers from '@app/api/worker/tasks/admin_bulk/BulkDel
 import bulkScheduleUserDeletion from '@app/api/worker/tasks/admin_bulk/BulkScheduleUserDeletion';
 import bulkUpdateGuildFeatures from '@app/api/worker/tasks/admin_bulk/BulkUpdateGuildFeatures';
 import bulkUpdateUserFlags from '@app/api/worker/tasks/admin_bulk/BulkUpdateUserFlags';
-import backfillDeletedUsers from '@app/api/worker/tasks/BackfillDeletedUsers';
-import backfillFavoriteMemeNsfw from '@app/api/worker/tasks/BackfillFavoriteMemeNsfw';
-import backfillHiddenProfileBadges from '@app/api/worker/tasks/BackfillHiddenProfileBadges';
-import backfillPasskeyTrait from '@app/api/worker/tasks/BackfillPasskeyTrait';
-import backfillUserAclIndex from '@app/api/worker/tasks/BackfillUserAclIndex';
 import batchGuildAuditLogMessageDeletes from '@app/api/worker/tasks/BatchGuildAuditLogMessageDeletes';
 import bulkDeleteSelfMessagesImmediate from '@app/api/worker/tasks/BulkDeleteSelfMessagesImmediate';
 import bulkDeleteUserMessages from '@app/api/worker/tasks/BulkDeleteUserMessages';
-import clearAuthenticatedReporterEmails from '@app/api/worker/tasks/ClearAuthenticatedReporterEmails';
 import closePaymentDisputeAccounts from '@app/api/worker/tasks/ClosePaymentDisputeAccounts';
 import countBulkMessageDeletionTargets from '@app/api/worker/tasks/CountBulkMessageDeletionTargets';
 import crosspostMessage from '@app/api/worker/tasks/CrosspostMessage';
@@ -40,7 +34,6 @@ import handleMentionChunk from '@app/api/worker/tasks/HandleMentionChunk';
 import handleMentions from '@app/api/worker/tasks/HandleMentions';
 import harvestGuildData from '@app/api/worker/tasks/HarvestGuildData';
 import harvestUserData from '@app/api/worker/tasks/HarvestUserData';
-import importLegacyBillingDocuments from '@app/api/worker/tasks/ImportLegacyBillingDocuments';
 import indexChannelMessages from '@app/api/worker/tasks/IndexChannelMessages';
 import indexGuildMembers from '@app/api/worker/tasks/IndexGuildMembers';
 import joinSingleCommunityMembers from '@app/api/worker/tasks/JoinSingleCommunityMembers';
@@ -80,6 +73,7 @@ import restatePlannedJoinWaves from '@app/api/worker/tasks/RestatePlannedJoinWav
 import scanBillingNotices from '@app/api/worker/tasks/ScanBillingNotices';
 import seedThreadPermissions from '@app/api/worker/tasks/SeedThreadPermissions';
 import sendBillingEmail from '@app/api/worker/tasks/SendBillingEmail';
+import sendEmail from '@app/api/worker/tasks/SendEmail';
 import sendOperatorPassWithdrawalReceipt from '@app/api/worker/tasks/SendOperatorPassWithdrawalReceipt';
 import {sendSystemDm} from '@app/api/worker/tasks/SendSystemDm';
 import sweepFilesystemStorage from '@app/api/worker/tasks/SweepFilesystemStorage';
@@ -112,12 +106,7 @@ export const workerTasks: Record<WorkerTaskName, WorkerTaskHandler> = {
 	repairThreadIndexes,
 	syncThreadSearchDocument,
 	backfillThreadSearch,
-	backfillDeletedUsers,
 	backfillStageRequestToSpeak,
-	backfillFavoriteMemeNsfw,
-	backfillHiddenProfileBadges,
-	backfillPasskeyTrait,
-	backfillUserAclIndex,
 	batchGuildAuditLogMessageDeletes,
 	bulkAddGuildMembers: bulkAddGuildMembers,
 	bulkBanFileShas: bulkBanFileShas,
@@ -127,7 +116,6 @@ export const workerTasks: Record<WorkerTaskName, WorkerTaskHandler> = {
 	bulkScheduleUserDeletion: bulkScheduleUserDeletion,
 	bulkUpdateGuildFeatures: bulkUpdateGuildFeatures,
 	bulkUpdateUserFlags: bulkUpdateUserFlags,
-	clearAuthenticatedReporterEmails,
 	closePaymentDisputeAccounts,
 	countBulkMessageDeletionTargets,
 	crosspostMessage,
@@ -186,8 +174,8 @@ export const workerTasks: Record<WorkerTaskName, WorkerTaskHandler> = {
 	refreshSearchIndex,
 	seedThreadPermissions,
 	scanBillingNotices,
-	importLegacyBillingDocuments,
 	sendBillingEmail,
+	sendEmail,
 	removeChannelFollowers,
 	sendSystemDm,
 	sendOperatorPassWithdrawalReceipt,

@@ -111,6 +111,12 @@ const STYLE_SOURCES: &[&str] = &[
 
 const FONT_SOURCES: &[&str] = &["https://fonts.gstatic.com", "https://cdn.fonts.coollabs.io"];
 
+// Echowire origins: voice-region latency pings (https GET /ping) and LiveKit voice connect to
+// voice-*.echowire.org (separate hosts). CSP only allows full-subdomain wildcards. Upstream now
+// derives these from FLUXER_LIVEKIT_URL and FLUXER_CSP_EXTRA_CONNECT_SRC; keep the fork default so
+// the live instance does not depend on those being set.
+const CONNECT_SOURCES: &[&str] = &["https://*.echowire.org", "wss://*.echowire.org"];
+
 const WORKER_SOURCES: &[&str] = &["blob:"];
 
 #[derive(Debug, thiserror::Error)]
@@ -284,7 +290,7 @@ fn build_csp_directives(
     directives.push(format!("font-src {}", font.join(" ")));
 
     let mut connect = vec!["'self'".to_owned(), "blob:".to_owned(), "data:".to_owned()];
-    extend_from(&mut connect, &config.extra_connect_src, &[]);
+    extend_from(&mut connect, &config.extra_connect_src, CONNECT_SOURCES);
     extend_from(&mut connect, &config.voice_connect_src, &[]);
     for source in &config.extra_connect_src {
         if let Some(twin) = http_twin_of_websocket_source(source.as_str())

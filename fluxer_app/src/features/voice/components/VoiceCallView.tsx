@@ -8,9 +8,11 @@ import {ChannelHeaderIcon} from '@app/features/channel/components/channel_header
 import {InboxButton, StaffToolsButton} from '@app/features/channel/components/channel_header_components/UtilityButtons';
 import type {Channel} from '@app/features/channel/models/Channel';
 import {
-	ADD_TO_FAVORITES_DESCRIPTOR,
+	addToFavoriteChannelsDescriptor,
+	removeFromFavoriteChannelsDescriptor,
+} from '@app/features/favorites/utils/FavoriteChannelsLabels';
+import {
 	ADDED_TO_FAVORITES_TOAST_DESCRIPTOR,
-	REMOVE_FROM_FAVORITES_DESCRIPTOR,
 	REMOVED_FROM_FAVORITES_TOAST_DESCRIPTOR,
 } from '@app/features/i18n/utils/CommonMessageDescriptors';
 import Favorites from '@app/features/messaging/state/Favorites';
@@ -28,6 +30,7 @@ import MobileLayout from '@app/features/ui/state/MobileLayout';
 import Popout from '@app/features/ui/state/Popout';
 import Users from '@app/features/user/state/Users';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
+import {CALL_SURFACE_CLASS_NAME} from '@app/features/voice/components/CallSurface';
 import {CompactVoiceCallView} from '@app/features/voice/components/CompactVoiceCallView';
 import {FocusedStreamVolumeControl} from '@app/features/voice/components/FocusedStreamVolumeControl';
 import {PoppedOutOverlay} from '@app/features/voice/components/popout/PoppedOutOverlay';
@@ -39,8 +42,9 @@ import {usePoppedOutTransition} from '@app/features/voice/components/popout/useP
 import {StreamFocusHeaderInfo} from '@app/features/voice/components/StreamFocusHeaderInfo';
 import {getStreamKey} from '@app/features/voice/components/StreamKeys';
 import {StageHeader} from '@app/features/voice/components/stage/StageHeader';
+import {isStageHudPinned} from '@app/features/voice/components/stage/StageHud';
 import stageTokens from '@app/features/voice/components/stage/StageTokens.module.css';
-import {StageInviteButton, StageView} from '@app/features/voice/components/stage/StageView';
+import {StageView} from '@app/features/voice/components/stage/StageView';
 import {useStreamSpectators} from '@app/features/voice/components/useStreamSpectators';
 import {useStreamTrackInfo} from '@app/features/voice/components/useStreamTrackInfo';
 import {
@@ -85,7 +89,6 @@ import {
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {msg, plural} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
-import {isTrackReference} from '@livekit/components-react';
 import {ChartBarIcon, CornersInIcon, CornersOutIcon, ListIcon, PhoneIcon, StarIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
 import {observer} from 'mobx-react-lite';
@@ -159,6 +162,7 @@ const VoiceCallViewInner = observer(
 		const {i18n} = useLingui();
 		useMediaEngineVersion();
 		const isStage = channel.isStage();
+		const stageHudPinned = isStage && (inPopout || isStageHudPinned(channel));
 		const containerRef = useRef<HTMLDivElement>(null);
 		const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
 		const setPortalHostRef = useCallback((node: HTMLDivElement | null) => {
@@ -181,7 +185,7 @@ const VoiceCallViewInner = observer(
 			toggleFullscreen: toggleVoiceCallAppFullscreen,
 		} = useVoiceCallAppFullscreen({containerRef});
 		const cornerLift = useVoiceCallCornerLift(containerRef);
-		const [isPointerHudActive, setIsPointerHudActive] = useState(false);
+		const [isPointerHudActive, setIsPointerHudActive] = useState(inPopout);
 		const connectionState = useVoiceEngineConnectionState();
 		const normalizedConnectionState = asVoiceEngineConnectionState(connectionState);
 		const connectionStateText = useConnectionStateText(connectionState);
@@ -211,6 +215,7 @@ const VoiceCallViewInner = observer(
 			layoutMode,
 			pinnedParticipantIdentity,
 			hasScreenShare,
+			screenShareTracks,
 			filteredCameraTracks,
 			gridEntries,
 			focusMainTrack,
@@ -223,11 +228,10 @@ const VoiceCallViewInner = observer(
 			channelId: channel.id,
 		});
 		const hasRenderableTiles = hasScreenShare || filteredCameraTracks.length > 0;
-		const hasStageMedia =
-			hasScreenShare ||
-			filteredCameraTracks.some(
-				(track) => isTrackReference(track) && track.publication != null && !track.publication.isMuted,
-			);
+		const stageTracks = useMemo(
+			() => (isStage ? [...screenShareTracks, ...filteredCameraTracks] : []),
+			[isStage, screenShareTracks, filteredCameraTracks],
+		);
 		const [gridOverflowInset, setGridOverflowInset] = useState<{width: number; height: number} | null>(null);
 		const handleGridCapacityChange = useCallback((info: VoiceGridCapacityInfo) => {
 			const rootNode = containerRef.current;
@@ -281,6 +285,7 @@ const VoiceCallViewInner = observer(
 		const isFocusFullscreenLayout = effectiveLayoutMode === 'focus';
 		const mainContentClassName = clsx(
 			styles.mainContent,
+			CALL_SURFACE_CLASS_NAME,
 			effectiveLayoutMode === 'grid' && styles.mainContentGrid,
 			isFocusFullscreenLayout && styles.mainContentFocusFullscreen,
 			isStage && styles.mainContentStage,
@@ -356,6 +361,10 @@ const VoiceCallViewInner = observer(
 			}, VOICE_CHROME_PIN_RELEASE_DELAY_MS);
 			return () => window.clearTimeout(timeout);
 		}, [scheduleHudIdleState, wantsChromePinned]);
+		useEffect(() => {
+			if (!inPopout) return;
+			scheduleHudIdleState();
+		}, [inPopout, scheduleHudIdleState]);
 		const handleVoiceRootPointerActivity = useCallback(
 			(event: React.PointerEvent<HTMLDivElement>) => {
 				if (event.pointerType === 'touch') return;
@@ -476,12 +485,13 @@ const VoiceCallViewInner = observer(
 						styles.root,
 						styles.voiceRoot,
 						isStage && stageTokens.tokens,
-						isStage && styles.rootStage,
+						isStage && styles.stageHud,
 						isFocusFullscreenLayout && styles.rootFocused,
 						isVoiceCallAppFullscreen && styles.voiceCallFullscreen,
 						mobileFocusMembersVisible && styles.mobileFocusMembersVisible,
 						isPointerHudActive && styles.pointerActive,
 						isChromePinned && styles.contextMenuActive,
+						stageHudPinned && styles.stageHudPinned,
 						keyboardModeEnabled && styles.keyboardModeActive,
 					)}
 					style={{'--voice-call-corner-lift': `${cornerLift}px`} as React.CSSProperties}
@@ -611,7 +621,11 @@ const VoiceCallViewInner = observer(
 								{channel && !isMobile && Accessibility.showFavorites && (
 									<ChannelHeaderIcon
 										icon={FavoriteIcon}
-										label={isFavorited ? i18n._(REMOVE_FROM_FAVORITES_DESCRIPTOR) : i18n._(ADD_TO_FAVORITES_DESCRIPTOR)}
+										label={
+											isFavorited
+												? i18n._(removeFromFavoriteChannelsDescriptor())
+												: i18n._(addToFavoriteChannelsDescriptor())
+										}
 										className={styles.voiceHeaderIconButton}
 										isSelected={isFavorited}
 										onClick={handleToggleFavorite}
@@ -667,23 +681,7 @@ const VoiceCallViewInner = observer(
 						{isStage && (
 							<StageView
 								channel={channel}
-								media={
-									hasStageMedia ? (
-										<VoiceCallLayoutContent
-											channel={channel}
-											layoutMode={effectiveFocusMainTrack ? 'focus' : 'grid'}
-											focusMainTrack={effectiveFocusMainTrack}
-											carouselTracks={carouselTracks}
-											filteredCameraTracks={filteredCameraTracks}
-											gridEntries={gridEntries}
-											hasScreenShare={hasScreenShare}
-											pinnedParticipantIdentity={pinnedParticipantIdentity}
-											isVoiceCallAppFullscreen={isMobile || isVoiceCallAppFullscreen}
-											onExpandUser={handleExpandUser}
-											data-flx="voice.voice-call-view.voice-call-view-inner.voice-call-layout-content"
-										/>
-									) : undefined
-								}
+								tracks={stageTracks}
 								data-flx="voice.voice-call-view.voice-call-view-inner.stage-view"
 							/>
 						)}
@@ -721,15 +719,21 @@ const VoiceCallViewInner = observer(
 					<div
 						className={clsx(
 							styles.controlBarContainer,
+							CALL_SURFACE_CLASS_NAME,
 							isStage ? styles.stageControlBar : [styles.voiceChrome, styles.voiceEdgeFadeBottom],
+							isStage && styles.stageHudItem,
 						)}
 						data-flx="voice.voice-call-view.voice-call-view-inner.control-bar-container"
 					>
 						<VoiceControlBar data-flx="voice.voice-call-view.voice-call-view-inner.voice-control-bar" />
 					</div>
 					<VoiceCallCornerControls
-						wrapClassName={clsx(styles.fullscreenButtonWrap, isStage ? styles.stageCornerWrap : styles.voiceChrome)}
-						buttonClassName={isStage ? undefined : styles.voiceHeaderIconButton}
+						wrapClassName={clsx(
+							styles.fullscreenButtonWrap,
+							CALL_SURFACE_CLASS_NAME,
+							isStage ? styles.stageHudItem : styles.voiceChrome,
+						)}
+						buttonClassName={styles.voiceHeaderIconButton}
 						showPopout={!inPopout && !isMobile && isVoicePopoutSupported()}
 						onPopOut={handlePopOutCall}
 						showFullscreen={!inPopout && supportsVoiceCallAppFullscreen}
@@ -748,13 +752,6 @@ const VoiceCallViewInner = observer(
 						}
 						data-flx="voice.voice-call-view.voice-call-view-inner.voice-call-corner-controls"
 					/>
-					{isStage && !isMobile && (
-						<StageInviteButton
-							channel={channel}
-							className={styles.stageInviteCorner}
-							data-flx="voice.voice-call-view.voice-call-view-inner.stage-invite-button"
-						/>
-					)}
 					{isMobile && (
 						<BottomSheet
 							isOpen={isMobileStatsSheetOpen}

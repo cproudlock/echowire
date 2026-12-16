@@ -37,7 +37,9 @@ fn stage_channels(run: Run) -> List(ChannelId) {
 }
 
 pub fn counts(run: Run, env: Env) -> Run {
-  let run = stage_env.disarm(run, model.CountsFlush)
+  let run =
+    stage_env.disarm(run, model.CountsFlush)
+    |> stage_env.flushed(env, model.CountsFlush)
   list.fold(stage_channels(run), run, fn(acc, channel) {
     let acc = video_gate(acc, env, channel)
     let aud = stage_env.audience(acc, env, channel)
@@ -171,7 +173,7 @@ pub fn idle(run: Run, env: Env) -> Run {
         })
       let acc =
         list.fold(expired, acc, fn(acc, found) {
-          join.leave(acc, env, channel, found, True)
+          join.leave(acc, env, channel, found, True, model.Dropped)
         })
       let aud = stage_env.audience(acc, env, channel)
       stage_env.put_audience(acc, channel, join.sweep_recent(aud, env.now_ms))

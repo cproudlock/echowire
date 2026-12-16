@@ -88,8 +88,8 @@ A report is one complaint against a message, an account or a guild, with the evi
 
 ```json
 {
-  "report_id": "1502771904419102720",
-  "reporter_id": "1483920011884392448",
+  "report_id": "1502771900000002720",
+  "reporter_id": "1483920000000092448",
   "reporter_tag": "wren#0042",
   "reporter_email": null,
   "reported_at": "2026-03-04T18:22:10.441Z",
@@ -110,11 +110,11 @@ A report is one complaint against a message, an account or a guild, with the evi
   },
   "reporter_good_faith_confirmed": null,
   "additional_info": null,
-  "reported_user_id": "1490118377238528000",
+  "reported_user_id": "1490118300000028000",
   "reported_user_bot": false,
-  "reported_guild_id": "1471002884199612416",
-  "reported_message_id": "1502771119476146176",
-  "reported_channel_id": "1471002884199612420",
+  "reported_guild_id": "1471002800000012416",
+  "reported_message_id": "1502771100000046176",
+  "reported_channel_id": "1471002800000012420",
   "reported_channel_nsfw": false,
   "reported_guild_nsfw_level": 0,
   "resolved_at": null,
@@ -371,7 +371,7 @@ A note is for admins only, and Fluxer never shows it to the reporter or the repo
 
 ## Report retention
 
-A pending report is kept until it is resolved. A resolved report is deleted with its notes and evidence copies 365 days after `resolved_at`, and you can change the number of days with `FLUXER_REPORT_RETENTION_DAYS` on `worker`, which runs retention once a day. Three kinds of report are kept longer.
+A pending report is kept until it is resolved. A resolved report is deleted with its notes and evidence copies 365 days after `resolved_at`, and you can change the number of days with `FLUXER_REPORT_RETENTION_DAYS` on `worker`, which runs retention once a day. Three kinds of report are kept longer:
 
 - A `child_safety` report is kept at least 365 days after it was resolved, even when `FLUXER_REPORT_RETENTION_DAYS` is lower.
 - A report linked from an [enforcement decision](/admin-api/enforcement/#enforcement-decision-object) is kept at least 365 days after the newest such decision.

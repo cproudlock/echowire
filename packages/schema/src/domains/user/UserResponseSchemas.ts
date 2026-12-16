@@ -11,6 +11,7 @@ import {
 	GuildFolderFlagsDescriptions,
 	IncomingCallFlags,
 	IncomingCallFlagsDescriptions,
+	type LegacyMentionReplyPreference,
 	type MentionReplyPreference,
 	ProfileFieldPrivacyFlags,
 	ProfileFieldPrivacyFlagsDescriptions,
@@ -36,6 +37,7 @@ import {
 } from '@fluxer/schema/src/primitives/SchemaPrimitives';
 import {
 	GuildFolderIconSchema,
+	LegacyMentionReplyPreferencesSchema,
 	MentionReplyPreferencesSchema,
 	ProfilePrivacyLevelSchema,
 	RelationshipTypesSchema,
@@ -66,11 +68,14 @@ export const UserPartialResponse = z.object({
 		'The public flags on the user account',
 		'PublicUserFlags',
 	),
-	mention_flags: withFieldDescription(MentionReplyPreferencesSchema, "The user's account-wide reply mention preference")
-		.optional()
-		.describe(
-			"The user's account-wide reply mention preference. Omitted when the user has no preference set (treated as NO_PREFERENCE).",
-		),
+	mention_flags: withFieldDescription(
+		LegacyMentionReplyPreferencesSchema,
+		"The user's account-wide reply mention preference masked to & 3 for older clients. Omitted when the user has no preference set (treated as NO_PREFERENCE).",
+	).optional(),
+	mention_reply_flags: withFieldDescription(
+		MentionReplyPreferencesSchema,
+		"The user's full account-wide reply mention preference bitfield. Omitted when the user has no preference set (treated as NO_PREFERENCE).",
+	).optional(),
 });
 
 export type UserPartialResponse = z.infer<typeof UserPartialResponse>;
@@ -119,7 +124,7 @@ export const UserPrivateResponse = UserPartialResponse.extend({
 		.string()
 		.nullable()
 		.describe(
-			'ISO8601 timestamp at which grace access ends after premium_until passes: after a failed renewal payment (7 days from the renewal for monthly plans, 14 for yearly), after a subscription ends (3 days), or during an App Store or Google Play grace period. Perks stay active and the original premium_since is kept on resubscribe until this timestamp passes. Null when no grace is recorded, in which case access lasts 3 days after premium_until.',
+			'ISO8601 timestamp at which grace access ends after premium_until passes: after a failed renewal payment (7 days from the renewal for monthly plans, 14 for yearly), after a subscription ends (3 days), or during an app store grace period. Perks stay active and the original premium_since is kept on resubscribe until this timestamp passes. Null when no grace is recorded, in which case access lasts 3 days after premium_until.',
 		),
 	premium_discriminator: z
 		.boolean()
@@ -192,7 +197,7 @@ export const UserPrivateResponse = UserPartialResponse.extend({
 		.boolean()
 		.optional()
 		.describe(
-			'Whether mature content is unlocked for the account in regions where a date of birth typed in is not enough for mature content. It is true when the account unlocked mature content in the iOS or Android app, when staff set it, or when the account already had mature content unlocked before. The app unlock never applies on a self-hosted instance',
+			"Whether media in 18+ channels shows without blur for the account in regions where it is blurred by default. It is true when the iOS or Android app confirmed the account's age, when staff set it, or when the account already had it before. The app confirmation never applies on a self-hosted instance",
 		),
 	terms_agreed_at: z
 		.string()
@@ -204,6 +209,7 @@ export const UserPrivateResponse = UserPartialResponse.extend({
 		.describe(
 			'ISO8601 timestamp of when the user was last shown the current privacy policy. People are informed of it, they do not agree to it',
 		),
+	extensions: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
 	claimed: z
 		.boolean()
 		.optional()
@@ -221,11 +227,17 @@ export const UserPrivateResponse = UserPartialResponse.extend({
 		.boolean()
 		.optional()
 		.describe('Whether the account still has to enter its date of birth, which clients ask for before anything else'),
+	date_of_birth_skippable: z
+		.boolean()
+		.optional()
+		.describe(
+			'Whether clients ask for the date of birth with an option to skip it. An account that skips is treated as an adult and is not asked again',
+		),
 	has_age_range: z
 		.boolean()
 		.optional()
 		.describe(
-			'Whether the account unlocked mature content in the iOS or Android app, where the Apple or Google account confirmed that the person is an adult. What the account shared is not included',
+			'Whether the iOS or Android app confirmed through the Apple or Google account that the person is an adult. What the account shared is not included',
 		),
 	profile_restricted: z
 		.boolean()
@@ -436,12 +448,6 @@ export const UserSettingsResponse = z.object({
 		.describe(
 			'Whether 18+ communities, channels and the "Show" sensitive media option are allowed in the iOS app. Only adults can turn this on. The iOS app never offers this setting.',
 		),
-	suppress_unprivileged_self_mentions: z
-		.boolean()
-		.describe('Whether direct mentions and reply mentions from unprivileged users are suppressed'),
-	suppress_unprivileged_self_mentions_bypass_user_ids: z
-		.array(SnowflakeStringType)
-		.describe('User IDs that bypass self-mention suppression'),
 	staff_dm_access_user_ids: z.array(SnowflakeStringType).describe('User IDs with Staff DM Access enabled'),
 	synced_preferences: z
 		.string()
@@ -556,11 +562,13 @@ export interface UserPartial {
 	readonly bot?: boolean;
 	readonly system?: boolean;
 	readonly flags: number;
-	readonly mention_flags?: MentionReplyPreference;
+	readonly mention_flags?: LegacyMentionReplyPreference;
+	readonly mention_reply_flags?: MentionReplyPreference;
 }
 
 export interface UserPrivate extends UserPartial, UserProfile {
 	readonly is_staff: boolean;
+	readonly acls: ReadonlyArray<string>;
 	readonly email: string | null;
 	readonly email_bounced?: boolean;
 	readonly mfa_enabled: boolean;
@@ -608,8 +616,10 @@ export interface UserPrivate extends UserPartial, UserProfile {
 	readonly verification_need?: AccountVerificationNeed | null;
 	readonly has_password?: boolean;
 	readonly date_of_birth_required?: boolean;
+	readonly date_of_birth_skippable?: boolean;
 	readonly has_age_range?: boolean;
 	readonly profile_restricted?: boolean;
+	readonly extensions?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 }
 
 export type User = UserPartial & Partial<UserPrivate>;

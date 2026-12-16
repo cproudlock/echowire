@@ -85,6 +85,11 @@ export const Endpoints = {
 		`/channels/${channelId}/messages/${messageId}/reactions/${emoji}`,
 	CHANNEL_MESSAGE_REACTION_USERS: (channelId: string, messageId: string, emoji: string) =>
 		`/channels/${channelId}/messages/${messageId}/reactions/${emoji}/users`,
+	CHANNEL_POLL_MY_ANSWERS: (channelId: string, messageId: string) =>
+		`/channels/${channelId}/polls/${messageId}/answers/@me`,
+	CHANNEL_POLL_ANSWER_VOTERS: (channelId: string, messageId: string, answerId: number) =>
+		`/channels/${channelId}/polls/${messageId}/answers/${answerId}`,
+	CHANNEL_POLL_EXPIRE: (channelId: string, messageId: string) => `/channels/${channelId}/polls/${messageId}/expire`,
 	CHANNEL_MESSAGE_REACTION_QUERY: (channelId: string, messageId: string, emoji: string, query = ME) =>
 		`/channels/${channelId}/messages/${messageId}/reactions/${emoji}/${query}`,
 	CHANNEL_MESSAGE_REACTIONS: (channelId: string, messageId: string) =>
@@ -127,6 +132,7 @@ export const Endpoints = {
 	GUILD_ROLE: (guildId: string, roleId: string) => `/guilds/${guildId}/roles/${roleId}`,
 	GUILD_ROLES: (guildId: string) => `/guilds/${guildId}/roles`,
 	GUILD_ROLE_HOIST_POSITIONS: (guildId: string) => `/guilds/${guildId}/roles/hoist-positions`,
+	GUILD_SELF_ASSIGNABLE_ROLES: (guildId: string) => `/guilds/${guildId}/self-assignable-roles`,
 	GUILD_DELETE: (guildId: string) => `/guilds/${guildId}/delete`,
 	GUILD_VOICE_STATE: (guildId: string, userId = ME) => `/guilds/${guildId}/voice-states/${userId}`,
 	STAGE_INSTANCES: '/stage-instances',
@@ -207,6 +213,7 @@ export const Endpoints = {
 	USER_ME: '/users/@me',
 	USER_TERMS_ACCEPTANCE: '/users/@me/terms-acceptance',
 	USER_DATE_OF_BIRTH: '/users/@me/date-of-birth',
+	USER_DATE_OF_BIRTH_SKIP: '/users/@me/date-of-birth/skip',
 	USER_AGE_RANGE: '/users/@me/age-range',
 	USER_CLAIM: '/users/@me/claim',
 	USER_EMAIL_VERIFICATION_SEND: '/users/@me/email-verification/send',
@@ -272,10 +279,17 @@ export const Endpoints = {
 	USER_ENTRANCE_SOUND: (soundId: string) => `/users/@me/entrance-sounds/${soundId}`,
 	USER_ENTRANCE_SOUND_SELECTIONS: '/users/@me/entrance-sound-selections',
 	VOICE_CHANNEL_ENTRANCE_SOUND: (channelId: string) => `/voice/channels/${channelId}/entrance-sound`,
-	VOICE_P2P_CONNECTION_REPORTS: '/voice/p2p/connection-reports',
 	USER_FAVORITE_MEMES: (query = ME) => `/users/${query}/memes`,
 	USER_FAVORITE_MEME: (query = ME, memeId: string) => `/users/${query}/memes/${memeId}`,
 	USER_FAVORITE_GIFS_RESOLVE: (query = ME) => `/users/${query}/favorite-gifs/resolve`,
+	USER_FAVORITES: (query = ME) => `/users/${query}/favorites`,
+	USER_FAVORITES_BOOT: (query = ME) => `/users/${query}/favorites/boot`,
+	USER_FAVORITES_SEARCH: (query = ME) => `/users/${query}/favorites/search`,
+	USER_FAVORITES_STATE: (query = ME) => `/users/${query}/favorites/state`,
+	USER_FAVORITES_BULK_DELETE: (query = ME) => `/users/${query}/favorites/bulk-delete`,
+	USER_FAVORITES_UPLOAD: (query = ME) => `/users/${query}/favorites/upload`,
+	USER_FAVORITE_ITEM: (query = ME, itemId: string) => `/users/${query}/favorites/${itemId}`,
+	USER_FAVORITE_ITEM_FILE: (query = ME, itemId: string) => `/users/${query}/favorites/${itemId}/file`,
 	CHANNEL_MESSAGE_FAVORITE_MEMES: (channelId: string, messageId: string) =>
 		`/channels/${channelId}/messages/${messageId}/memes`,
 	STREAM_PREVIEW: (streamKey: string) => `/streams/${streamKey}/preview`,

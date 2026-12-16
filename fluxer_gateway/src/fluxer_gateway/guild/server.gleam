@@ -23,6 +23,7 @@ import fluxer_gateway/guild/data.{type Loaded, Loaded}
 import fluxer_gateway/guild/data/decode as data_decode
 import fluxer_gateway/guild/dispatch
 import fluxer_gateway/guild/dispatch/broadcast
+import fluxer_gateway/guild/dispatch/event as guild_event
 import fluxer_gateway/guild/dispatch/model
 import fluxer_gateway/guild/dispatch/send
 import fluxer_gateway/guild/handoff/catch_up.{type CatchUp}
@@ -2421,16 +2422,14 @@ fn ask(server: Server, asked: inbox.Query) -> #(Server, inbox.QueryReply) {
     }
     inbox.MentionSources(page) -> {
       let state = server.state
-      let connected =
-        guild_sessions.connected_list(guild_state.sessions(state))
-        |> set.from_list
+      let sessions = guild_state.sessions(state)
       #(
         server,
         Ok(
           search.page(
             guild_state.members_table(state),
             page,
-            connected,
+            fn(user) { guild_sessions.is_connected(sessions, user) },
             guild_threads.mention_universe(state, page.channel),
             fn(user, target) { guild_threads.can_view(state, user, target) },
           )
@@ -2475,7 +2474,7 @@ fn dispatch_event(server: Server, event: String, payload: Dynamic) -> Server {
     )
   let holds =
     option.is_none(server.frozen)
-    && { event == "MESSAGE_REACTION_ADD" || event == "MESSAGE_REACTION_REMOVE" }
+    && guild_event.has_session_id(event)
     && reaction_fanout.applies(server.state)
   case holds {
     True -> apply_event(server, event, payload, dispatch.hold_event)
@@ -2905,17 +2904,7 @@ fn tick(server: Server, timer: Timer) -> Step {
         is_empty(server.state) && !server.drain_scheduled
       {
         False, _ -> Continue(server)
-        True, True ->
-          case
-            mailbox_empty() && !push_busy(server.state, clock.monotonic_ms())
-          {
-            True -> {
-              guild_metrics.stopped("idle")
-              Stop(server)
-            }
-            False ->
-              Continue(maybe_auto_stop(Server(..server, auto_stop: None)))
-          }
+        True, True -> stop_if_idle(server)
         True, False -> Continue(Server(..server, auto_stop: None))
       }
     ReplayWindowClosed -> Continue(end_replay_wait(server))
@@ -2971,6 +2960,16 @@ fn settle_auto_stop(server: Server) -> Server {
   case is_empty(server.state) {
     True -> maybe_auto_stop(server)
     False -> Server(..server, auto_stop: None)
+  }
+}
+
+fn stop_if_idle(server: Server) -> Step {
+  case mailbox_empty() && !push_busy(server.state, clock.monotonic_ms()) {
+    True -> {
+      guild_metrics.stopped("idle")
+      Stop(server)
+    }
+    False -> Continue(maybe_auto_stop(Server(..server, auto_stop: None)))
   }
 }
 

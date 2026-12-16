@@ -92,6 +92,7 @@ export type VoiceSettingsUpdate = Partial<{
 
 	showMyOwnCamera: boolean;
 	showMyOwnScreenShare: boolean;
+	showScreenSharePreviews: boolean;
 	showNonVideoParticipants: boolean;
 
 	showVoiceConnectionAvatarStack: boolean;
@@ -492,6 +493,7 @@ class VoiceSettings {
 
 	showMyOwnCamera = true;
 	showMyOwnScreenShare = true;
+	showScreenSharePreviews = true;
 	showNonVideoParticipants = true;
 
 	showVoiceConnectionAvatarStack = true;
@@ -1051,6 +1053,8 @@ class VoiceSettings {
 
 		if (validated.showMyOwnCamera !== undefined) this.showMyOwnCamera = validated.showMyOwnCamera;
 		if (validated.showMyOwnScreenShare !== undefined) this.showMyOwnScreenShare = validated.showMyOwnScreenShare;
+		if (validated.showScreenSharePreviews !== undefined)
+			this.showScreenSharePreviews = validated.showScreenSharePreviews;
 		if (validated.showNonVideoParticipants !== undefined)
 			this.showNonVideoParticipants = validated.showNonVideoParticipants;
 
@@ -1180,6 +1184,7 @@ class VoiceSettings {
 
 			showMyOwnCamera: data.showMyOwnCamera ?? this.showMyOwnCamera,
 			showMyOwnScreenShare: data.showMyOwnScreenShare ?? this.showMyOwnScreenShare,
+			showScreenSharePreviews: data.showScreenSharePreviews ?? this.showScreenSharePreviews,
 			showNonVideoParticipants: data.showNonVideoParticipants ?? this.showNonVideoParticipants,
 
 			showVoiceConnectionAvatarStack: data.showVoiceConnectionAvatarStack ?? this.showVoiceConnectionAvatarStack,

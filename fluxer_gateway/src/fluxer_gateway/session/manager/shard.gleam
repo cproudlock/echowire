@@ -12,6 +12,7 @@ import fluxer_gateway/core/session.{
   StartUnavailable, StartUnknownError,
 }
 import fluxer_gateway/core/user
+import fluxer_gateway/gateway/client_library
 import fluxer_gateway/gateway/start_gate
 import fluxer_gateway/session/control
 import fluxer_gateway/session/manager/leases
@@ -24,6 +25,7 @@ import fluxer_gateway/session/manager/shards.{
 import fluxer_gateway/session/manager/transfer
 import fluxer_gateway/session/seed.{type Seed}
 import fluxer_gateway/session/server
+import fluxer_gateway/session/session_metrics
 import fluxer_gateway/telemetry/process_registry
 import fluxer_gateway/util/spawn
 import gleam/dict.{type Dict}
@@ -231,6 +233,17 @@ fn fetch(
   use permit <- result.try(acquire_permit())
   let outcome = fetch_seed(session_id, identify, peer)
   start_gate.release_session_start(permit)
+  case outcome {
+    Ok(found) ->
+      case user.is_bot(found.user) {
+        True ->
+          identify.properties.browser
+          |> client_library.from_browser
+          |> session_metrics.bot_identified
+        False -> Nil
+      }
+    Error(_) -> Nil
+  }
   outcome
 }
 
@@ -270,6 +283,7 @@ fn fetch_seed(
     |> add_coordinate("longitude", identify.longitude)
     |> add_flag("thread_channels_capable", identify.flags.channel_threads)
     |> add_flag("guild_visits_capable", identify.flags.guild_visits)
+    |> add_flag("favorites_capable", session.favorites_capable(identify.flags))
   let started = clock.monotonic_ms()
   let reply =
     api.call_raw_with_retry(

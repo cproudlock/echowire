@@ -3,6 +3,7 @@
 import fluxer_gateway/api/metrics as api_metrics
 import fluxer_gateway/cluster/dist_metrics
 import fluxer_gateway/cluster/metrics as cluster_metrics
+import fluxer_gateway/gateway/client_library
 import fluxer_gateway/gateway/socket_metrics
 import fluxer_gateway/guild/metrics as guild_metrics
 import fluxer_gateway/member_list/metrics as member_list_metrics
@@ -202,6 +203,12 @@ fn session_specs() -> List(Spec) {
       Counter,
       "Buffered dispatches replayed to a socket by path",
       paths,
+    ),
+    Spec(
+      session_metrics.bot_identifies,
+      Counter,
+      "Bot sessions started by IDENTIFY, by client library",
+      Fixed("library", client_library.labels()),
     ),
   ]
 }
@@ -581,6 +588,12 @@ fn visitor_specs() -> List(Spec) {
 
 fn guild_specs() -> List(Spec) {
   [
+    Spec(
+      guild_metrics.member_lookups,
+      Counter,
+      "Member lookups through the API after a guild member miss by result",
+      Fixed("result", guild_metrics.member_lookup_results),
+    ),
     Spec(
       guild_metrics.starts,
       Counter,

@@ -10,7 +10,6 @@ import {
 	useInstanceNoticeRefresh,
 	useVisibleInstanceNotice,
 } from '@app/features/app/components/layout/app_layout/nagbars/InstanceNoticeState';
-import {useStageSpeakerInvite} from '@app/features/app/components/layout/app_layout/nagbars/StageSpeakerInviteNagbar';
 import {isScheduledMaintenanceNagbarDismissed} from '@app/features/app/components/layout/app_layout/ScheduledMaintenanceDismissal';
 import Config from '@app/features/app/config/Config';
 import DomainMovedNotice from '@app/features/app/domain_migration/DomainMovedNotice';
@@ -219,14 +218,6 @@ export const useNagbarConditions = (): NagbarConditions => {
 		if (!user) return false;
 		return user.premiumType === UserPremiumTypes.LIFETIME && !user.mfaEnabled && !nagbarState.visionaryMfaDismissed;
 	})();
-	const canShowGuildMembershipCta = (() => {
-		if (nagbarState.forceHideGuildMembershipCta) return false;
-		if (nagbarState.forceGuildMembershipCta) return true;
-		if (!user) return false;
-		if (isSelfHosted) return false;
-		if (user.accountTier !== 'verified') return false;
-		return !nagbarState.guildMembershipCtaDismissed;
-	})();
 	useInstanceNoticeRefresh();
 	const canShowInstanceNotice = useVisibleInstanceNotice() !== null;
 	void nagbarState.scheduledMaintenanceDismissalVersion;
@@ -283,7 +274,6 @@ export const useNagbarConditions = (): NagbarConditions => {
 			startupVoiceSessionRestoreSnapshotKey && startupVoiceSessionRestoreSnapshotKey === voiceSessionRestoreSnapshotKey,
 		);
 	})();
-	const canShowStageSpeakerInvite = useStageSpeakerInvite() !== null;
 	const canShowSoftwareEncoder = SoftwareEncoderWarning.showWarning;
 	const canShowStreamerMode = StreamerMode.shouldShowNagbar;
 	const canShowWindowsFont =
@@ -390,10 +380,8 @@ export const useNagbarConditions = (): NagbarConditions => {
 		canShowGiftInventory,
 		canShowDesktopDownload,
 		canShowMobileApp,
-		canShowGuildMembershipCta,
 		canShowVisionaryMfa,
 		canShowVoiceSessionRestore,
-		canShowStageSpeakerInvite,
 		needsTermsAcceptance,
 		canShowSoftwareEncoder,
 		canShowStreamerMode,
@@ -472,12 +460,6 @@ export const useActiveNagbars = (conditions: NagbarConditions): Array<NagbarStat
 				dismissible: true,
 			},
 			{
-				type: NagbarType.STAGE_SPEAKER_INVITE,
-				priority: -4.5,
-				visible: conditions.canShowStageSpeakerInvite,
-				dismissible: true,
-			},
-			{
 				type: NagbarType.VOICE_SESSION_RESTORE,
 				priority: -3.5,
 				visible: conditions.canShowVoiceSessionRestore,
@@ -505,12 +487,6 @@ export const useActiveNagbars = (conditions: NagbarConditions): Array<NagbarStat
 				type: NagbarType.PRICE_ANNOUNCEMENT,
 				priority: 5.5,
 				visible: conditions.canShowPriceAnnouncement,
-				dismissible: true,
-			},
-			{
-				type: NagbarType.GUILD_MEMBERSHIP_CTA,
-				priority: 6,
-				visible: conditions.canShowGuildMembershipCta,
 				dismissible: true,
 			},
 			{

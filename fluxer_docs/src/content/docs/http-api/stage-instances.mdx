@@ -27,8 +27,8 @@ A stage instance is a live event in a [stage channel](/voice/#stage-channels). A
 ```json
 {
   "id": "1502001882200000000",
-  "guild_id": "1189375284394692608",
-  "channel_id": "1189375284394692611",
+  "guild_id": "1189375200000092608",
+  "channel_id": "1189375200000092611",
   "topic": "Monthly community Q&A",
   "privacy_level": 2,
   "discoverable_disabled": true,
@@ -45,7 +45,7 @@ A stage instance is a live event in a [stage channel](/voice/#stage-channels). A
 
 ## Stage moderators
 
-A stage moderator has `MANAGE_CHANNELS`, `MUTE_MEMBERS` and `MOVE_MEMBERS` in the stage channel after overwrites, or `ADMINISTRATOR`. The routes that start, change or end a stage need a stage moderator, and a caller who isn't one gets 403 `MISSING_PERMISSIONS`.
+A stage moderator has `MODERATE_STAGE` in the stage channel after overwrites, or `MANAGE_CHANNELS`, `MUTE_MEMBERS` and `MOVE_MEMBERS` together, or `ADMINISTRATOR`. `MODERATE_STAGE` alone does not let a member edit or delete the channel. The routes that start, change or end a stage need a stage moderator, and a caller who isn't one gets 403 `MISSING_PERMISSIONS`.
 
 ## Create stage instance
 
@@ -76,7 +76,7 @@ Starts a stage and returns its [stage instance object](#stage-instance-object). 
 | 404 | [error response](/http-api/#error-response) | `UNKNOWN_GUILD_SCHEDULED_EVENT` when `guild_scheduled_event_id` is set |
 | 503 | [error response](/http-api/#error-response) | `STAGE_UNAVAILABLE` when the Gateway couldn't start the stage. Try again later |
 
-Fluxer sends [Stage Instance Create](/gateway/events/#stage-instance-create), writes a `STAGE_INSTANCE_CREATE` [audit log entry](/http-api/guild-audit-logs/#audit-actions) and posts a `STAGE_START` [system message](/http-api/messages/#message-types) in the stage channel. With `send_start_notification`, that message mentions everyone. When the caller is connected to the stage, they become a speaker.
+Fluxer sends [Stage Instance Create](/gateway/events/#stage-instance-create), writes a `STAGE_INSTANCE_CREATE` [audit log entry](/http-api/guild-audit-logs/#audit-actions) and posts a `STAGE_START` [system message](/http-api/messages/#message-types) in the stage channel. With `send_start_notification`, that message mentions everyone, unless the community has hit its daily limit for mass mentions, in which case the stage starts without the mention. When the caller is connected to the stage, they become a speaker.
 
 The rate limit is 10 requests per 60 seconds, on the `stage_instance:create` bucket.
 
@@ -132,7 +132,7 @@ Ends a live stage and returns 204. You need to be a [stage moderator](#stage-mod
 
 | Field | Type | Description |
 | --- | --- | --- |
-| disconnect_all? | boolean | Whether to also disconnect everyone from the stage, which needs `MOVE_MEMBERS` (default false) |
+| disconnect_all? | boolean | Whether to also disconnect everyone from the stage (default false) |
 
 ### Response
 

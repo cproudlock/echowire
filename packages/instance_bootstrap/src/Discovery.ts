@@ -78,6 +78,7 @@ const FEATURE_FLAG_KEYS = Object.freeze([
 	'stripe_serviceable',
 	'phone_verification_enabled',
 	'discovery_enabled',
+	'discovery_applications_paused',
 	'desktop_modules_enabled',
 	'identifier_first',
 	'instant_accounts',
@@ -1066,7 +1067,16 @@ export function parseInstanceDomainMigration(value: unknown): InstanceDomainMigr
 	);
 	const rolloutSalt = readDomainMigrationRolloutSalt(source);
 	const standaloneForwarding = readBoolean(source, 'standalone_forwarding');
-	if (enabled == null || anonymousRolloutBasisPoints == null || rolloutSalt == null || standaloneForwarding == null) {
+	const movedWebOrigins = readMovedWebOrigins(source.moved_web_origins);
+	const passkeyMigrationRpId = readNonEmptyString(source, 'passkey_migration_rp_id');
+	if (
+		enabled == null ||
+		anonymousRolloutBasisPoints == null ||
+		rolloutSalt == null ||
+		standaloneForwarding == null ||
+		movedWebOrigins == null ||
+		passkeyMigrationRpId == null
+	) {
 		return null;
 	}
 	return {
@@ -1074,7 +1084,40 @@ export function parseInstanceDomainMigration(value: unknown): InstanceDomainMigr
 		anonymous_rollout_basis_points: anonymousRolloutBasisPoints,
 		rollout_salt: rolloutSalt,
 		standalone_forwarding: standaloneForwarding,
+		moved_web_origins: movedWebOrigins,
+		passkey_migration_rp_id: passkeyMigrationRpId,
+		passkey_legacy_rp_id: readNonEmptyString(source, 'passkey_legacy_rp_id') ?? passkeyMigrationRpId,
 	};
+}
+
+function readWebOrigin(source: Record<string, unknown>, key: string): string | null {
+	const value = source[key];
+	if (typeof value !== 'string') {
+		return null;
+	}
+	try {
+		const url = new URL(value);
+		return (url.protocol === 'https:' || url.protocol === 'http:') && url.origin === value ? value : null;
+	} catch {
+		return null;
+	}
+}
+
+function readMovedWebOrigins(value: unknown): InstanceDomainMigration['moved_web_origins'] | null {
+	if (!Array.isArray(value)) {
+		return null;
+	}
+	const origins: InstanceDomainMigration['moved_web_origins'] = [];
+	for (const entry of value) {
+		const pair = asRecord(entry);
+		const source = pair == null ? null : readWebOrigin(pair, 'source');
+		const target = pair == null ? null : readWebOrigin(pair, 'target');
+		if (source == null || target == null) {
+			return null;
+		}
+		origins.push({source, target});
+	}
+	return origins;
 }
 
 function readDomainMigrationRolloutSalt(source: Record<string, unknown>): string | null {

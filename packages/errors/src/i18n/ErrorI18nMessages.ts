@@ -1,19 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 export const ERROR_I18N_MESSAGES = {
-	'account.age_range_not_adult':
-		"Mature content stays locked because your Apple or Google account doesn't show that you're an adult.",
-	'account.age_range_not_needed': "You don't need to unlock mature content where you are.",
-	'account.age_range_source_not_verified':
-		"A birthday you only typed into your Google account can't unlock mature content. It can once Google has confirmed it, for example with a card or an ID.",
 	'account.already_claimed': 'This account is already set up to sign in from other devices.',
-	'account.app_attest_assertion_invalid': "We couldn't confirm the unlock request your device sent.",
-	'account.app_attest_attestation_invalid': "We couldn't confirm this device key.",
-	'account.app_attest_challenge_invalid': 'This request has expired or was already used. Try again.',
-	'account.app_attest_key_in_use': 'This device key is already registered to another account.',
-	'account.app_attest_key_not_registered': "This device key isn't registered with your account.",
-	'account.app_attest_not_available': "This instance can't unlock mature content from the app.",
-	'account.app_attest_request_invalid': "This unlock request isn't valid.",
 	'account.below_minimum_age': "You aren't old enough to have an account here.",
 	'account.date_of_birth_already_set': 'Your date of birth is already set.',
 	'account.date_of_birth_required': 'Enter your date of birth to continue.',
@@ -21,13 +9,6 @@ export const ERROR_I18N_MESSAGES = {
 		"{reason, select, email_delivery_off {Set a password to keep this account. This instance can't send email codes.} local_credential_basis {Set a password to keep this account. This instance asks every account for a password or passkey.} other {Set a password to keep this account.}}",
 	'account.play_integrity_app_not_recognized':
 		'Install the app from Google Play and sign in to Google Play to unlock mature content.',
-	'account.play_integrity_challenge_invalid': 'This request has expired or was already used. Try again.',
-	'account.play_integrity_device_not_trusted':
-		"This device didn't pass the Google Play device check, so you can't unlock mature content from it.",
-	'account.play_integrity_not_available': "This instance can't unlock mature content from the Android app.",
-	'account.play_integrity_request_invalid': "This unlock request isn't valid.",
-	'account.play_integrity_token_invalid': "We couldn't confirm the unlock request your device sent. Try again.",
-	'account.play_integrity_unavailable': "We couldn't connect to Google Play to unlock mature content. Try again later.",
 	'account.unclaimed_cannot_accept_friend_requests': 'Claim your account to accept friend requests.',
 	'account.unclaimed_cannot_add_reactions': 'Claim your account to add reactions.',
 	'account.unclaimed_cannot_create_applications': 'Claim your account to create applications.',
@@ -38,9 +19,10 @@ export const ERROR_I18N_MESSAGES = {
 	'account.unclaimed_cannot_send_direct_messages': 'Claim your account to send direct messages.',
 	'account.unclaimed_cannot_send_friend_requests': 'Claim your account to send friend requests.',
 	'account.unclaimed_cannot_send_messages': 'Claim your account to send messages.',
+	'account.unclaimed_cannot_vote': 'Claim your account to vote in polls.',
 	'account.use_claim_route': 'Add an email address to your account first.',
 	'account.verification_required':
-		'{need, select, add_email {{action, select, message {Add an email to your account to send messages.} typing {Add an email to your account to send messages.} reaction {Add an email to your account to add reactions.} direct_message {Add an email to your account to send direct messages.} direct_message_open {Add an email to your account to start direct messages.} group_dm {Add an email to your account to join group chats.} friend_request {Add an email to your account to send friend requests.} friend_accept {Add an email to your account to accept friend requests.} invite_create {Add an email to your account to create invites.} guild_join {Add an email to your account to join this community.} guild_create {Add an email to your account to create a community.} voice {Add an email to your account to join voice channels.} call {Add an email to your account to start calls.} group_call {Add an email to your account to join group calls.} thread_join {Add an email to your account to join threads.} channel_follow {Add an email to your account to follow channels.} ownership_transfer {This person needs to add an email to their account before they can own a community.} application_create {Add an email to your account to create applications.} gift_redeem {Add an email to your account to redeem gifts.} profile_customize {Add an email to your account to change your profile.} report {Add an email to your account to submit reports.} mfa {Add an email to your account to turn on two-factor authentication.} guild_verification {Add an email to your account to talk in this community.} other {Add an email to your account to do this.}}} confirm_email {{action, select, message {Confirm your email to send messages.} typing {Confirm your email to send messages.} reaction {Confirm your email to add reactions.} direct_message {Confirm your email to send direct messages.} direct_message_open {Confirm your email to start direct messages.} group_dm {Confirm your email to join group chats.} friend_request {Confirm your email to send friend requests.} friend_accept {Confirm your email to accept friend requests.} invite_create {Confirm your email to create invites.} guild_join {Confirm your email to join this community.} guild_create {Confirm your email to create a community.} voice {Confirm your email to join voice channels.} call {Confirm your email to start calls.} group_call {Confirm your email to join group calls.} thread_join {Confirm your email to join threads.} channel_follow {Confirm your email to follow channels.} ownership_transfer {This person needs to confirm their email before they can own a community.} application_create {Confirm your email to create applications.} gift_redeem {Confirm your email to redeem gifts.} profile_customize {Confirm your email to change your profile.} report {Confirm your email to submit reports.} mfa {Confirm your email to turn on two-factor authentication.} guild_verification {Confirm your email to talk in this community.} other {Confirm your email to do this.}}} password {{action, select, message {Set a password to send messages.} typing {Set a password to send messages.} reaction {Set a password to add reactions.} direct_message {Set a password to send direct messages.} direct_message_open {Set a password to start direct messages.} group_dm {Set a password to join group chats.} friend_request {Set a password to send friend requests.} friend_accept {Set a password to accept friend requests.} invite_create {Set a password to create invites.} guild_join {Set a password to join this community.} guild_create {Set a password to create a community.} voice {Set a password to join voice channels.} call {Set a password to start calls.} group_call {Set a password to join group calls.} thread_join {Set a password to join threads.} channel_follow {Set a password to follow channels.} ownership_transfer {This person needs to set a password before they can own a community.} application_create {Set a password to create applications.} gift_redeem {Set a password to redeem gifts.} profile_customize {Set a password to change your profile.} report {Set a password to submit reports.} mfa {Set a password to turn on two-factor authentication.} guild_verification {Set a password to talk in this community.} other {Set a password to do this.}}} other {{action, select, message {Claim your account to send messages.} typing {Claim your account to send messages.} reaction {Claim your account to add reactions.} direct_message {Claim your account to send direct messages.} direct_message_open {Claim your account to start direct messages.} group_dm {Claim your account to join group chats.} friend_request {Claim your account to send friend requests.} friend_accept {Claim your account to accept friend requests.} invite_create {Claim your account to create invites.} guild_join {Claim your account to join this community.} guild_create {Claim your account to create a community.} voice {Claim your account to join voice channels.} call {Claim your account to start calls.} group_call {Claim your account to join group calls.} thread_join {Claim your account to join threads.} channel_follow {Claim your account to follow channels.} ownership_transfer {This person needs to claim their account before they can own a community.} application_create {Claim your account to create applications.} gift_redeem {Claim your account to redeem gifts.} profile_customize {Claim your account to change your profile.} report {Claim your account to submit reports.} mfa {Claim your account to turn on two-factor authentication.} guild_verification {Claim your account to talk in this community.} other {Claim your account to do this.}}}}',
+		'{need, select, add_email {Add an email to your account to do this.} confirm_email {Confirm your email to do this.} password {Set a password to do this.} other {Claim your account to do this.}}',
 	'account.communication_disabled': 'Communication is disabled.',
 	'account.email_verification_required': 'Email verification is required for this action.',
 	'account.guild_verification_required':
@@ -71,6 +53,7 @@ export const ERROR_I18N_MESSAGES = {
 	'admin_and_system.admin_api_key_not_found': "Admin API key wasn't found.",
 	'admin_and_system.deletion_failed': "We couldn't delete the resource. Please try again.",
 	'admin_and_system.enforcement_account_closed': "This account is closed, so it can't be suspended.",
+	'admin_and_system.enforcement_automation_not_allowed': 'Automated decisions can only be closures or feature limits.',
 	'admin_and_system.enforcement_confirmations_required':
 		'Confirm that the evidence is preserved and that any required report is filed.',
 	'admin_and_system.enforcement_decision_ended': 'This decision has already ended.',
@@ -413,13 +396,11 @@ export const ERROR_I18N_MESSAGES = {
 	'discovery.already_applied': 'This community has already applied to be listed in Explore.',
 	'discovery.application_already_reviewed': 'This application to Explore has already been reviewed.',
 	'discovery.application_not_found': "The application to Explore wasn't found.",
+	'discovery.applications_paused': 'Applications to Explore are paused right now.',
 	'discovery.disabled': "Explore isn't available on this instance.",
 	'discovery.insufficient_members': "This community doesn't have enough members to be listed in Explore.",
 	'discovery.not_discoverable': "This community isn't listed in Explore.",
-	'donation.amount_invalid': 'Donation amount is invalid.',
-	'donation.magic_link_expired': 'Magic link has expired.',
-	'donation.magic_link_invalid': 'Magic link is invalid.',
-	'donation.magic_link_used': 'Magic link has already been used.',
+	'messages.voice_messages_cannot_have_a_poll': "Voice messages can't have a poll.",
 	'operator_pass.offer_unavailable': 'This pass cannot be passed on to that account right now.',
 	'operator_pass.offer_busy': 'Another offer from your account is still being sent. Try again in a moment.',
 	'operator_pass.recipient_not_friend': 'You can only pass this on to one of your friends on echowire.',
@@ -444,7 +425,6 @@ export const ERROR_I18N_MESSAGES = {
 	'operator_pass.release_not_ready': 'This Operators list cannot be published before its cut-off date.',
 	'operator_pass.unknown_release_entry': 'This account is not in that published Operators list.',
 	'operator_pass.price_changed': 'The Operator Pass price has changed. Check the new price and try again.',
-	'operator_pass.waitlist_token_invalid': 'This waitlist link is invalid.',
 	'operator_pass.removal_limited_first':
 		'A permanent removal for a breach that is not serious needs an earlier removal for a limited time.',
 	'operator_pass.removal_notice_required':
@@ -561,6 +541,10 @@ export const ERROR_I18N_MESSAGES = {
 	'media_and_memes.media_already_in_favorites': 'This media is already in your saved media.',
 	'media_and_memes.media_metadata_error': 'Media metadata error.',
 	'media_and_memes.unknown_favorite_meme': 'Unknown saved media.',
+	'favorites.item_unavailable': 'The original of this favorite is no longer available.',
+	'favorites.unavailable': "Favorites isn't available yet.",
+	'favorites.unknown_item': "That favorite wasn't found.",
+	'favorites.file_mismatch': "That file isn't the one this favorite had.",
 	'messages.cannot_delete_more_than_100':
 		"You can't delete more than {max, plural, one {# message} other {# messages}} at once.",
 	'messages.cannot_edit_others_message': "You can't edit another user's message.",
@@ -592,6 +576,8 @@ export const ERROR_I18N_MESSAGES = {
 		'You must enable 2FA on your account before requiring it for moderators.',
 	'mfa_and_passkeys.no_passkeys_registered': 'No passkeys are registered.',
 	'mfa_and_passkeys.passkey_authentication_failed': 'Passkey authentication failed.',
+	'mfa_and_passkeys.passkey_confirmation_required':
+		'Use one of your passkeys to confirm it works before you turn on passkey two-factor authentication.',
 	'mfa_and_passkeys.totp_not_enabled':
 		"Two-factor authentication using an authenticator app isn't enabled for this account.",
 	'mfa_and_passkeys.two_factor_already_enabled': 'Two-factor authentication is already enabled.',
@@ -639,6 +625,8 @@ export const ERROR_I18N_MESSAGES = {
 		'{reason, select, shown {{product_name} blocked access from this network because of activity that broke its rules.} other {{product_name} blocked access from this network.}} If you share this network, for example at school, at work, on public Wi-Fi, through your mobile carrier or a VPN, this block may have nothing to do with you. The quickest fix is to switch networks, for example to mobile data instead of Wi-Fi, or to turn your VPN on or off.{appealEmail, select, null {} other { If you think this block is a mistake, email {appealEmail} and include your IP address, {ipAddress}.}}',
 	'permissions.global_ip_temporarily_banned':
 		'{reason, select, shown {{product_name} blocked access from this network because of activity that broke its rules.} other {{product_name} blocked access from this network.}} The block ends on {expiresAt}. If you share this network, for example at school, at work, on public Wi-Fi, through your mobile carrier or a VPN, this block may have nothing to do with you. The quickest fix is to switch networks, for example to mobile data instead of Wi-Fi, or to turn your VPN on or off.{appealEmail, select, null {} other { If you think this block is a mistake, email {appealEmail} and include your IP address, {ipAddress}.}}',
+	'permissions.global_network_not_allowed':
+		"{product_name} doesn't allow sign-ups or sign-ins from this network. To use {product_name}, connect from another network.{appealEmail, select, null {} other { If you need help, email {appealEmail}.}}",
 	'permissions.missing_access': "You don't have access to this resource or feature.",
 	'permissions.missing_permissions': "You don't have the permissions required to perform this action.",
 	'permissions.user_banned_from_guild': 'This user is banned from this community.',
@@ -646,6 +634,28 @@ export const ERROR_I18N_MESSAGES = {
 	'permissions.user_not_in_channel': "This user isn't in the channel.",
 	'permissions.user_not_in_voice': "This user isn't in voice.",
 	'permissions.user_owns_guilds': 'This user owns communities.',
+	'polls.bots_cannot_vote': "Bots can't vote in polls.",
+	'polls.cannot_edit_poll_message': "You can't edit a message that has a poll.",
+	'polls.cannot_end_other_users_poll': 'Only the person who sent this poll can end it.',
+	'polls.cannot_forward_poll': "You can't forward a poll.",
+	'polls.anonymous_poll_in_dm_not_allowed': "A poll in a direct message with one person can't be anonymous.",
+	'polls.cannot_select_multiple_answers': 'This poll only allows one answer.',
+	'polls.cannot_send_poll_in_channel': "You can't send a poll in this channel.",
+	'polls.cannot_send_poll_in_personal_notes': "You can't send a poll in your personal notes.",
+	'polls.max_poll_votes': "This answer can't have more than {count, plural, one {# vote} other {# votes}}.",
+	'polls.duplicate_answer_ids_not_allowed': "You can't pick the same answer twice.",
+	'polls.not_a_poll_message': "This message doesn't have a poll.",
+	'polls.poll_answers_required': 'A poll needs at least one answer.',
+	'polls.poll_answer_too_long':
+		"A poll answer can't be longer than {maxLength, plural, one {# character} other {# characters}}.",
+	'polls.poll_duration_out_of_range':
+		'A poll has to last between 1 and {maxHours, plural, one {# hour} other {# hours}}.',
+	'polls.poll_expired': 'This poll has ended.',
+	'polls.poll_layout_type_invalid': "This poll layout isn't supported.",
+	'polls.polls_unavailable': "Polls aren't available for your account.",
+	'polls.poll_question_too_long':
+		"A poll question can't be longer than {maxLength, plural, one {# character} other {# characters}}.",
+	'polls.too_many_poll_answers': 'A poll can have up to {max, plural, one {# answer} other {# answers}}.',
 	'premium_and_plans.animated_avatars_require_premium': 'Animated avatars require Reverb.',
 	'premium_and_plans.banners_require_premium': 'Banners require Reverb.',
 	'premium_and_plans.cannot_redeem_plutonium_with_visionary': 'You already have lifetime {premium_tier_name}.',
@@ -683,11 +693,19 @@ export const ERROR_I18N_MESSAGES = {
 	'roles.cannot_reorder_everyone_role': "You can't reorder the @everyone role.",
 	'roles.cannot_set_everyone_hoist': "You can't set hoist position for the @everyone role.",
 	'roles.cannot_set_everyone_icon': "The @everyone role can't have an icon.",
+	'roles.duplicate_self_assignable_role': 'Each role can only be in one self-assignable role section.',
 	'roles.icon_and_emoji_exclusive': 'A role can have an image icon or an emoji, not both.',
 	'roles.icon_source_and_icon_exclusive': 'Set a role icon or copy one from another role, not both.',
 	'roles.invalid_role_id': 'Invalid role ID: {roleId}.',
+	'roles.max_self_assigned_roles_reached':
+		"You can't have more than {count, plural, one {# role} other {# roles}} from this section.",
 	'roles.parse_and_users_or_roles_cannot_be_used_together':
 		"You can't use `parse` together with `allowed_mentions.users` or `allowed_mentions.roles`.",
+	'roles.self_assignable_role_above_moderator_roles':
+		'Self-assignable roles must be below every role with moderation permissions.',
+	'roles.self_assignable_role_has_elevated_permissions':
+		"Roles with moderation or admin permissions can't be self-assignable.",
+	'roles.self_assignable_roles_unavailable': "Self-assignable roles aren't available in this community.",
 	'stages.cannot_be_peer_to_peer': 'Stages always connect through a voice server.',
 	'stages.cannot_change_channel_type': "Voice channels and stages can't be converted into each other.",
 	'stages.channel_must_be_stage': "This channel isn't a stage.",
@@ -710,12 +728,6 @@ export const ERROR_I18N_MESSAGES = {
 	'stickers_and_emojis.not_valid_unicode_emoji': 'Not a valid Unicode emoji.',
 	'stickers_and_emojis.unknown_emoji': 'Unknown emoji.',
 	'stickers_and_emojis.unknown_sticker': 'Unknown sticker.',
-	'store_billing.notification_unauthorized': 'The notification signature is invalid.',
-	'store_billing.purchase_invalid': 'This purchase could not be verified.',
-	'store_billing.purchase_owned_by_other_account': 'This purchase is linked to a different account.',
-	'store_billing.purchase_sandbox_not_entitled': 'Test purchases cannot be applied to this account.',
-	'store_billing.unavailable': 'In-app purchases are unavailable right now. Try again later.',
-	'store_billing.unknown_purchase': 'Unknown store purchase.',
 	'stripe.billing_cycle_change_needs_resubscribe':
 		"Subscriptions paid with Pix or UPI can't switch between monthly and yearly. Cancel your subscription, and when it ends, subscribe again on the plan you want.",
 	'stripe.dispute_exempt': 'Our terms rule out any action on this payment dispute.',
@@ -771,6 +783,7 @@ export const ERROR_I18N_MESSAGES = {
 	'unknown_entities.unknown_invite': "Invite wasn't found or is no longer valid.",
 	'unknown_entities.unknown_member': "Member wasn't found in this community.",
 	'unknown_entities.unknown_message': "Message wasn't found.",
+	'unknown_entities.unknown_poll_answer': "Poll answer wasn't found.",
 	'unknown_entities.unknown_role': "Role wasn't found.",
 	'unknown_entities.unknown_stage_instance': "This stage isn't live.",
 	'unknown_entities.unknown_user': "User wasn't found.",

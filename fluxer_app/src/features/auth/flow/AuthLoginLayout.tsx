@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Routes} from '@app/app/Routes';
-import {detectDomainMigrationInstallKind} from '@app/features/app/domain_migration/DomainMigrationBrowser';
+import {
+	detectDomainMigrationInstallKind,
+	readDomainMigrationSide,
+} from '@app/features/app/domain_migration/DomainMigrationBrowser';
 import type {RuntimeConfigSnapshot} from '@app/features/app/state/InstanceSnapshotStore';
 import RuntimeConfig, {describeAPIEndpoint, type InstanceSsoConfig} from '@app/features/app/state/RuntimeConfig';
 import {getAccountDisplayLabels} from '@app/features/auth/AccountDisplayUtils';
@@ -121,7 +124,7 @@ const CHOOSE_INSTANCE_DESCRIPTOR = msg({
 const OLD_APP_SIGN_IN_HINT_DESCRIPTOR = msg({
 	message: 'Approve this app from the {productName} app you already use. No password needed.',
 	comment:
-		'Hint under the sign-in option on fluxer.com that pairs a newly installed app with the old installed app. productName is the app name.',
+		'Hint under the sign-in option on the new domain that pairs a newly installed app with the old installed app. productName is the app name.',
 });
 
 export interface AuthLoginLayoutProps {
@@ -697,7 +700,7 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 		() =>
 			!desktopHandoff &&
 			shouldOfferOldAppSignIn({
-				origin: window.location.origin,
+				side: readDomainMigrationSide(),
 				installKind: detectDomainMigrationInstallKind(),
 				hasStoredAccounts,
 			}),

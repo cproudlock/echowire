@@ -76,7 +76,7 @@ These are the most common extra fields. Other extra fields come with the endpoin
 | `step_index` | On `INVALID_REPORT_FLOW_ANSWERS`, the index of the first [report flow step](/http-api/reports/#report-flow-step-object) whose answer isn't valid |
 | `ticket`, `email`, `resend_available_in` | On `IP_AUTHORIZATION_REQUIRED`, the ticket for [authorising a new IP address](/http-api/authentication/#log-in-with-a-password), and `ip_authorization_required` is `true` |
 | `action`, `tier`, `need` | On `ACCOUNT_VERIFICATION_REQUIRED`, what was refused and [which step is missing](/http-api/users/#account-tiers) |
-| `ban_kind`, `expires_at`, `reason` | On `GLOBAL_IP_BANNED` and `GLOBAL_IP_TEMPORARILY_BANNED`, [details of the block](/http-api/authentication/#network-block-response) |
+| `ban_kind`, `expires_at`, `reason` | On `GLOBAL_IP_BANNED`, `GLOBAL_IP_TEMPORARILY_BANNED` and `GLOBAL_NETWORK_NOT_ALLOWED`, [details of the block](/http-api/authentication/#network-block-response) |
 | `notice` | On `ACCOUNT_SUSPENDED_TEMPORARILY` and `ACCOUNT_SUSPENDED_PERMANENTLY`, the [enforcement notice](/http-api/authentication/#enforcement-notice-object) for the account |
 
 ## API error codes
@@ -104,6 +104,7 @@ These are the values of the top-level `code`, the `APIErrorCode` schema in the [
 | `BLUESKY_OAUTH_NOT_ENABLED` | Bluesky connections are not enabled on this instance |
 | `BOTS_CANNOT_CREATE_GUILDS` | Bots can't create communities |
 | `BOTS_CANNOT_SEND_FRIEND_REQUESTS` | Bots can't send friend requests |
+| `BOTS_CANNOT_VOTE` | Bots can't vote in polls |
 | `BOT_ALREADY_IN_GUILD` | This bot is already in the community |
 | `BOT_IS_PRIVATE` | This bot is private |
 | `BOT_USER_AUTH_ENDPOINT_ACCESS_DENIED` | Bot users can't use auth endpoints |
@@ -114,18 +115,24 @@ These are the values of the top-level `code`, the `APIErrorCode` schema in the [
 | `CANNOT_BLOCK_SYSTEM_USER` | You can't block the system user |
 | `CANNOT_CHANGE_CHANNEL_TYPE` | A voice channel can't become a stage channel, or the other way round |
 | `CANNOT_EDIT_OTHER_USER_MESSAGE` | You can't edit another user's message |
+| `CANNOT_EDIT_POLL_MESSAGE` | You can't edit a message that has a poll |
+| `CANNOT_END_OTHER_USERS_POLL` | Only the person who sent this poll can end it |
 | `CANNOT_EXECUTE_ON_DM` | This action can't be performed in a DM |
+| `CANNOT_FORWARD_POLL` | You can't forward a poll |
 | `CANNOT_MODIFY_SYSTEM_WEBHOOK` | You can't edit system messages |
 | `CANNOT_REDEEM_PLUTONIUM_WITH_VISIONARY` | You already have lifetime {premium_tier_name} |
 | `CANNOT_REPORT_GUILD` | You can't report this community |
 | `CANNOT_REPORT_OWN_GUILD` | You can't report your own community |
 | `CANNOT_REPORT_OWN_MESSAGE` | You can't report your own message |
 | `CANNOT_REPORT_YOURSELF` | You can't report yourself |
+| `CANNOT_SELECT_MULTIPLE_ANSWERS` | This poll only allows one answer |
 | `CANNOT_SEND_EMPTY_MESSAGE` | You can't send an empty message |
 | `CANNOT_SEND_FRIEND_REQUEST_TO_BLOCKED_USER` | You can't send a friend request to a blocked user |
 | `CANNOT_SEND_FRIEND_REQUEST_TO_SELF` | You can't send a friend request to yourself |
 | `CANNOT_SEND_MESSAGES_IN_NON_TEXT_CHANNEL` | You can't send messages in a non-text channel |
 | `CANNOT_SEND_MESSAGES_TO_USER` | You can't send messages to this user |
+| `CANNOT_SEND_POLL_IN_CHANNEL` | You can't send a poll in this channel |
+| `CANNOT_SEND_POLL_IN_PERSONAL_NOTES` | You can't send a poll in your personal notes |
 | `CANNOT_TRANSFER_OWNERSHIP_TO_BOT` | Community ownership can't be transferred to a bot |
 | `CAPTCHA_REQUIRED` | Verification required |
 | `CHANNEL_ALREADY_FOLLOWED` | This channel already receives updates from that announcement channel |
@@ -152,6 +159,7 @@ These are the values of the top-level `code`, the `APIErrorCode` schema in the [
 | `DISCOVERY_ALREADY_APPLIED` | This community has already applied to be listed in Explore |
 | `DISCOVERY_APPLICATION_ALREADY_REVIEWED` | This application to Explore has already been reviewed |
 | `DISCOVERY_APPLICATION_NOT_FOUND` | The application to Explore wasn't found |
+| `DISCOVERY_APPLICATIONS_PAUSED` | Applications to Explore are paused right now |
 | `DISCOVERY_DISABLED` | Explore isn't available on this instance |
 | `DISCOVERY_INSUFFICIENT_MEMBERS` | This community doesn't have enough members to be listed in Explore |
 | `DISCOVERY_NOT_DISCOVERABLE` | This community isn't listed in Explore |
@@ -188,6 +196,7 @@ These are the values of the top-level `code`, the `APIErrorCode` schema in the [
 | `GIFT_LINK_EXPIRED` | This gift link has expired |
 | `GLOBAL_IP_BANNED` | {product_name} blocked access from this network |
 | `GLOBAL_IP_TEMPORARILY_BANNED` | {product_name} blocked access from this network |
+| `GLOBAL_NETWORK_NOT_ALLOWED` | {product_name} doesn't allow sign-ups or sign-ins from this network |
 | `GONE` | Gone |
 | `GROUP_DM_MATURE_CONTENT_INELIGIBLE` | Not everyone in this group is eligible for mature content |
 | `GROUP_DM_RECIPIENTS_NOT_ADDABLE` | One or more selected users can't be added to this group DM |
@@ -264,7 +273,9 @@ These are the values of the top-level `code`, the `APIErrorCode` schema in the [
 | `MAX_GUILD_ROLES` | You can't have more than {count} community roles |
 | `MAX_INVITES` | You can't have more than {count} invites |
 | `MAX_PINNED_THREADS_IN_FORUM` | This channel is at its pinned post limit of {count} |
+| `MAX_POLL_VOTES` | This answer can't have more than {count} votes |
 | `MAX_REACTIONS` | You can't have more than {count} reactions |
+| `MAX_SELF_ASSIGNED_ROLES` | You can't have more than {count} roles from this section |
 | `MAX_STICKERS` | You can't have more than {count} stickers |
 | `MAX_THREAD_MEMBERS` | This thread is at its member limit of {count} |
 | `MAX_WEBHOOKS_PER_CHANNEL` | You can't have more than {count} webhooks per channel |
@@ -282,6 +293,7 @@ These are the values of the top-level `code`, the `APIErrorCode` schema in the [
 | `MISSING_PERMISSIONS` | You don't have the permissions required to perform this action |
 | `NEW_CONVERSATIONS_LIMITED` | You can't start new conversations right now |
 | `NOT_A_BOT_APPLICATION` | This application isn't a bot |
+| `NOT_A_POLL_MESSAGE` | This message doesn't have a poll |
 | `NOT_FOUND` | Not found |
 | `NOT_FRIENDS_WITH_USER` | You're not friends with this user |
 | `NOT_IMPLEMENTED` | Not implemented |
@@ -293,9 +305,13 @@ These are the values of the top-level `code`, the `APIErrorCode` schema in the [
 | `NO_USERS_WITH_FLUXERTAG_EXIST` | There are too many users with this username |
 | `NSFW_CONTENT_AGE_RESTRICTED` | This mature content isn't available to your account |
 | `PASSKEY_AUTHENTICATION_FAILED` | Passkey authentication failed |
+| `PASSKEY_CONFIRMATION_REQUIRED` | Use one of your passkeys to confirm it works before you turn on passkey two-factor authentication |
 | `PASSWORD_REQUIRED_TO_CLAIM` | Set a password to keep this account |
 | `PASSWORD_SIGN_IN_REQUIRED` | Sign in to this account with its password |
 | `PERSONAL_NOTES_DISABLED` | Personal notes are turned off on this instance |
+| `POLL_EXPIRED` | This poll has ended |
+| `POLLS_UNAVAILABLE` | Polls aren't available for your account |
+| `POLL_VOTE_EMAIL_VERIFICATION_REQUIRED` | Email verification is required for this action |
 | `PREMIUM_PURCHASE_BLOCKED` | No active subscription |
 | `PREVIEW_MUST_BE_JPEG` | Preview must be JPEG |
 | `PROCESSING_FAILED` | We couldn't process the request |
@@ -319,6 +335,7 @@ These are the values of the top-level `code`, the `APIErrorCode` schema in the [
 | `RESOURCE_LOCKED` | This resource is being modified |
 | `RESPONSE_VALIDATION_ERROR` | Response validation failed: {errors} |
 | `SEARCH_INDEX_NOT_READY` | The search index isn't ready yet |
+| `SELF_ASSIGNABLE_ROLES_UNAVAILABLE` | Self-assignable roles aren't available in this community |
 | `SERVICE_UNAVAILABLE` | Service unavailable |
 | `SESSION_TOKEN_MISMATCH` | Session token mismatch |
 | `SIGN_IN_CODE_EXPIRED` | This code has expired |
@@ -339,6 +356,9 @@ These are the values of the top-level `code`, the `APIErrorCode` schema in the [
 | `STAGE_REQUEST_QUEUE_FULL` | Too many people are asking to speak in this stage |
 | `STAGE_SPEAKERS_FULL` | This stage has the most speakers it can have |
 | `STAGE_UNAVAILABLE` | Stages are unavailable right now. Try again later |
+| `FAVORITE_ITEM_UNAVAILABLE` | The original of this favorite is no longer available |
+| `FAVORITE_FILE_MISMATCH` | That file isn't the one this favorite had |
+| `FAVORITES_UNAVAILABLE` | Favorites isn't available yet |
 | `STREAM_KEY_CHANNEL_MISMATCH` | Stream key channel mismatch |
 | `STREAM_KEY_SCOPE_MISMATCH` | Stream key scope mismatch |
 | `STRIPE_BILLING_CYCLE_CHANGE_NEEDS_RESUBSCRIBE` | A Pix or UPI subscription can't switch between monthly and yearly |
@@ -380,6 +400,7 @@ These are the values of the top-level `code`, the `APIErrorCode` schema in the [
 | `UNCLAIMED_ACCOUNT_CANNOT_SEND_FRIEND_REQUESTS` | Claim your account to send friend requests |
 | `UNCLAIMED_ACCOUNT_CANNOT_SEND_MESSAGES` | Claim your account to send messages |
 | `UNCLAIMED_ACCOUNT_CANNOT_SUBMIT_REPORTS` | Claim your account to submit reports |
+| `UNCLAIMED_ACCOUNT_CANNOT_VOTE` | Claim your account to vote in polls |
 | `UNKNOWN_ACCOUNT_HANDOFF` | This sign-up link has expired or was already used |
 | `UNKNOWN_APPLICATION` | Unknown application |
 | `UNKNOWN_BADGE` | Badge wasn't found |
@@ -398,10 +419,12 @@ These are the values of the top-level `code`, the `APIErrorCode` schema in the [
 | `UNKNOWN_MEMBER` | Member wasn't found in this community |
 | `UNKNOWN_MESSAGE` | Message wasn't found |
 | `UNKNOWN_ORIGIN_HANDOFF` | This sign-in transfer has expired or was already used |
+| `UNKNOWN_POLL_ANSWER` | Poll answer wasn't found |
 | `UNKNOWN_REPORT` | Unknown report |
 | `UNKNOWN_ROLE` | Role wasn't found |
 | `UNKNOWN_SIGN_IN_TICKET` | This sign-in attempt has expired |
 | `UNKNOWN_STAGE_INSTANCE` | Unknown stage instance |
+| `UNKNOWN_FAVORITE_ITEM` | That favorite wasn't found |
 | `UNKNOWN_STICKER` | Unknown sticker |
 | `UNKNOWN_THREAD_MEMBER` | Thread member wasn't found |
 | `UNKNOWN_USER` | User wasn't found |
@@ -438,78 +461,6 @@ These are the values of the top-level `code`, the `APIErrorCode` schema in the [
 | `WEBHOOK_SERVICE_FORUM_UNSUPPORTED` | This webhook service can't post to a forum or media channel without a `thread_id` |
 | `WEBHOOK_THREAD_NAME_REQUIRES_FORUM` | `thread_name` and `applied_tags` only work in forum and media channels |
 
-### Codes only fluxer.com returns
-
-Self-serve refund, Operator Pass, donation, in-app purchase, mature content unlock and passkey domain move routes run only on fluxer.com, so a self-hosted instance never returns these codes.
-
-| Code | Message |
-| --- | --- |
-| `AGE_RANGE_NOT_ADULT` | Mature content stays locked because your Apple or Google account doesn't show that you're an adult |
-| `AGE_RANGE_NOT_NEEDED` | You don't need to unlock mature content where you are |
-| `AGE_RANGE_SOURCE_NOT_VERIFIED` | A birthday you only typed into your Google account can't unlock mature content |
-| `APP_ATTEST_ASSERTION_INVALID` | We couldn't confirm the unlock request your device sent |
-| `APP_ATTEST_ATTESTATION_INVALID` | We couldn't confirm this device key |
-| `APP_ATTEST_CHALLENGE_INVALID` | This request has expired or was already used |
-| `APP_ATTEST_KEY_IN_USE` | This device key is already registered to another account |
-| `APP_ATTEST_KEY_NOT_REGISTERED` | This device key isn't registered with your account |
-| `APP_ATTEST_NOT_AVAILABLE` | This instance can't unlock mature content from the app |
-| `APP_ATTEST_REQUEST_INVALID` | This unlock request isn't valid |
-| `DONATION_AMOUNT_INVALID` | Donation amount is invalid |
-| `DONATION_MAGIC_LINK_EXPIRED` | Magic link has expired |
-| `DONATION_MAGIC_LINK_INVALID` | Magic link is invalid |
-| `DONATION_MAGIC_LINK_USED` | Magic link has already been used |
-| `INVALID_PASSKEY_BRIDGE_NONCE` | This passkey request could not be confirmed |
-| `OPERATOR_PASS_AGE_CONFIRMATION_REQUIRED` | To buy a pass, confirm that you are 18 or older, or that you have permission from a parent or guardian |
-| `OPERATOR_PASS_CERTIFICATE_NAME_REJECTED` | We can't print this name on a certificate |
-| `OPERATOR_PASS_DELIVERY_CONSENT_REQUIRED` | Confirm that you want your certificate delivered right away |
-| `OPERATOR_PASS_EMAIL_UNDELIVERABLE` | Emails to the address on this account cannot be delivered |
-| `OPERATOR_PASS_LAST_PASS_CONFIRMATION_REQUIRED` | Confirm that passing on your only pass removes your badge and your name on the Operators' wall |
-| `OPERATOR_PASS_NOT_HELD` | This account doesn't have the Operator Pass |
-| `OPERATOR_PASS_NOT_TRANSFERABLE` | This pass cannot be passed on |
-| `OPERATOR_PASS_OFFER_BUSY` | Another offer from your account is still being sent |
-| `OPERATOR_PASS_OFFER_UNAVAILABLE` | This pass cannot be passed on to that account right now |
-| `OPERATOR_PASS_PRICE_CHANGED` | The Operator Pass price has changed |
-| `OPERATOR_PASS_RECIPIENT_NOT_FRIEND` | You can only pass this on to one of your friends on Fluxer |
-| `OPERATOR_PASS_RELEASE_ALREADY_PUBLISHED` | This Operators list has already been published |
-| `OPERATOR_PASS_RELEASE_NOT_READY` | This Operators list cannot be published before its cut-off date |
-| `OPERATOR_PASS_REMOVAL_LIMITED_FIRST` | A permanent removal for a breach that is not serious needs an earlier removal for a limited time |
-| `OPERATOR_PASS_REMOVAL_NOTICE_REQUIRED` | A permanent removal needs a notice sent at least 7 days earlier, unless the breach is serious |
-| `OPERATOR_PASS_REMOVED` | The Operator Pass was removed from this account, so it cannot be bought or redeemed again |
-| `OPERATOR_PASS_TERMS_NOT_ACCEPTED` | Accept the Operator Pass terms to get this pass |
-| `OPERATOR_PASS_VISIONARY_UNAVAILABLE` | This account can't turn on the Operator Pass that comes with Visionary right now |
-| `OPERATOR_PASS_WAITLIST_TOKEN_INVALID` | This waitlist link is invalid |
-| `OPERATOR_PASS_WALL_NAME_REJECTED` | We can't show this name on the Operators' wall |
-| `OPERATOR_PASS_WALL_NAME_REQUIRED` | Enter a name for the Operators' wall, or choose not to be listed |
-| `OPERATOR_PASS_WALL_QUOTE_INVALID` | A quote can have up to 80 characters on one line, without hidden or control characters |
-| `OPERATOR_PASS_WALL_QUOTE_REJECTED` | A quote can't contain links, email addresses or @mentions |
-| `OPERATOR_PASS_WITHDRAWAL_UNAVAILABLE` | This purchase can no longer be withdrawn from here |
-| `PAYMENT_DISPUTE_EXEMPT` | Our terms rule out any action on this payment dispute |
-| `PAYMENT_DISPUTE_REVIEW_CLOSED` | This payment dispute has already closed |
-| `PAYMENT_DISPUTE_WARNING_TOO_LATE` | The bank's deadline is too close to warn the account in time |
-| `PLAY_INTEGRITY_APP_NOT_RECOGNIZED` | Install the app from Google Play and sign in to Google Play to unlock mature content |
-| `PLAY_INTEGRITY_CHALLENGE_INVALID` | This request has expired or was already used |
-| `PLAY_INTEGRITY_DEVICE_NOT_TRUSTED` | This device didn't pass the Google Play device check, so you can't unlock mature content from it |
-| `PLAY_INTEGRITY_NOT_AVAILABLE` | This instance can't unlock mature content from the Android app |
-| `PLAY_INTEGRITY_REQUEST_INVALID` | This unlock request isn't valid |
-| `PLAY_INTEGRITY_TOKEN_INVALID` | We couldn't confirm the unlock request your device sent |
-| `PLAY_INTEGRITY_UNAVAILABLE` | We couldn't connect to Google Play to unlock mature content |
-| `STORE_BILLING_UNAVAILABLE` | In-app purchases are unavailable right now |
-| `STORE_NOTIFICATION_UNAUTHORIZED` | The notification signature is invalid |
-| `STORE_PURCHASE_INVALID` | This purchase could not be verified |
-| `STORE_PURCHASE_OWNED_BY_OTHER_ACCOUNT` | This purchase is linked to a different account |
-| `STORE_PURCHASE_SANDBOX_NOT_ENTITLED` | Test purchases cannot be applied to this account |
-| `STRIPE_REFUND_COOLDOWN_ACTIVE` | You can request a self-serve refund once every 30 days |
-| `STRIPE_REFUND_OUTSIDE_WINDOW` | This purchase is outside the 3-day self-serve refund window |
-| `UNKNOWN_OPERATOR_PASS_OFFER` | Unknown Operator Pass offer |
-| `UNKNOWN_OPERATOR_PASS_PURCHASE` | Unknown Operator Pass purchase |
-| `UNKNOWN_OPERATOR_PASS_RELEASE_ENTRY` | This account is not in that published Operators list |
-| `UNKNOWN_OPERATOR_PASS_UNIT` | Unknown Operator Pass |
-| `UNKNOWN_OPERATOR_PASS_WALL_ENTRY` | This account has no name on the Operators' wall |
-| `UNKNOWN_PASSKEY_BRIDGE` | This passkey request has expired |
-| `UNKNOWN_PASSKEY_MIGRATION` | There is no passkey to update right now |
-| `UNKNOWN_PAYMENT_DISPUTE_REVIEW` | Unknown payment dispute review |
-| `UNKNOWN_STORE_PURCHASE` | Unknown store purchase |
-
 ## Validation error codes
 
 These are the values of `code` inside `errors`.
@@ -523,6 +474,7 @@ These are the values of `code` inside `errors`.
 | `ALL_CHANNELS_MUST_BELONG_TO_GUILD` | All channels must belong to this community |
 | `ANIMATED_AVATARS_REQUIRE_PREMIUM` | Animated avatars require Premium |
 | `ANIMATED_GUILD_BANNER_REQUIRES_FEATURE` | Animated community banner requires ANIMATED_BANNER feature |
+| `ANONYMOUS_POLL_IN_DM_NOT_ALLOWED` | A poll in a direct message with one person can't be anonymous |
 | `ATTACHMENTS_NOT_ALLOWED_FOR_MESSAGE` | Attachments aren't allowed for this message |
 | `ATTACHMENT_ID_NOT_FOUND_IN_MESSAGE` | Attachment with ID {attachmentId} wasn't found in the message |
 | `ATTACHMENT_MUST_BE_IMAGE` | Attachment "{filename}" must be an image file (png, jpg, jpeg, webp, or gif) |
@@ -570,7 +522,9 @@ These are the values of `code` inside `errors`.
 | `DISCRIMINATOR_OUT_OF_RANGE` | Discriminator must be between {min} and {max} |
 | `DUPLICATE_ATTACHMENT_IDS_NOT_ALLOWED` | Duplicate attachment IDs aren't allowed |
 | `DUPLICATE_FILE_INDEX` | Duplicate file index: {index} |
+| `DUPLICATE_POLL_ANSWER_IDS_NOT_ALLOWED` | You can't pick the same answer twice |
 | `DUPLICATE_RECIPIENTS_NOT_ALLOWED` | Duplicate recipients aren't allowed |
+| `DUPLICATE_SELF_ASSIGNABLE_ROLE` | Each role can only be in one self-assignable role section |
 | `EMAIL_ALREADY_IN_USE` | Email is already in use |
 | `EMAIL_DELIVERY_REQUIRES_EMAIL_IDENTITY` | Email delivery only works when people sign in with an email |
 | `EMAIL_DOMAIN_CANNOT_RECEIVE_MAIL` | This email domain can't receive mail |
@@ -583,6 +537,7 @@ These are the values of `code` inside `errors`.
 | `EMBEDS_EXCEED_MAX_CHARACTERS` | Embeds must not exceed {maxCharacters} characters in total |
 | `EMBED_INDEX_OUT_OF_BOUNDS` | Embed index {embedIndex} is out of bounds (message has {embedCount} embeds) |
 | `EMBED_SPLASH_REQUIRES_FEATURE` | Embed splash requires INVITE_SPLASH feature |
+| `ENFORCEMENT_AUTOMATION_NOT_ALLOWED` | Automated decisions can only be closures or feature limits |
 | `ENFORCEMENT_CONFIRMATIONS_REQUIRED` | Confirm that the evidence is preserved and that any required report is filed |
 | `ENFORCEMENT_EVIDENCE_DM_UNREPORTED` | Messages in direct messages can only be used as evidence when a linked report covers that conversation |
 | `ENFORCEMENT_EVIDENCE_NOT_ALLOWED` | The messages being removed are saved as evidence, so leave out separate evidence messages |
@@ -715,6 +670,11 @@ These are the values of `code` inside `errors`.
 | `PASSWORD_IS_TOO_COMMON` | Your password is too common |
 | `PASSWORD_LENGTH_INVALID` | String length must be between {min} and {max} characters |
 | `PASSWORD_NOT_SET` | Password isn't set |
+| `POLL_ANSWERS_REQUIRED` | A poll needs at least one answer |
+| `POLL_ANSWER_TOO_LONG` | A poll answer can't be longer than {maxLength} characters |
+| `POLL_DURATION_OUT_OF_RANGE` | A poll has to last between 1 and {maxHours} hours |
+| `POLL_LAYOUT_TYPE_INVALID` | This poll layout isn't supported |
+| `POLL_QUESTION_TOO_LONG` | A poll question can't be longer than {maxLength} characters |
 | `PRECEDING_CHANNEL_MUST_SHARE_PARENT` | Preceding channel must share the same parent as the moved channel |
 | `PRECEDING_CHANNEL_NOT_IN_GUILD` | Preceding channel isn't present in the community |
 | `PRONOUNS_CHANGED_TOO_MANY_TIMES` | You've changed your pronouns too often recently |
@@ -724,6 +684,8 @@ These are the values of `code` inside `errors`.
 | `ROLE_ICON_AND_EMOJI_EXCLUSIVE` | A role can have an image icon or an emoji, not both |
 | `ROLE_ICON_SOURCE_AND_ICON_EXCLUSIVE` | Set a role icon or copy one from another role, not both |
 | `SEARCH_FILTER_NEEDS_MEMBERSHIP` | Join this community to search by person or mention |
+| `SELF_ASSIGNABLE_ROLE_ABOVE_MODERATOR_ROLES` | Self-assignable roles must be below every role with moderation permissions |
+| `SELF_ASSIGNABLE_ROLE_HAS_ELEVATED_PERMISSIONS` | Roles with moderation or admin permissions can't be self-assignable |
 | `SESSION_TIMEOUT` | Session timed out |
 | `SETUP_TOKEN_INVALID` | That setup token is not correct |
 | `SETUP_TOKEN_REQUIRED` | This instance is not set up yet |
@@ -754,6 +716,7 @@ These are the values of `code` inside `errors`.
 | `TOO_LARGE` | Synced preferences exceed {max_bytes} bytes |
 | `TOO_MANY_EMBEDS` | Too many embeds |
 | `TOO_MANY_FILES` | Too many files |
+| `TOO_MANY_POLL_ANSWERS` | A poll can have up to {max} answers |
 | `TOO_MANY_USERS_WITH_THIS_USERNAME` | There are too many users with this username |
 | `TOO_MANY_USERS_WITH_USERNAME_TRY_DIFFERENT` | There are too many users with this username |
 | `TOTP_NOT_ENABLED` | Two-factor authentication using an authenticator app isn't enabled for this account |
@@ -790,6 +753,7 @@ These are the values of `code` inside `errors`.
 | `VOICE_MESSAGES_ATTACHMENT_DURATION_REQUIRED` | Voice message attachments must specify a duration |
 | `VOICE_MESSAGES_ATTACHMENT_MUST_BE_AUDIO` | Voice message attachments must be audio files |
 | `VOICE_MESSAGES_ATTACHMENT_WAVEFORM_REQUIRED` | Voice message attachments must include waveform data |
+| `VOICE_MESSAGES_CANNOT_HAVE_A_POLL` | Voice messages can't have a poll |
 | `VOICE_MESSAGES_CANNOT_HAVE_CONTENT` | Voice messages can't have text content |
 | `VOICE_MESSAGES_CANNOT_HAVE_EMBEDS` | Voice messages can't have embeds |
 | `VOICE_MESSAGES_CANNOT_HAVE_FAVORITE_MEMES` | Voice messages can't have saved media |

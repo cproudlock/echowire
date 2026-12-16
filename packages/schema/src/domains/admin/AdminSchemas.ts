@@ -37,6 +37,10 @@ import {
 	DomainMigrationConfigUpdateRequest,
 } from '@fluxer/schema/src/domains/admin/DomainMigrationSchemas';
 import {
+	FavoritesConfigResponse,
+	FavoritesConfigUpdateRequest,
+} from '@fluxer/schema/src/domains/admin/FavoritesConfigSchemas';
+import {
 	GatewayRolloutConfigResponse,
 	GatewayRolloutConfigUpdateRequest,
 } from '@fluxer/schema/src/domains/admin/GatewayRolloutSchemas';
@@ -52,7 +56,12 @@ import {
 	DistributionPricingConfigResponse,
 	DistributionPricingUpdateRequest,
 } from '@fluxer/schema/src/domains/admin/InstanceDistributionPricingSchemas';
+import {PollsConfigResponse, PollsConfigUpdateRequest} from '@fluxer/schema/src/domains/admin/PollsSchemas';
 import {PushRelayConfigResponse, PushRelayConfigUpdateRequest} from '@fluxer/schema/src/domains/admin/PushRelaySchemas';
+import {
+	SelfAssignableRolesConfigResponse,
+	SelfAssignableRolesConfigUpdateRequest,
+} from '@fluxer/schema/src/domains/admin/SelfAssignableRolesSchemas';
 import {
 	StageChannelsConfigResponse,
 	StageChannelsConfigUpdateRequest,
@@ -73,6 +82,7 @@ import {
 } from '@fluxer/schema/src/domains/instance/InstanceSchemas';
 import {MessageEmbedResponse} from '@fluxer/schema/src/domains/message/EmbedSchemas';
 import {MessageResponseSchema} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
+import {MessagePollResponse} from '@fluxer/schema/src/domains/message/PollSchemas';
 import {withBase64Binary} from '@fluxer/schema/src/primitives/Base64BinaryFields';
 import {ChannelTypeSchema} from '@fluxer/schema/src/primitives/ChannelValidators';
 import {
@@ -201,6 +211,13 @@ export const ListAdminAuditLogsQuery = z.object({
 
 export type ListAdminAuditLogsQuery = z.infer<typeof ListAdminAuditLogsQuery>;
 
+const ReportTargetKeyType = z
+	.string()
+	.regex(/^(user|webhook|guild|message|report):[0-9]{1,20}$/)
+	.describe(
+		'Only return reports about this target: user:<id> for an account and the messages it sent, webhook:<id> for messages sent by a webhook, guild:<id> for a community, message:<id> for a message whose author is unknown, report:<id> for a report with no other target',
+	);
+
 export const SearchReportsRequest = z.object({
 	query: createStringType(1, 1024).optional().describe('Search query string'),
 	limit: z.number().int().min(1).max(200).default(50).describe('Maximum number of entries to return'),
@@ -216,6 +233,7 @@ export const SearchReportsRequest = z.object({
 	reported_channel_id: SnowflakeType.optional().describe('Filter by reported channel ID'),
 	guild_context_id: SnowflakeType.optional().describe('Filter by guild context where report was made'),
 	resolved_by_admin_id: SnowflakeType.optional().describe('Filter by admin who resolved the report'),
+	target_key: ReportTargetKeyType.optional(),
 	sort_by: ReportSortByEnum.default('reportedAt'),
 	sort_order: SortOrderEnum.default('desc'),
 });
@@ -261,6 +279,7 @@ export const ListReportsQuery = z.object({
 	reported_channel_id: SnowflakeType.optional().describe('Only return reports about content in this channel'),
 	guild_context_id: SnowflakeType.optional().describe('Only return reports filed from within this community'),
 	resolved_by_admin_id: SnowflakeType.optional().describe('Only return reports resolved by this admin'),
+	target_key: ReportTargetKeyType.optional(),
 	sort_by: ReportSortByQueryEnum.default('reported_at').describe('The field to sort the reports by'),
 	sort_order: SortOrderEnum.default('desc').describe('The direction to sort the reports in'),
 	limit: createQueryIntegerType({defaultValue: 50, minValue: 1, maxValue: 200}).describe(
@@ -270,6 +289,22 @@ export const ListReportsQuery = z.object({
 });
 
 export type ListReportsQuery = z.infer<typeof ListReportsQuery>;
+
+const MAX_REPORT_GROUP_WINDOW = 1000;
+
+export const ListReportGroupsQuery = ListReportsQuery.omit({sort_by: true, limit: true, offset: true}).extend({
+	sort_order: SortOrderEnum.default('asc').describe(
+		'asc puts the group with the oldest report first, desc puts the group with the newest report first',
+	),
+	limit: createQueryIntegerType({defaultValue: 25, minValue: 1, maxValue: 100}).describe(
+		'Maximum number of groups to return (1-100, default 25)',
+	),
+	offset: createQueryIntegerType({defaultValue: 0, minValue: 0, maxValue: MAX_REPORT_GROUP_WINDOW}).describe(
+		'Number of groups to skip',
+	),
+});
+
+export type ListReportGroupsQuery = z.infer<typeof ListReportGroupsQuery>;
 
 const ReportResolutionEnum = createNamedStringLiteralUnion(
 	[
@@ -312,6 +347,16 @@ export const UpdateReportRequest = z.object({
 });
 
 export type UpdateReportRequest = z.infer<typeof UpdateReportRequest>;
+
+const MAX_REPORTS_PER_RESOLVE = 100;
+
+export const ResolveReportsRequest = UpdateReportRequest.omit({status: true}).extend({
+	report_ids: z
+		.array(SnowflakeType)
+		.min(1)
+		.max(MAX_REPORTS_PER_RESOLVE)
+		.describe('The reports to resolve, at most 100. Each one is resolved on its own with the same resolution'),
+});
 
 export const SearchIndexNameParam = z.object({
 	index_name: SearchIndexTypeEnum.describe('The name of the search index'),
@@ -365,6 +410,8 @@ export const ListArchivesQuery = z
 
 export type ListArchivesQuery = z.infer<typeof ListArchivesQuery>;
 
+export const IP_BAN_MAX_HOURS = 8760;
+
 const IpOrCidrType = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]);
 export const BanIpRequest = z.object({
 	ip: createStringType(1, 45)
@@ -376,9 +423,11 @@ export const BanIpRequest = z.object({
 		.number()
 		.int()
 		.min(0)
-		.max(8760)
+		.max(IP_BAN_MAX_HOURS)
 		.optional()
-		.describe('Hours until the ban expires and its entry is removed. Omit it or use 0 for a permanent ban.'),
+		.describe(
+			'Hours until the ban expires and its entry is removed, at most 8760 (one year). Omit it or use 0 for the longest ban, one year.',
+		),
 });
 
 export type BanIpRequest = z.infer<typeof BanIpRequest>;
@@ -390,6 +439,37 @@ export const BanEmailRequest = z.object({
 });
 
 export type BanEmailRequest = z.infer<typeof BanEmailRequest>;
+
+export const TrustedEmailDomainType = z
+	.string()
+	.trim()
+	.toLowerCase()
+	.min(1)
+	.max(253)
+	.regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/, 'Must be a domain without the @');
+
+export const TrustedEmailDomainRequest = z.object({
+	domain: TrustedEmailDomainType.describe(
+		'Email domain whose signed-in accounts skip the captcha, written without the @. Subdomains are not included',
+	),
+});
+
+export type TrustedEmailDomainRequest = z.infer<typeof TrustedEmailDomainRequest>;
+
+export const IpBlockExemptEmailRequest = z.object({
+	exempt_email: EmailType.describe(
+		'Email address whose account may sign up, sign in and connect from networks on an automated network list. Staff blocks of an address or range still apply.',
+	),
+	duration_hours: z
+		.number()
+		.int()
+		.min(0)
+		.max(8760)
+		.optional()
+		.describe('Hours until the exemption expires and its entry is removed. Omit it or use 0 for no expiry.'),
+});
+
+export type IpBlockExemptEmailRequest = z.infer<typeof IpBlockExemptEmailRequest>;
 
 export const BanPhraseRequest = z.object({
 	phrase: createStringType(1, 500).describe(
@@ -744,7 +824,7 @@ const AppPublicConfigUpdateRequest = z.object({
 				.max(40)
 				.nullable()
 				.optional()
-				.describe('Name of the paid tier in the apps, which is Plutonium while unset'),
+				.describe('Name of the paid tier in the apps, which is Premium while unset'),
 			premium_info_url: z
 				.string()
 				.trim()
@@ -1023,7 +1103,10 @@ export const InstanceConfigResponse = z.object({
 	}),
 	accounts: AccountsConfigSchema,
 	guild_visits: GuildVisitsConfigResponse,
+	self_assignable_roles: SelfAssignableRolesConfigResponse,
+	polls: PollsConfigResponse,
 	stage_channels: StageChannelsConfigResponse,
+	favorites: FavoritesConfigResponse,
 	experiment_delivery: ExperimentDeliveryConfigResponse,
 	registration: InstanceRegistrationResponse,
 	self_hosted: z.boolean(),
@@ -1124,7 +1207,10 @@ export const InstanceConfigUpdateRequest = z.object({
 	auth: AuthConfigUpdateRequest.nullish(),
 	accounts: AccountsConfigUpdateRequest.nullish(),
 	guild_visits: GuildVisitsConfigUpdateRequest.nullish(),
+	self_assignable_roles: SelfAssignableRolesConfigUpdateRequest.nullish(),
+	polls: PollsConfigUpdateRequest.nullish(),
 	stage_channels: StageChannelsConfigUpdateRequest.nullish(),
+	favorites: FavoritesConfigUpdateRequest.nullish(),
 	experiment_delivery: ExperimentDeliveryConfigUpdateRequest.nullish(),
 	registration: z
 		.object({
@@ -1789,7 +1875,7 @@ export const BanCheckResponseSchema = z.object({
 		.string()
 		.nullable()
 		.describe(
-			'ISO 8601 timestamp when the matching ban expires. Null when the ban is permanent, when nothing matches, and on every blocklist other than ip.',
+			'ISO 8601 timestamp when the matching entry expires. Null when the entry has no expiry, when nothing matches, and on every blocklist other than ip, email and ip-block-exempt-email.',
 		),
 	decision_id: SnowflakeStringType.nullable().describe(
 		'Enforcement decision the matching ip block belongs to. Null for a block added through the blocklist, when nothing matches, and on every blocklist other than ip.',
@@ -2074,6 +2160,7 @@ export const AdminMessageSchema = z.object({
 	timestamp: z.string(),
 	attachments: z.array(AdminMessageAttachmentSchema).max(10),
 	embeds: z.array(MessageEmbedResponse).optional(),
+	poll: MessagePollResponse.optional(),
 });
 export const LookupMessageResponse = z.object({
 	messages: z.array(AdminMessageSchema).max(100),
@@ -2317,6 +2404,71 @@ const SearchReportsResponse = z.object({
 	limit: z.number().describe('The limit this page was read with'),
 });
 export const AdminReportListResponse = SearchReportsResponse;
+const ReportTargetTypeEnum = createNamedStringLiteralUnion(
+	[
+		['user', 'user', 'An account, with the reports about it and about the messages it sent'],
+		['webhook', 'webhook', 'A webhook, with the reports about the messages it sent'],
+		['guild', 'guild', 'A community'],
+		['message', 'message', 'A message whose author is unknown'],
+		['report', 'report', 'A single report with no other target'],
+	],
+	'What the reports in a group are about',
+);
+const ReportGroupCountSchema = z.object({
+	value: z.string().describe('The category key, reason key or message ID'),
+	count: z.number().describe('Number of reports in the group with this value'),
+});
+const ReportGroupReasonSchema = ReportGroupCountSchema.extend({
+	label: z.string(),
+	highest_priority: z.boolean(),
+});
+const ReportGroupSchema = z.object({
+	target_key: z.string().describe('The key that the reports in this group share. Pass it as target_key to list them'),
+	target_type: ReportTargetTypeEnum,
+	target_id: SnowflakeStringType,
+	report_count: z.number().describe('Number of reports in the group that match the filters'),
+	reporter_count: z.number().describe('Number of different reporters among them'),
+	oldest_reported_at: z.string(),
+	newest_reported_at: z.string(),
+	categories: z.array(ReportGroupCountSchema).describe('Report categories, most reports first'),
+	reasons: z.array(ReportGroupReasonSchema).describe('Report reasons, most reports first'),
+	messages: z
+		.array(ReportGroupCountSchema)
+		.describe('The reported messages with the most reports first, up to 20. value is the message ID'),
+	message_count: z.number().describe('Number of different reported messages in the group'),
+	sample_report: ReportAdminResponseSchema.nullable().describe(
+		'The first report of the group in the requested order, to show who or what the group is about. Null when it is no longer stored',
+	),
+});
+export const AdminReportGroupListResponse = z.object({
+	groups: z.array(ReportGroupSchema),
+	total: z.number().describe('Number of groups that match the filters'),
+	ungrouped_count: z
+		.number()
+		.describe(
+			'Number of reports that match the filters but are in no group yet, because the report search index has not been refreshed since grouping was added',
+		),
+	offset: z.number(),
+	limit: z.number(),
+});
+const ResolveReportsResultEnum = createNamedStringLiteralUnion(
+	[
+		['resolved', 'resolved', 'The report was resolved'],
+		['already_resolved', 'already_resolved', 'The report was already resolved and was left as it was'],
+		['not_found', 'not_found', 'No report has this ID'],
+		['failed', 'failed', 'Resolving the report failed. It is still open'],
+	],
+	'What happened to the report',
+);
+export const ResolveReportsResponse = z.object({
+	results: z.array(
+		z.object({
+			report_id: SnowflakeStringType,
+			result: ResolveReportsResultEnum,
+		}),
+	),
+});
+export type ResolveReportsResponse = z.infer<typeof ResolveReportsResponse>;
 const ReportReasonSchema = z.object({
 	key: z.string(),
 	label: z.string(),

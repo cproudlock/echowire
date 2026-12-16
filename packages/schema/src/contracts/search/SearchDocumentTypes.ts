@@ -160,6 +160,7 @@ export interface SearchableReport {
 	resolvedByAdminId: string | null;
 	publicComment: string | null;
 	createdAt: number;
+	targetKey: string;
 }
 
 export interface ReportSearchFilters {
@@ -176,8 +177,34 @@ export interface ReportSearchFilters {
 	guildContextId?: string;
 	resolvedByAdminId?: string;
 	isResolved?: boolean;
+	targetKey?: string;
+	missingTargetKey?: boolean;
 	sortBy?: 'createdAt' | 'reportedAt' | 'resolvedAt' | 'relevance';
 	sortOrder?: 'asc' | 'desc';
+}
+
+export interface ReportGroupSearchOptions {
+	limit: number;
+	offset: number;
+	sortOrder: 'asc' | 'desc';
+}
+
+export interface ReportSearchGroup {
+	targetKey: string;
+	reportCount: number;
+	reporterCount: number;
+	messageCount: number;
+	oldestReportedAt: number;
+	newestReportedAt: number;
+	sampleReportId: string;
+	categories: Record<string, number>;
+	reasons: Record<string, number>;
+	messages: Record<string, number>;
+}
+
+export interface ReportGroupSearchResult {
+	groups: Array<ReportSearchGroup>;
+	total: number;
 }
 
 export interface SearchableAuditLog {
@@ -269,4 +296,53 @@ export interface ThreadSearchFilters {
 	before?: ThreadSearchCursor;
 	sortBy?: 'last_message_time' | 'archive_time' | 'relevance' | 'creation_time';
 	sortOrder?: 'asc' | 'desc';
+}
+
+export interface SearchableFavoriteItem {
+	id: string;
+	userId: string;
+	kind: string;
+	name: string;
+	tags: Array<string>;
+	altText: string;
+	filename: string;
+	terms: string;
+	nsfw: boolean;
+	size: number;
+	favoritedAt: number;
+	lastUsedAt: number;
+	rankAt: number;
+}
+
+export interface FavoriteItemSearchFilters {
+	userId: string;
+	kinds?: Array<string>;
+}
+
+export interface SearchableSavedMessage {
+	id: string;
+	userId: string;
+	name: string;
+	tags: Array<string>;
+	content: string;
+	mentionNames: string;
+	mentionUserIds: Array<string>;
+	embedText: string;
+	authorId: string;
+	authorName: string;
+	guildId: string;
+	channelId: string;
+	originName: string;
+	filename: Array<string>;
+	hasAttachment: boolean;
+	messageAt: number;
+	savedAt: number;
+}
+
+export interface SavedMessageSearchFilters {
+	userId: string;
+	guildId?: string;
+	channelId?: string;
+	authorId?: string;
+	hasAttachment?: boolean;
 }

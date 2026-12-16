@@ -11,8 +11,8 @@ type StorageBackendName = (typeof STORAGE_BACKEND_NAMES)[number];
 type PublicScheme = 'http' | 'https';
 export const CACHE_PURGE_ADAPTER_NAMES = ['none', 'http', 'controller'] as const;
 export type CachePurgeAdapterName = (typeof CACHE_PURGE_ADAPTER_NAMES)[number];
-export const STORE_PRODUCT_SLOT_NAMES = ['monthly', 'yearly', 'gift_1_month', 'gift_6_month', 'gift_1_year'] as const;
-export type StoreProductSlotName = (typeof STORE_PRODUCT_SLOT_NAMES)[number];
+export const ADMIN_ACCESS_MODE_NAMES = ['allow', 'log', 'refuse'] as const;
+export type AdminAccessMode = (typeof ADMIN_ACCESS_MODE_NAMES)[number];
 export const ACCOUNT_IDENTITY_MODE_NAMES = ['email', 'username'] as const;
 type AccountIdentityModeName = (typeof ACCOUNT_IDENTITY_MODE_NAMES)[number];
 export const TAG_STYLE_NAMES = ['none', 'random'] as const;
@@ -36,10 +36,14 @@ interface SmtpConfig {
 	password: string;
 	tls_mode?: SmtpTlsModeName;
 	secure?: boolean;
+	headers?: Record<string, string>;
 }
 
 interface InstanceBrandingConfig {
 	product_name: string;
+	premium_product_name?: string;
+	premium_info_url?: string;
+	premium_upi_mandate_description?: string;
 	icon_url?: string;
 	symbol_url?: string;
 	logo_url?: string;
@@ -154,7 +158,6 @@ export interface MasterConfig {
 			automated_message_deletion_delay_days: number;
 			ip_ban_exempt_ips: Array<string>;
 			additional_cors_origins: Array<string>;
-			donation_proxy_key: string;
 			desktop_github_redirect_countries: Array<string>;
 			trusted_callers: Array<{
 				name: string;
@@ -168,6 +171,12 @@ export interface MasterConfig {
 			app_origin_aliases: Array<string>;
 			discovery_public_endpoint: string;
 			discovery_transport_endpoint: string;
+			admin_access: {
+				session_tokens: AdminAccessMode;
+				api_key_max_days: number;
+				service_api_key_ids: Array<string>;
+				operator_socket_enabled: boolean;
+			};
 			worker?: {
 				mode?: 'all_lanes' | 'single_lane' | 'single_task';
 				lane?: 'realtime' | 'unfurl' | 'lifecycle' | 'batch' | 'crosspost' | 'email';
@@ -203,6 +212,8 @@ export interface MasterConfig {
 		};
 		media_proxy: {
 			secret_key: string;
+			internal_keys: Array<string>;
+			url_signing_keys: Array<string>;
 			upload_relay: {
 				endpoint: string;
 				secret_base64: string;
@@ -220,9 +231,12 @@ export interface MasterConfig {
 		admin: {
 			secret_key_base: string;
 			oauth_client_secret: string;
+			session_ttl_hours: number;
 			sso: {
 				issuer: string;
 				client_id: string;
+				subjects: Array<string>;
+				max_auth_age_seconds: number;
 			};
 		};
 	};
@@ -230,6 +244,7 @@ export interface MasterConfig {
 		sudo_mode_secret: string;
 		connection_initiation_secret: string;
 		profile_pseudonym_secret: string;
+		address_hash_secret: string;
 		sso_allow_private_addresses: boolean;
 		sso: {
 			enabled: boolean | null;
@@ -277,12 +292,13 @@ export interface MasterConfig {
 			support_alert_email?: string;
 			app_base_url: string;
 			webhook_secret?: string;
+			sendgrid_webhook_public_key?: string;
 			smtp?: SmtpConfig;
 			outbox_templates?: Array<string>;
 			fallback?: {
 				domains: Array<string>;
 				failover?: boolean;
-				smtp: SmtpConfig & {headers?: Record<string, string>};
+				smtp: SmtpConfig;
 			};
 		};
 		// Echowire: upstream #3035 removed this block when it made ALTCHA the only
@@ -338,6 +354,20 @@ export interface MasterConfig {
 			prices?: Record<string, string | undefined>;
 			legacy_prices?: Record<string, Array<string> | undefined>;
 			gift_max_quantity?: number;
+			default_currency?: string;
+			country_currencies?: Record<string, string | undefined>;
+			payment_methods?: Record<string, Array<string> | undefined>;
+			automatic_tax?: boolean;
+			tax_id_collection?: boolean;
+			terms_consent_required?: boolean;
+			adaptive_pricing?: boolean;
+			checkout_notices?: Record<string, string | undefined>;
+			billing_emails?: boolean;
+			seller_line?: string | Record<string, string | undefined>;
+			seller_address?: string | Record<string, string | undefined>;
+			seller_details?: string | Record<string, string | undefined>;
+			seller_email?: string;
+			lifetime_gift_codes?: boolean;
 		};
 		clamav: {
 			enabled: boolean;
@@ -373,42 +403,10 @@ export interface MasterConfig {
 		breached_password_check: {
 			enabled?: boolean;
 		};
-		app_store: {
-			enabled: boolean;
-			issuer_id?: string;
-			key_id?: string;
-			private_key?: string;
-			private_key_path?: string;
-			apps?: Array<{
-				bundle_id: string;
-				app_apple_id: number;
-			}>;
-			products?: Record<string, StoreProductSlotName>;
-		};
-		google_play: {
-			enabled: boolean;
-			packages?: Array<string>;
-			client_email?: string;
-			private_key?: string;
-			private_key_path?: string;
-			service_account_json_path?: string;
-			token_uri?: string;
-			products?: Record<string, StoreProductSlotName>;
-			push_audience?: string;
-			push_service_account_email?: string;
-			self_service_refunds: boolean;
-		};
-		store_billing: {
-			sandbox_user_ids?: Array<string>;
-			sandbox_entitles_all: boolean;
-			sandbox_subscriptions: boolean;
-		};
 	};
 	instance: {
 		self_hosted: boolean;
 		auto_join_invite_code?: string;
-		visionaries_guild_id?: string;
-		visionaries_guild_visionary_role_id?: string;
 		branding: InstanceBrandingConfig;
 		setup: {
 			configured: boolean;
@@ -425,18 +423,6 @@ export interface MasterConfig {
 	};
 	payment_disputes: {
 		closure_effective_at?: string;
-	};
-	operator_pass: {
-		now_override?: string;
-		labs_guild_id?: string;
-		labs_operator_role_id?: string;
-		labs_visionary_role_id?: string;
-		labs_operators_channel_id?: string;
-		release_lists?: string;
-		withdrawal_countries?: string;
-		localized_prices_enabled?: Partial<Record<string, boolean>>;
-		wall_tiers?: string;
-		max_quantity?: number;
 	};
 	dev: {
 		relax_registration_rate_limits: boolean;
@@ -455,6 +441,7 @@ export interface MasterConfig {
 	discovery: {
 		enabled: boolean;
 		min_member_count: number;
+		applications_paused: boolean;
 	};
 	attachment_decay_enabled: boolean;
 	deletion_grace_period_hours: number;

@@ -23,6 +23,7 @@ import {
 } from '@fluxer/constants/src/UserConstants';
 import {ValidationErrorCodes} from '@fluxer/constants/src/ValidationErrorCodes';
 import {SudoVerificationSchema} from '@fluxer/schema/src/domains/auth/AuthSchemas';
+import {WithSavedQueryType} from '@fluxer/schema/src/domains/message/MessageRequestSchemas';
 import {HiddenProfileBadgesType} from '@fluxer/schema/src/domains/user/ProfileBadgeSchemas';
 import {
 	isValidSyncedPreferencesEncoding,
@@ -116,7 +117,7 @@ export const UserUpdateRequest = z
 		has_unread_gift_inventory: z.boolean().describe('Whether user has unread gifts'),
 		mention_flags: withFieldDescription(
 			MentionReplyPreferencesSchema,
-			'Account-wide reply mention preference (NO_PREFERENCE, PREFER_MENTION, PREFER_NO_MENTION)',
+			'Account-wide reply mention preference bitfield, one of 0, 1, 2, 5 (PREFER_MENTION | NO_WARNING) or 6 (PREFER_NO_MENTION | NO_WARNING)',
 		),
 	})
 	.partial();
@@ -413,14 +414,6 @@ export const UserSettingsUpdateRequest = z
 			.describe(
 				'Whether 18+ communities, channels and the "Show" sensitive media option are allowed in the iOS app. Only adults can turn this on. The iOS app never offers this setting.',
 			),
-		suppress_unprivileged_self_mentions: z
-			.boolean()
-			.describe('Suppress direct mentions and reply mentions from unprivileged users'),
-		suppress_unprivileged_self_mentions_bypass_user_ids: z
-			.array(SnowflakeType)
-			.max(1000)
-			.nullish()
-			.describe('User IDs that bypass self-mention suppression'),
 		staff_dm_access_user_ids: z
 			.array(SnowflakeType)
 			.max(1000)
@@ -655,6 +648,7 @@ export const UserMentionsQueryRequest = z.object({
 	guilds: QueryBooleanType.optional().default(true).describe('Whether to include guild mentions'),
 	before: SnowflakeType.optional().describe('Get mentions before this message ID'),
 	guild_id: SnowflakeType.optional().describe('Community to list mentions from when guilds is false'),
+	with_saved: WithSavedQueryType,
 });
 
 export type UserMentionsQueryRequest = z.infer<typeof UserMentionsQueryRequest>;

@@ -4,6 +4,8 @@
 // PlutoniumPageMedia.ts hotlinks the screenshots from fluxer.app (hostedImageUrl, #3173), which this
 // fork rejects, so this module exports the same names backed by local files. Keep it fork-owned.
 
+import founderAvatar1x from '@app/media/images/premium/founder-hampus-kraft-48w.webp';
+import founderAvatar2x from '@app/media/images/premium/founder-hampus-kraft-96w.webp';
 import avatarLsf from '@app/media/images/plutonium/avatar-lsf.webp';
 import bannerLsf from '@app/media/images/plutonium/banner-lsf.webp';
 import emojiCatvibe from '@app/media/images/plutonium/emoji-catvibe.webp';
@@ -71,6 +73,12 @@ const PREMIUM_CROWN_ART: HeroArt = {
 export function heroArtFor(selfHosted: boolean): HeroArt {
 	return selfHosted ? PREMIUM_CROWN_ART : PLUTONIUM_ATOM_ART;
 }
+
+export const FOUNDER_AVATAR = {
+	src: founderAvatar1x,
+	srcSet: densitySrcSet(founderAvatar1x, founderAvatar2x),
+	size: 48,
+};
 
 export const AVATAR_LSF = avatarLsf;
 export const BANNER_LSF = bannerLsf;

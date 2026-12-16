@@ -10,6 +10,7 @@ import {currentInstanceTarget} from '@app/features/platform/transport/InstanceHT
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import * as PlutoniumPageCommands from '@app/features/premium/commands/PlutoniumPageCommands';
 import {Button} from '@app/features/ui/button/Button';
+import {useTextOverflow} from '@app/features/ui/hooks/useTextOverflow';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import Users from '@app/features/user/state/Users';
 import {getAccountGatePresentation} from '@app/features/user/utils/AccountGatePresentation';
@@ -22,7 +23,7 @@ import {AtomIcon, QuestionIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 
 const FROM_DESCRIPTOR = msg({
 	message: 'From {creatorTag}',
@@ -63,7 +64,7 @@ export const GiftEmbed = observer(function GiftEmbed({code}: GiftEmbedProps) {
 	const giftRedeemGate = canPerform(Users.currentUser, TierGatedActions.GIFT_REDEEM);
 	const [redeeming, setRedeeming] = useState(false);
 	useEffect(() => {
-		if (!giftState) {
+		if (!giftState || Gifts.isStale(giftState)) {
 			void GiftCommands.fetchWithCoalescing(code, target).catch(() => {});
 		}
 	}, [code, giftState, target]);
@@ -100,13 +101,14 @@ export const GiftEmbed = observer(function GiftEmbed({code}: GiftEmbedProps) {
 		}
 	};
 	const claimStatus = getGiftClaimStatus(i18n, gift, Users.currentUser);
-	const blocked = claimStatus.kind === 'blocked';
-	const ruleLines = gift.redeemed
-		? []
-		: getGiftRuleLines(i18n, gift.rules, {includeAnyone: claimStatus.kind === 'sender'});
+	const inactive = claimStatus.kind === 'redeemed' || claimStatus.kind === 'blocked';
+	const ruleLines =
+		claimStatus.kind === 'redeemed'
+			? []
+			: getGiftRuleLines(i18n, gift.rules, {includeAnyone: claimStatus.kind === 'sender'});
 	let meta: string;
 	let metaDetail: ReadonlyArray<string> = [];
-	if (gift.redeemed) meta = i18n._(ALREADY_REDEEMED_DESCRIPTOR);
+	if (claimStatus.kind === 'redeemed') meta = i18n._(ALREADY_REDEEMED_DESCRIPTOR);
 	else if (claimStatus.kind === 'blocked') {
 		meta = claimStatus.short;
 		metaDetail = [claimStatus.reason];
@@ -123,7 +125,7 @@ export const GiftEmbed = observer(function GiftEmbed({code}: GiftEmbedProps) {
 		PlutoniumPageCommands.openGiftInventorySettings();
 	};
 	let action: React.ReactNode = null;
-	if (gift.redeemed || blocked) {
+	if (inactive) {
 		action = null;
 	} else if (claimStatus.kind === 'sender') {
 		action = (
@@ -147,7 +149,7 @@ export const GiftEmbed = observer(function GiftEmbed({code}: GiftEmbedProps) {
 	}
 	return (
 		<GiftCard
-			muted={gift.redeemed || blocked}
+			muted={inactive}
 			icon={<AtomIcon weight="fill" className={styles.icon} data-flx="channel.gift-embed.plutonium-icon" />}
 			title={getGiftDurationText(i18n, gift)}
 			meta={meta}
@@ -173,15 +175,25 @@ function GiftCard({
 	metaDetail: ReadonlyArray<string>;
 	action: React.ReactNode;
 }) {
+	const titleRef = useRef<HTMLParagraphElement>(null);
+	const metaRef = useRef<HTMLParagraphElement>(null);
+	const isTitleOverflowing = useTextOverflow(titleRef, {content: title});
+	const isMetaOverflowing = useTextOverflow(metaRef, {content: metaDetail.length > 0 ? null : meta});
 	return (
 		<div className={styles.card} data-flx="channel.gift-embed.card">
 			<div className={clsx(styles.tile, muted && styles.tileMuted)} data-flx="channel.gift-embed.tile">
 				{icon}
 			</div>
 			<div className={styles.text} data-flx="channel.gift-embed.text">
-				<p className={clsx(styles.title, muted && styles.titleMuted)} title={title} data-flx="channel.gift-embed.title">
-					{title}
-				</p>
+				<Tooltip text={isTitleOverflowing ? title : ''} data-flx="channel.gift-embed.title-tooltip">
+					<p
+						ref={titleRef}
+						className={clsx(styles.title, muted && styles.titleMuted)}
+						data-flx="channel.gift-embed.title"
+					>
+						{title}
+					</p>
+				</Tooltip>
 				{metaDetail.length > 0 ? (
 					<Tooltip
 						text={() => (
@@ -205,9 +217,11 @@ function GiftCard({
 						</p>
 					</Tooltip>
 				) : (
-					<p className={styles.meta} title={meta} data-flx="channel.gift-embed.meta">
-						{meta}
-					</p>
+					<Tooltip text={isMetaOverflowing ? meta : ''} data-flx="channel.gift-embed.meta-overflow-tooltip">
+						<p ref={metaRef} className={styles.meta} data-flx="channel.gift-embed.meta">
+							{meta}
+						</p>
+					</Tooltip>
 				)}
 			</div>
 			{action !== null && (

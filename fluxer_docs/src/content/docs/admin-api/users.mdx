@@ -77,7 +77,7 @@ The full admin view of one account, with the flags, lifecycle, contact and netwo
 
 ```json
 {
-  "id": "1493004551122763776",
+  "id": "1493004500000063776",
   "username": "subject",
   "discriminator": 7,
   "global_name": null,
@@ -155,7 +155,9 @@ The `flags` field is a 64-bit bitfield sent as a decimal string. It has every st
 | 1 &lt;&lt; 50 | ACCOUNT_LIMITED | Account is [limited](/http-api/users/#account-limitation) |
 | 1 &lt;&lt; 51 | HAS_DISMISSED_PREMIUM_ONBOARDING | Account dismissed premium onboarding |
 | 1 &lt;&lt; 53 | APP_STORE_REVIEWER | Account belongs to an app store reviewer |
-| 1 &lt;&lt; 60 | MATURE_CONTENT_UNLOCKED | Account can see mature content in places where a date of birth is not enough. Staff can set it |
+| 1 &lt;&lt; 54 | SUPPRESS_UNPRIVILEGED_MENTIONS | Direct and reply mentions from accounts that aren't staff or bots don't notify the account |
+| 1 &lt;&lt; 60 | MATURE_CONTENT_UNLOCKED | Media in 18+ channels shows without blur in places where it is blurred by default. Staff can set it |
+| 1 &lt;&lt; 61 | LEGAL_HOLD | Records about the account are kept past their normal retention periods while a legal hold is in place |
 | 1 &lt;&lt; 62 | LIMIT_EXEMPT | Account is never limited |
 
 ## Premium flags
@@ -217,6 +219,8 @@ Values 1, 2, 19, 32 and 33 are not enforcement reasons. Only the others are acce
 | 31 | COPYRIGHT | Copyright |
 | 32 | BELOW_MINIMUM_AGE | Account holder gave a date of birth below the minimum age |
 | 33 | UNCLAIMED_ACCOUNT_ABANDONED | Account with no way to sign back in was left unused |
+| 34 | LEGACY_BILLING_DISPUTE | Billing dispute or abuse, from older closures |
+| 35 | FICTIONAL_MINOR_SEXUAL_CONTENT | Sexual content involving minors in fiction |
 
 ## Profile fields
 
@@ -249,7 +253,7 @@ A link the account holder opens to choose a password. Anyone with the link can s
 
 | Field | Type | Description |
 | --- | --- | --- |
-| url | string | The web app link, ending in `/reset#token=` and the token |
+| url | string | The web app link, ending in `/reset/#token=` and the token |
 | expires_at | ISO8601 timestamp | When the link stops working, one hour after it is made |
 
 ## Sign-in link object
@@ -263,6 +267,17 @@ A one-time sign-in link for an admin account. Anyone with the link can sign in a
 | url | string | The web app link, ending in `/login#sign_in_link=` and the token |
 | expires_at | ISO8601 timestamp | When the link stops working, 15 minutes after it is made |
 
+## Admin custom status object
+
+The custom status stored for an account when it is read.
+
+### Structure
+
+| Field | Type | Description |
+| --- | --- | --- |
+| custom_status | ?[custom status](/http-api/users/#custom-status-object) object | The stored custom status, or null when none is set |
+| expired | boolean | Whether the stored status has expired, so other users no longer see it |
+
 ## Admin user session object
 
 One sign-in session of an account. Ended sessions stay in the list with `deleted_at` set.
@@ -274,7 +289,7 @@ One sign-in session of an account. Ended sessions stay in the list with `deleted
 | session_id_hash | string | The base64url hash of the session ID (8-256 characters) |
 | created_at | ISO8601 timestamp | When the session started |
 | approx_last_used_at | ISO8601 timestamp | About when the session was last used |
-| client_ip<sup>1</sup> | string | The IP address the session started from |
+| client_ip<sup>1</sup> | ?string | The IP address the session started from, or null once it was cleared after the session went unused |
 | client_ip_reverse<sup>1</sup> | ?string | The reverse DNS name of that address |
 | client_os | ?string | The operating system from the user agent |
 | client_platform | ?string | The platform from the user agent |
@@ -743,6 +758,51 @@ Fluxer sends [User Update](/gateway/events/#user-update), and [Guild Member Upda
 
 The rate limit is 100 requests per minute, on the `admin:user:modify` bucket.
 
+## Get user custom status
+
+<RouteHeader method="GET" path="/v1/admin/users/{user_id}/custom-status" auditReason />
+
+Returns the [custom status](#admin-custom-status-object) the account has right now. You need `user:lookup`.
+
+### Response
+
+| Status | Body | Condition |
+| --- | --- | --- |
+| 200 | [admin custom status](#admin-custom-status-object) object | The account exists |
+
+The rate limit is 200 requests per minute, on the `admin:lookup` bucket.
+
+## Clear user custom status
+
+<RouteHeader method="DELETE" path="/v1/admin/users/{user_id}/custom-status" auditReason />
+
+Clears the account's custom status the same way as when the account holder clears it, and returns the status as it was before the request. You need `user:update:profile`. The `enforcement` basis saves the old status as evidence, records a profile reset [decision](/admin-api/enforcement/) and sends its notice.
+
+### JSON body
+
+| Field | Type | Description |
+| --- | --- | --- |
+| basis | [basis](/admin-api/enforcement/#basis) object | Why the status is cleared |
+
+### Response body
+
+| Field | Type | Description |
+| --- | --- | --- |
+| custom_status | ?[custom status](/http-api/users/#custom-status-object) object | The stored custom status before the request, or null when none was set |
+| expired | boolean | Whether that status had expired |
+| cleared | boolean | Whether the status was cleared. False when none was set or it had expired, and then nothing changed and no decision was recorded |
+
+### Response
+
+| Status | Body | Condition |
+| --- | --- | --- |
+| 200 | response body | The request finished, with or without a status to clear |
+| 400 | [error response](/admin-api/#error-response) | `INVALID_FORM_BODY` with a [decision validation code](/admin-api/enforcement/#validation) |
+
+Fluxer sends [User Settings Update](/gateway/events/#user-settings-update) to the account's sessions and [Presence Update](/gateway/events/#presence-update) to everyone who sees its presence.
+
+The rate limit is 100 requests per minute, on the `admin:user:modify` bucket.
+
 ## Set user bot status
 
 <RouteHeader method="PUT" path="/v1/admin/users/{user_id}/bot-status" auditReason />
@@ -965,8 +1025,8 @@ Fluxer refuses the request, and changes nothing, in these cases.
 | Case | What to do |
 | --- | --- |
 | The account has a Stripe subscription | Cancel the subscription in Stripe first. Removing premium alone would leave the subscription charging the account. |
-| The account has an App Store or Google Play subscription | Wait until the store subscription ends. Fluxer can't cancel it for the account. |
-| The account has Visionary lifetime premium on the hosted instance | Visionary is a paid purchase, so this route doesn't end it. On a self-hosted instance, lifetime premium from a gift code can be removed. |
+| The account has an app store subscription | Wait until the subscription ends. Fluxer can't cancel it for the account. |
+| The account has lifetime premium and the billing setting `lifetime_gift_codes` is off | Staff can't grant lifetime premium then, so this route doesn't end it either. With the setting on, which is the default, lifetime premium can be removed. |
 | The account is a bot or has no premium | There is nothing to remove. |
 | The [premium mode](/admin-api/instance/#premium-modes) is `everyone` | Every account has premium in this mode. Switch the premium mode to `mirror` to remove premium from one account. |
 
@@ -1616,7 +1676,7 @@ The rate limit is 100 requests per minute, on the `admin:user:modify` bucket.
 
 <RouteHeader method="DELETE" path="/v1/admin/users/{user_id}/mfa" auditReason />
 
-Removes the account's TOTP authenticator, second-factor types and backup codes. You need `user:update:mfa`. Passkeys stay registered and still sign the account in until you remove them with [Delete user WebAuthn credential](#delete-user-webauthn-credential).
+Removes the account's TOTP authenticator, passkey two-factor and backup codes. You need `user:update:mfa`. On an account with a password, passkeys stay registered and still sign the account in until you remove them with [Delete user WebAuthn credential](#delete-user-webauthn-credential). On an account without a password every passkey is deleted too. Otherwise a password reset would ask for a passkey again. The audit log entry records `removed_passkeys`.
 
 ### Response
 

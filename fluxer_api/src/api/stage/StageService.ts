@@ -3,6 +3,7 @@
 import type {ChannelID, GuildID, UserID} from '@app/api/BrandedTypes';
 import {createChannelID} from '@app/api/BrandedTypes';
 import type {ChannelRepository} from '@app/api/channel/ChannelRepository';
+import {takeBulkMentionSlot} from '@app/api/channel/services/message/BulkMentionAdmission';
 import type {StageInstanceRow} from '@app/api/database/types/StageTypes';
 import type {GuildAuditLogService} from '@app/api/guild/GuildAuditLogService';
 import type {GuildRepository} from '@app/api/guild/repositories/GuildRepository';
@@ -22,6 +23,7 @@ import type {UserRepository} from '@app/api/user/repositories/UserRepository';
 import {AuditLogActionType} from '@fluxer/constants/src/AuditLogActionType';
 import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {
+	canManageStageSpeakers,
 	isStageModerator,
 	STAGE_LIMITS,
 	StageInstancePrivacyLevel,
@@ -52,6 +54,7 @@ import type {
 	StageInstanceUpdateRequest,
 } from '@fluxer/schema/src/domains/stage/StageInstanceSchemas';
 import type {IKVProvider} from '@pkgs/kv_client/src/IKVProvider';
+import type {IRateLimitService} from '@pkgs/rate_limit/src/IRateLimitService';
 
 const HAND_TOGGLE_INTERVAL_SECONDS = 2;
 const GATEWAY_REMOVE_ATTEMPTS = 3;
@@ -87,6 +90,7 @@ export interface StageServiceDependencies {
 	repository: StageInstanceRepository;
 	messages: StageMessageService;
 	kv: IKVProvider;
+	rateLimitService: IRateLimitService;
 	roomAssigner: StageRoomAssigner | null;
 	relayClient: StageRelayClient;
 }
@@ -120,14 +124,19 @@ export class StageService {
 		data: StageInstanceCreateRequest;
 		auditLogReason: string | null;
 	}): Promise<StageInstanceResponse> {
-		const {channel, guildId, permissions} = await this.loadStageChannel(createChannelID(data.channel_id), userId);
+		const {channel, guildId, permissions, memberCount} = await this.loadStageChannel(
+			createChannelID(data.channel_id),
+			userId,
+		);
 		if (!isStageModerator(permissions)) throw new MissingPermissionsError();
 		if (data.privacy_level === StageInstancePrivacyLevel.PUBLIC) throw new StagePrivacyLevelUnsupportedError();
 		if (data.guild_scheduled_event_id != null) throw new UnknownGuildScheduledEventError();
-		const notify = data.send_start_notification === true;
-		if (notify && !hasPermission(permissions, Permissions.MENTION_EVERYONE)) {
+		const notifyRequested = data.send_start_notification === true;
+		if (notifyRequested && !hasPermission(permissions, Permissions.MENTION_EVERYONE)) {
 			throw new MissingPermissionsError();
 		}
+		const notify =
+			notifyRequested && (await takeBulkMentionSlot(this.deps.rateLimitService, guildId, memberCount)) === null;
 		const row: StageInstanceRow = {
 			guild_id: guildId,
 			channel_id: channel.id,
@@ -233,7 +242,6 @@ export class StageService {
 	}): Promise<void> {
 		const {channel, guildId, permissions} = await this.loadStageChannel(channelId, userId);
 		if (!isStageModerator(permissions)) throw new MissingPermissionsError();
-		if (disconnectAll && !hasPermission(permissions, Permissions.MOVE_MEMBERS)) throw new MissingPermissionsError();
 		const current = await this.deps.repository.get(guildId, channel.id);
 		if (!current) throw new UnknownStageInstanceError();
 		if (!(await this.deps.repository.deleteIfId(guildId, channel.id, current.id))) {
@@ -404,7 +412,7 @@ export class StageService {
 		data: VoiceStateUpdateSelfRequest;
 	}): Promise<void> {
 		const {channel, permissions} = await this.loadStageChannel(createChannelID(data.channel_id), userId, guildId);
-		const canMute = hasPermission(permissions, Permissions.MUTE_MEMBERS);
+		const canMute = canManageStageSpeakers(permissions);
 		const canRequest = hasPermission(permissions, Permissions.REQUEST_TO_SPEAK);
 		let requestTimestamp: string | null | undefined;
 		if (data.request_to_speak_timestamp !== undefined) {
@@ -445,7 +453,7 @@ export class StageService {
 		data: VoiceStateUpdateUserRequest;
 	}): Promise<void> {
 		const {channel, permissions} = await this.loadStageChannel(createChannelID(data.channel_id), userId, guildId);
-		if (!hasPermission(permissions, Permissions.MUTE_MEMBERS)) throw new MissingPermissionsError();
+		if (!canManageStageSpeakers(permissions)) throw new MissingPermissionsError();
 		const target = await this.deps.userRepository.findUnique(targetId);
 		if (!target) throw new UnknownUserError();
 		const result = await this.deps.gatewayService.voiceStageUpdate({
@@ -494,10 +502,7 @@ export class StageService {
 
 	private async assertVoiceStateLookupAllowed(guildId: GuildID, userId: UserID): Promise<void> {
 		const guildPermissions = await this.deps.gatewayService.getUserPermissions({guildId, userId});
-		if (
-			hasPermission(guildPermissions, Permissions.MUTE_MEMBERS) ||
-			hasPermission(guildPermissions, Permissions.MOVE_MEMBERS)
-		) {
+		if (canManageStageSpeakers(guildPermissions) || hasPermission(guildPermissions, Permissions.MOVE_MEMBERS)) {
 			return;
 		}
 		const result = await this.deps.kv.checkLeakyBucketLimit(
@@ -533,7 +538,7 @@ export class StageService {
 		channelId: ChannelID,
 		userId: UserID,
 		expectedGuildId?: GuildID,
-	): Promise<{channel: Channel; guildId: GuildID; permissions: bigint}> {
+	): Promise<{channel: Channel; guildId: GuildID; permissions: bigint; memberCount: number}> {
 		const channel = await this.deps.channelRepository.channelData.findUnique(channelId);
 		if (!channel?.guildId) throw new UnknownChannelError();
 		if (expectedGuildId !== undefined && channel.guildId !== expectedGuildId) throw new UnknownChannelError();
@@ -543,7 +548,7 @@ export class StageService {
 		const guild = await this.deps.guildRepository.findUnique(channel.guildId);
 		if (!guild) throw new UnknownChannelError();
 		assertGuildHasStageChannels(guild.features);
-		return {channel, guildId: channel.guildId, permissions};
+		return {channel, guildId: channel.guildId, permissions, memberCount: guild.memberCount};
 	}
 
 	private async permissionsOf(guildId: GuildID, userId: UserID, channelId: ChannelID): Promise<bigint> {

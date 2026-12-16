@@ -205,6 +205,8 @@ How often and how recently one emoji, sticker or meme was used.
 | --- | --- | --- |
 | count | uint32 | Number of uses |
 | last_used_ms | int64 | Unix time in milliseconds of the last use |
+| score | double | Recent use weight as of `last_used_ms`, rounded. Fluxer clients write it for older clients and ignore it when reading |
+| recent_uses_ms | array[int64] | Unix times in milliseconds of up to 10 of the newest uses, oldest first. Fluxer clients rank by these and `count`, and use `last_used_ms` when it's empty |
 
 ## Emoji picker state object
 
@@ -217,6 +219,7 @@ Emoji usage, favourites and collapsed categories. Fluxer clients key emoji as `u
 | usage | map[string, [usage stat](#usage-stat-object) object] | Usage keyed by emoji key |
 | favorite_emoji_ids | array[string] | Favourite emoji keys in display order |
 | collapsed_category_ids | array[string] | Collapsed category IDs |
+| reaction_usage | map[string, [usage stat](#usage-stat-object) object] | Usage of emoji added as reactions, keyed by emoji key. Fluxer clients start it as a copy of `usage` when it's empty |
 
 ## Sticker picker state object
 

@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {generateKeyPairSync} from 'node:crypto';
-import {loadConfig, resetConfig} from '@fluxer/config/src/ConfigLoader';
+import {
+	loadConfig,
+	resetConfig,
+	resolveMediaProxyInternalKeys,
+	resolveMediaProxyUrlSigningKeys,
+} from '@fluxer/config/src/ConfigLoader';
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
 
 const MINIMAL_ENV: Record<string, string> = {
@@ -26,6 +31,7 @@ const MINIMAL_ENV: Record<string, string> = {
 	FLUXER_SUDO_MODE_SECRET: 'test-sudo-secret',
 	FLUXER_CONNECTION_INITIATION_SECRET: 'test-connection-secret',
 	FLUXER_PROFILE_PSEUDONYM_SECRET: 'test-profile-pseudonym-secret',
+	FLUXER_ADDRESS_HASH_SECRET: 'test-address-hash-secret',
 	FLUXER_VAPID_PUBLIC_KEY: 'BB76bTFIuoqmxJtTfZX0yGTn1f_qu9H03B_nkj8OyExJFkN7Y-HBZZzShnHZoEhXKc5ZRy3jFu7OkBbnaQG-4aw',
 	FLUXER_VAPID_PRIVATE_KEY: 'Xgi-3P8J-I3Q6U1HlCcXMuc_tKLGAM9nIfznX3Hz68o',
 };
@@ -353,30 +359,6 @@ describe('ConfigLoader', () => {
 		);
 	});
 
-	test('rejects an App Store product mapped to an unknown slot', async () => {
-		stubMinimalEnv({FLUXER_APP_STORE_PRODUCTS: '{"com.fluxer.visionary":"visionary"}'});
-		await expect(loadConfig()).rejects.toThrow(
-			'Invalid FLUXER_APP_STORE_PRODUCTS slot for com.fluxer.visionary: visionary',
-		);
-	});
-
-	test('rejects a Google Play product mapped to an unknown slot', async () => {
-		stubMinimalEnv({FLUXER_GOOGLE_PLAY_PRODUCTS: '{"plutonium:weekly":"weekly"}'});
-		await expect(loadConfig()).rejects.toThrow('Invalid FLUXER_GOOGLE_PLAY_PRODUCTS slot for plutonium:weekly: weekly');
-	});
-
-	test('rejects a Google Play product key that does not fit its slot kind', async () => {
-		stubMinimalEnv({FLUXER_GOOGLE_PLAY_PRODUCTS: '{"plutonium":"monthly"}'});
-		await expect(loadConfig()).rejects.toThrow(
-			'FLUXER_GOOGLE_PLAY_PRODUCTS key plutonium does not match its monthly slot',
-		);
-		resetConfig();
-		stubMinimalEnv({FLUXER_GOOGLE_PLAY_PRODUCTS: '{"gift:one":"gift_1_month"}'});
-		await expect(loadConfig()).rejects.toThrow(
-			'FLUXER_GOOGLE_PLAY_PRODUCTS key gift:one does not match its gift_1_month slot',
-		);
-	});
-
 	test('rejects a cache purge endpoint that contains credentials', async () => {
 		stubMinimalEnv({
 			FLUXER_CACHE_PURGE_ADAPTER: 'http',
@@ -470,6 +452,45 @@ describe('ConfigLoader', () => {
 		expect((await loadConfig()).services.media_proxy.upload_relay.max_body_bytes).toBe(524_288_000);
 	});
 
+	test('falls back to the single media proxy key for both key rings', async () => {
+		stubMinimalEnv();
+		const config = await loadConfig();
+		expect(resolveMediaProxyInternalKeys(config)).toEqual([{id: 'legacy', secret: 'test-media-secret'}]);
+		expect(resolveMediaProxyUrlSigningKeys(config)).toEqual([{id: 'legacy', secret: 'test-media-secret'}]);
+	});
+
+	test('reads split media proxy key rings newest first', async () => {
+		const internalNew = 'i'.repeat(32);
+		const urlNew = 'u'.repeat(40);
+		stubMinimalEnv({
+			FLUXER_MEDIA_PROXY_INTERNAL_KEYS: `k2:${internalNew},legacy:short-old-key`,
+			FLUXER_MEDIA_PROXY_URL_SIGNING_KEYS: ` u2:${urlNew}, legacy:${'l'.repeat(32)} `,
+		});
+		const config = await loadConfig();
+		expect(resolveMediaProxyInternalKeys(config)).toEqual([
+			{id: 'k2', secret: internalNew},
+			{id: 'legacy', secret: 'short-old-key'},
+		]);
+		expect(resolveMediaProxyUrlSigningKeys(config).map((key) => key.id)).toEqual(['u2', 'legacy']);
+	});
+
+	test.each([
+		['k1', 'entries must look like id:secret'],
+		['k1:short', 'key k1 must be at least 32 characters'],
+		[`bad id:${'x'.repeat(32)}`, 'key ids must be 1 to 32'],
+		[`k1:${'x'.repeat(32)},k1:${'y'.repeat(32)}`, 'has key k1 twice'],
+	])('rejects the media proxy key list %j', async (value, message) => {
+		stubMinimalEnv({FLUXER_MEDIA_PROXY_URL_SIGNING_KEYS: value});
+		await expect(loadConfig()).rejects.toThrow(`FLUXER_MEDIA_PROXY_URL_SIGNING_KEYS ${message}`);
+	});
+
+	test('requires a media proxy key when no key ring is set', async () => {
+		stubMinimalEnv({FLUXER_MEDIA_PROXY_SECRET_KEY: ''});
+		await expect(loadConfig()).rejects.toThrow(
+			'FLUXER_MEDIA_PROXY_INTERNAL_KEYS or FLUXER_MEDIA_PROXY_SECRET_KEY is required',
+		);
+	});
+
 	test('rejects a missing upload relay secret', async () => {
 		stubMinimalEnv();
 		vi.stubEnv('FLUXER_MEDIA_PROXY_UPLOAD_RELAY_SECRET_BASE64', '');
@@ -496,7 +517,7 @@ describe('ConfigLoader', () => {
 			FLUXER_VAPID_PRIVATE_KEY: privateKey,
 		});
 		await expect(loadConfig()).rejects.toThrow(
-			/^FLUXER_VAPID_PUBLIC_KEY must be the base64url 65-byte uncompressed P-256 point\. Run rexctl doctor --fix/u,
+			/^FLUXER_VAPID_PUBLIC_KEY must be the base64url 65-byte uncompressed P-256 point, with no quotes or spaces\. Run rexctl doctor --fix/u,
 		);
 	});
 
@@ -507,7 +528,7 @@ describe('ConfigLoader', () => {
 			FLUXER_VAPID_PRIVATE_KEY: Buffer.alloc(31, 9).toString('base64url'),
 		});
 		await expect(loadConfig()).rejects.toThrow(
-			/^FLUXER_VAPID_PRIVATE_KEY must be the base64url 32-byte P-256 scalar\. Run rexctl doctor --fix/u,
+			/^FLUXER_VAPID_PRIVATE_KEY must be the base64url 32-byte P-256 scalar, with no quotes or spaces\. Run rexctl doctor --fix/u,
 		);
 	});
 

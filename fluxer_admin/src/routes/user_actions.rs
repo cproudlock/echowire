@@ -13,13 +13,14 @@ use crate::{
                 AdminUserMessageShredRequestPreviewToken,
             },
         },
+        premium_refunds::{PremiumRefundResult, format_minor_amount},
     },
     middleware::flash::FlashData,
     templates::components::enforcement_fields::{
         BasisSubmission, basis_from_form, decision_from_form, network_blocks_from_form,
         skipped_networks_summary,
     },
-    utils::forms::MultiValueForm,
+    utils::{forms::MultiValueForm, snowflake::is_snowflake},
 };
 use std::collections::HashSet;
 
@@ -32,6 +33,13 @@ impl DispatchOutcome {
     fn success(message: impl Into<String>) -> Self {
         Self {
             flash: FlashData::success(message),
+            redirect_params: Vec::new(),
+        }
+    }
+
+    fn info(message: impl Into<String>) -> Self {
+        Self {
+            flash: FlashData::info(message),
             redirect_params: Vec::new(),
         }
     }
@@ -67,6 +75,36 @@ pub async fn dispatch(
 ) -> DispatchOutcome {
     let get = |k: &str| form.clean(k);
     match action {
+        "add_ip_block_exemption" | "remove_ip_block_exemption" => {
+            let email = match client.get_user_by_id(user_id).await {
+                Ok(user) => user.email,
+                Err(error) => {
+                    tracing::warn!(%error, user_id, "admin API request failed: load user for IP block exemption");
+                    return DispatchOutcome::error("User not found");
+                }
+            };
+            let Some(email) = email else {
+                return DispatchOutcome::error("This account has no email address");
+            };
+            let verb = if action == "add_ip_block_exemption" {
+                "add"
+            } else {
+                "remove"
+            };
+            let (level, message) = super::bans::execute_ip_block_exemption(
+                client,
+                verb,
+                &email,
+                get("duration_hours").as_deref(),
+                get("audit_log_reason").as_deref(),
+            )
+            .await;
+            if level == "success" {
+                DispatchOutcome::success(message)
+            } else {
+                DispatchOutcome::error(message)
+            }
+        }
         "update_badges" => DispatchOutcome::from_result(
             client
                 .update_user_badges(
@@ -156,6 +194,20 @@ pub async fn dispatch(
                 Err(error) => decision_failure("Failed to remove premium", user_id, &error),
             }
         }
+        "refund_latest_purchase" => {
+            let Some(internal_note) = get("internal_note") else {
+                return DispatchOutcome::error("Add an internal note");
+            };
+            match client
+                .refund_latest_premium_purchase(user_id, &internal_note)
+                .await
+            {
+                Ok(refund) => DispatchOutcome::success(refund_issued_message(&refund)),
+                Err(error) => {
+                    decision_failure("Failed to refund the latest purchase", user_id, &error)
+                }
+            }
+        }
         "update_acls" => {
             let acls = form.list_values_any(&["acls[]", "acls"]);
             DispatchOutcome::from_result(
@@ -174,8 +226,8 @@ pub async fn dispatch(
         }
         "disable_mfa" => DispatchOutcome::from_result(
             client.disable_mfa(user_id).await,
-            "MFA disabled successfully",
-            "Failed to disable MFA",
+            "Two-factor disabled successfully",
+            "Failed to disable two-factor",
         ),
         "resend_verification_email" => DispatchOutcome::from_result(
             client.resend_verification_email(user_id).await,
@@ -206,6 +258,45 @@ pub async fn dispatch(
                 Err(error) => {
                     decision_failure("Failed to clear the profile fields", user_id, &error)
                 }
+            }
+        }
+        "clear_custom_status" => {
+            let basis = match basis_from_form(form) {
+                Ok(basis) => basis,
+                Err(message) => return DispatchOutcome::error(message),
+            };
+            match client.clear_user_custom_status(user_id, &basis).await {
+                Ok(result) if result.cleared => DispatchOutcome::success("Custom status cleared"),
+                Ok(_) => DispatchOutcome::info(
+                    "Nothing was cleared because the custom status was already cleared or has expired",
+                ),
+                Err(error) => {
+                    decision_failure("Failed to clear the custom status", user_id, &error)
+                }
+            }
+        }
+        "clear_member_fields" => {
+            let Some(guild_id) = get("guild_id").filter(|id| is_snowflake(id)) else {
+                return DispatchOutcome::error("Community ID is missing");
+            };
+            let fields = form.list_values_any(&["fields[]", "fields"]);
+            if fields.is_empty() {
+                return DispatchOutcome::error("Choose at least one field");
+            }
+            let basis = match basis_from_form(form) {
+                Ok(basis) => basis,
+                Err(message) => return DispatchOutcome::error(message),
+            };
+            match client
+                .clear_guild_member_fields(&guild_id, user_id, &fields, &basis)
+                .await
+            {
+                Ok(()) => DispatchOutcome::success("Community profile fields cleared"),
+                Err(error) => decision_failure(
+                    "Failed to clear the community profile fields",
+                    user_id,
+                    &error,
+                ),
             }
         }
         "set_bot_status" => {
@@ -637,6 +728,22 @@ fn parse_day(value: &str) -> Option<chrono::DateTime<chrono::Utc>> {
         .ok()?
         .and_hms_opt(0, 0, 0)
         .map(|at| at.and_utc())
+}
+
+fn refund_issued_message(refund: &PremiumRefundResult) -> String {
+    let amount = match (refund.refunded_amount_cents, refund.currency.as_deref()) {
+        (Some(amount), Some(currency)) if amount > 0 => {
+            format!(" for {}", format_minor_amount(amount, currency))
+        }
+        _ => String::new(),
+    };
+    match refund.status.as_str() {
+        "succeeded" => format!("Refund issued{amount}"),
+        "pending" | "requires_action" => {
+            format!("Refund requested{amount}, waiting for the payment provider")
+        }
+        status => format!("Refund created with status {status}"),
+    }
 }
 
 fn decision_failure(context: &str, user_id: &str, error: &ApiError) -> DispatchOutcome {

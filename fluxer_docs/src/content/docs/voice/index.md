@@ -91,7 +91,7 @@ A refused join sends no Voice Server Update. The session that asked gets a [Gate
 
 ## Stage channels
 
-A stage channel is a voice channel for events, where a few speakers talk to an audience that listens. It has text chat like a voice channel. A guild can create stage channels when it has the `STAGE_CHANNELS` [feature](/http-api/guilds/#guild-features) and stage channels are on for the instance, and the routes and commands for them return `STAGE_CHANNELS_UNAVAILABLE` otherwise.
+A stage channel is a voice channel for events, where a few speakers talk to an audience that listens. It has text chat like a voice channel. A guild can create stage channels when stage channels are on for the instance and the guild has the `STAGE_CHANNELS` [feature](/http-api/guilds/#guild-features), or the instance has them on for every guild. A guild with `STAGE_CHANNELS_DISABLED` never has them. The routes and commands for stage channels return `STAGE_CHANNELS_UNAVAILABLE` otherwise.
 
 A stage is live while its channel has a [stage instance](/http-api/stage-instances/), which has a topic and a start message. [Stage moderators](/http-api/stage-instances/#stage-moderators) start, change and end it. A stage with no speakers and no stage moderator for 5 minutes, or with no stage moderator for about a minute after the last one leaves, [ends on its own](/http-api/stage-instances/#automatic-end).
 
@@ -99,23 +99,23 @@ A stage is live while its channel has a [stage instance](/http-api/stage-instanc
 
 Stage channels (type 13) are in channel lists and channel events for every session and every HTTP request, also for clients that don't support stages. A client without stage support should hide type 13 channels, as Fluxer's apps did before stages.
 
-A user session declares stage support with the `STAGE_CHANNELS` [session flag](/gateway/commands/#session-flags) in Identify, and bots always have it. [Ready](/gateway/events/#ready) has `stage_channels: true` when the Gateway supports stages. A session without the flag gets no stage events, no voice states from stage channels, no `stage_instances` and no messages of the stage types 27 to 31. Its [Voice State Update](/gateway/commands/#voice-state-update) to a stage channel is refused with `STAGE_CLIENT_UNSUPPORTED`, and [moving](/http-api/guild-members/#modify-guild-member) a member into a stage returns 400 `STAGE_CLIENT_UNSUPPORTED` when one of the connections moved belongs to such a session.
+A user session declares stage support with the `STAGE_CHANNELS` [session flag](/gateway/commands/#session-flags) in Identify, and bots always have it. [Ready](/gateway/events/#ready) has `stage_channels: true` when stage channels are on for the instance, and `stage_channels_everyone: true` when they are on for every guild. A session without the flag gets no stage events, no voice states from stage channels, no `stage_instances` and no messages of the stage types 27 to 31. Its [Voice State Update](/gateway/commands/#voice-state-update) to a stage channel is refused with `STAGE_CLIENT_UNSUPPORTED`, and [moving](/http-api/guild-members/#modify-guild-member) a member into a stage returns 400 `STAGE_CLIENT_UNSUPPORTED` when one of the connections moved belongs to such a session.
 
-An HTTP request declares `stage_channels` in the `X-Fluxer-Features` header to change the `REQUEST_TO_SPEAK` permission. Without it, role and permission overwrite updates keep the stored bit.
+An HTTP request declares `stage_channels` in the `X-Fluxer-Features` header to change the `REQUEST_TO_SPEAK` and `MODERATE_STAGE` permissions. Without it, role and permission overwrite updates keep the stored bits.
 
 ### Speakers and the audience
 
 Every member in a stage is either a speaker or in the audience, and [guild voice states](/http-api/guild-voice-states/#stage-roles) has the four combinations of `suppress` and `request_to_speak_timestamp`. Speakers can publish audio, and also video while the stage has at most `max_stage_video_channel_users` participants (the [guild field](/http-api/guilds/#guild-object), 300 by default). The audience can only listen and watch.
 
-Everyone joins in the audience, also stage moderators. A member with `MUTE_MEMBERS` can become a speaker at any time, also before the stage starts, and a moderator who starts the stage while connected to it becomes a speaker.
+Everyone joins in the audience, also stage moderators. A stage moderator or a member with `MUTE_MEMBERS` can become a speaker at any time, also before the stage starts, and a moderator who starts the stage while connected to it becomes a speaker.
 
 | To | Who | How |
 | --- | --- | --- |
 | Raise or lower a hand | An audience member with `REQUEST_TO_SPEAK` | [Modify current user voice state](/http-api/guild-voice-states/#modify-current-user-voice-state) with a timestamp or null |
-| Invite someone to speak | A member with `MUTE_MEMBERS` | [Modify user voice state](/http-api/guild-voice-states/#modify-user-voice-state) with `suppress: false` |
+| Invite someone to speak | A stage moderator or a member with `MUTE_MEMBERS` | [Modify user voice state](/http-api/guild-voice-states/#modify-user-voice-state) with `suppress: false` |
 | Accept or decline an invite | The invited member | Modify current user voice state with a null timestamp or `suppress: false` to accept, or with `suppress: true` to decline |
-| Become a speaker | A member with `MUTE_MEMBERS` | Modify current user voice state with `suppress: false` |
-| Move a speaker to the audience | The speaker, or a member with `MUTE_MEMBERS` | `suppress: true` on either route |
+| Become a speaker | A stage moderator or a member with `MUTE_MEMBERS` | Modify current user voice state with `suppress: false` |
+| Move a speaker to the audience | The speaker, a stage moderator or a member with `MUTE_MEMBERS` | `suppress: true` on either route |
 
 A stage has at most 50 speakers, counting open invites, and at most 1,000 raised hands. A moderator mute stays on a member who moves to the audience and applies again when they speak. Deafening a member in a stage needs `DEAFEN_MEMBERS` for the guild, because the channel-level bit has no effect in stages.
 
@@ -130,7 +130,8 @@ A stage has at most 50 speakers, counting open invites, and at most 1,000 raised
 | STREAM | Share a screen or camera as a speaker |
 | MUTE_MEMBERS | Invite members to speak, make bots speakers and move speakers to the audience |
 | MOVE_MEMBERS | Move or disconnect members, and join past `user_limit` |
-| MANAGE_CHANNELS, MUTE_MEMBERS and MOVE_MEMBERS | All three together make a [stage moderator](/http-api/stage-instances/#stage-moderators) |
+| MODERATE_STAGE | Makes a [stage moderator](/http-api/stage-instances/#stage-moderators), who can also join past `user_limit` |
+| MANAGE_CHANNELS, MUTE_MEMBERS and MOVE_MEMBERS | All three together also make a stage moderator |
 
 Losing moderator rights moves nobody to the audience. Losing `VIEW_CHANNEL` or `CONNECT` disconnects the member as in a voice channel, and losing `REQUEST_TO_SPEAK` keeps a hand that is already raised.
 

@@ -10,6 +10,7 @@ import {ChannelResponse, ThreadChannelResponse} from '@fluxer/schema/src/domains
 import {ThreadMemberResponse} from '@fluxer/schema/src/domains/channel/ThreadSchemas';
 import type {GuildMemberData} from '@fluxer/schema/src/domains/guild/GuildMemberSchemas';
 import {type MessageEmbed, MessageEmbedResponse} from '@fluxer/schema/src/domains/message/EmbedSchemas';
+import {type MessageCreatePoll, MessagePollResponse} from '@fluxer/schema/src/domains/message/PollSchemas';
 import {type UserPartial, UserPartialResponse} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {MessageReferenceTypeSchema, MessageTypeSchema} from '@fluxer/schema/src/primitives/MessageValidators';
 import {
@@ -150,6 +151,7 @@ const MessageBaseResponseSchema = z.object({
 			'Users referenced from non-notifying content, embed, and snapshot text, included for client-side resolution',
 		),
 	embeds: z.array(MessageEmbedResponse).nullish().describe('The embeds attached to the message'),
+	poll: MessagePollResponse.nullish().describe('The poll attached to the message'),
 	attachments: z.array(MessageAttachmentResponse).nullish().describe('The files attached to the message'),
 	stickers: z.array(MessageStickerResponse).nullish().describe('The stickers sent with the message'),
 	reactions: z.array(MessageReactionResponse).nullish().describe('The reactions on the message'),
@@ -161,6 +163,12 @@ const MessageBaseResponseSchema = z.object({
 		.lazy(() => ThreadChannelResponse)
 		.optional()
 		.describe('The thread started from this message, when the viewer can see threads'),
+	saved: z
+		.boolean()
+		.optional()
+		.describe(
+			'Whether the current user has saved this message. Present only when the request asked for it with with_saved and the saved state could be read',
+		),
 });
 
 type MessageBaseResponse = z.infer<typeof MessageBaseResponseSchema>;
@@ -197,6 +205,12 @@ export const ReactionUsersListResponse = z.array(z.lazy(() => UserPartialRespons
 
 export type ReactionUsersListResponse = z.infer<typeof ReactionUsersListResponse>;
 
+export const PollAnswerVotersResponse = z.object({
+	users: z.array(z.lazy(() => UserPartialResponse)).describe('Users who voted for the answer, ordered by user ID'),
+});
+
+export type PollAnswerVotersResponse = z.infer<typeof PollAnswerVotersResponse>;
+
 export const ReactionUsersPageResponse = z.object({
 	items: z.array(z.lazy(() => UserPartialResponse)).describe('Users who reacted with the requested emoji'),
 	has_more: z.boolean().describe('Whether more reaction users can be fetched'),
@@ -206,9 +220,7 @@ export const ReactionUsersPageResponse = z.object({
 export type ReactionUsersPageResponse = z.infer<typeof ReactionUsersPageResponse>;
 
 export const MessageSearchResultsResponse = z.object({
-	messages: z
-		.array(MessageResponseSchema.omit({referenced_message: true}))
-		.describe('The messages matching the search query'),
+	messages: z.array(MessageResponseSchema).describe('The messages matching the search query'),
 	channels: z.array(z.lazy(() => ChannelResponse)).describe('Serialized channels referenced by the returned messages'),
 	total: Int32Type.describe('The total number of messages matching the search'),
 	hits_per_page: Int32Type.describe('The maximum number of messages returned per page'),
@@ -351,6 +363,7 @@ export interface Message {
 	readonly mention_channels?: ReadonlyArray<ChannelMention>;
 	readonly users?: ReadonlyArray<UserPartial>;
 	readonly embeds?: ReadonlyArray<MessageEmbed>;
+	readonly poll?: MessagePollResponse | null;
 	readonly attachments?: ReadonlyArray<MessageAttachment>;
 	readonly stickers?: ReadonlyArray<MessageStickerItem>;
 	readonly reactions?: ReadonlyArray<MessageReaction>;
@@ -359,11 +372,12 @@ export interface Message {
 	readonly message_snapshots?: ReadonlyArray<MessageSnapshot>;
 	readonly call?: MessageCall | null;
 	readonly thread?: ThreadChannelResponse;
+	readonly saved?: boolean;
 	readonly state?: string;
 	readonly nonce?: string;
-	readonly blocked?: boolean;
 	readonly _allowedMentions?: AllowedMentions;
 	readonly _favoriteMemeId?: string;
+	readonly _pollRequest?: MessageCreatePoll;
 }
 
 export const MessagePurgeResponse = z.object({deleted_count: z.number().int().nonnegative()});

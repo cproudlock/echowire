@@ -124,7 +124,7 @@ export const InstanceBrandingSchema = z
 		trusted_domains: z
 			.array(z.string())
 			.describe(
-				'Extra domains a self-hosted instance trusts, so links to them open without a warning. Each entry is a hostname, or a hostname with a *. prefix that also covers its subdomains',
+				'Extra domains the instance trusts, so links to them open without a warning. Each entry is a hostname, or a hostname with a *. prefix that also matches its subdomains',
 			),
 	})
 	.describe('Branding values safe to expose to clients');
@@ -285,6 +285,12 @@ export const InstanceFeaturesSchema = z
 			.boolean()
 			.optional()
 			.describe('Whether the Explore community directory is available. Missing means true'),
+		discovery_applications_paused: z
+			.boolean()
+			.optional()
+			.describe(
+				'Whether new applications to Explore and edits to listings are paused. Listed communities stay listed and can still withdraw. Missing means false',
+			),
 		desktop_modules_enabled: z.boolean().optional().describe('Whether desktop clients may load downloadable modules'),
 		account_deletion_grace_period_hours: z
 			.number()
@@ -443,7 +449,9 @@ export const InstanceAgePolicyGeoSchema = z
 	.object({
 		country_code: z.string().describe('ISO 3166-1 alpha-2 country code'),
 		region_code: z.string().nullable().describe('ISO 3166-2 subdivision code, or null for the whole country'),
-		action: InstanceAgePolicyActionSchema.describe('Whether the region restricts or blocks access'),
+		action: InstanceAgePolicyActionSchema.describe(
+			'`restrict` when media in 18+ channels is blurred by default. `block` is never sent and is kept for older apps',
+		),
 	})
 	.describe('Age policy for one region');
 export type InstanceAgePolicyGeo = z.infer<typeof InstanceAgePolicyGeoSchema>;

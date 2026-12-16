@@ -1808,14 +1808,6 @@ msgid "{count, plural, one {You're already connected to this voice channel from 
 msgstr "{count, plural, one {다른 기기 #개에서 이 음성 채널에 이미 연결되어 있습니다. 어떻게 하시겠어요?} other {다른 기기 #개에서 이 음성 채널에 이미 연결되어 있습니다. 어떻게 하시겠어요?}}"
 
 #: src/features/voice/components/alerts/VoiceConnectionConfirmModal.tsx
-msgid "{count, plural, one {You're already in this stage on # other device. What would you like to do?} other {You're already in this stage on # other devices. What would you like to do?}}"
-msgstr ""
-
-#: src/features/voice/components/alerts/VoiceConnectionConfirmModal.tsx
-msgid "{count, plural, one {You're already in this stage on another device. Switch to this device or cancel.} other {You're already using all # allowed connections for this stage. Switch to this device or cancel.}}"
-msgstr ""
-
-#: src/features/voice/components/alerts/VoiceConnectionConfirmModal.tsx
 msgid "{count, plural, one {You're already using the one allowed connection for this voice channel. Switch to this device or cancel.} other {You're already using all # allowed connections for this voice channel. Switch to this device or cancel.}}"
 msgstr "{count, plural, one {이 음성 채널에 허용된 연결을 이미 사용 중입니다. 이 기기로 전환하거나 취소하세요.} other {이 음성 채널에 허용된 연결 #개를 모두 이미 사용 중입니다. 이 기기로 전환하거나 취소하세요.}}"
 
@@ -2363,6 +2355,11 @@ msgstr "{name}님이 기다리고 있습니다"
 msgid "{name}, asked to go on stage"
 msgstr "{name}님, 스테이지에 초대됨"
 
+#. Accessible label of a tile in the Favorites tab whose kept file expired. name is the item name.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "{name}, copy expired"
+msgstr "{name}, 사본 만료됨"
+
 #. Accessible label of a tile in the Favorites tab whose original file is no longer available. name is the item name.
 #: src/features/favorites/components/FavoritesMessages.ts
 msgid "{name}, file missing"
@@ -2591,6 +2588,16 @@ msgstr "{productName}에서 이 앱의 오디오에 대한 안전한 격리 경�
 msgid "{productName} could not connect to the update service. Check your connection and try again."
 msgstr "{productName}이(가) 업데이트 서비스에 연결하지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요."
 
+#. Title of the startup failure screen. productName is the app name, such as Fluxer.
+#: src/features/app/components/BootstrapErrorScreen.tsx
+msgid "{productName} couldn't start"
+msgstr "{productName}을(를) 시작할 수 없습니다"
+
+#. Title of the crash screen. productName is the app name, such as Fluxer.
+#: src/features/app/components/ErrorFallback.tsx
+msgid "{productName} crashed"
+msgstr "{productName}이(가) 비정상 종료되었습니다"
+
 #. Invite page notice shown when automated raid protection pauses invites. productName is the Fluxer product name.
 #: src/features/invite/utils/InviteMessageDescriptors.ts
 msgid "{productName} detected a potential raid in this community, so invites are paused."
@@ -2610,10 +2617,6 @@ msgstr "{productName}에서 잠재적인 레이드를 감지했습니다. 현재
 #: src/features/auth/flow/AccountRestrictionScreen.tsx
 msgid "{productName} doesn't allow sign-ups or sign-ins from this network."
 msgstr "{productName}에서는 이 네트워크에서의 가입 및 로그인을 허용하지 않습니다."
-
-#: src/features/app/components/BootstrapErrorScreen.tsx
-msgid "{productName} failed to start properly. This could be due to corrupted data or a temporary issue."
-msgstr "{productName}을(를) 제대로 시작하지 못했습니다. 데이터가 손상되었거나 일시적인 문제일 수 있습니다."
 
 #. Banner in a web app installed on iPhone, iPad or Mac. productName is the app name. host is the new domain. Home Screen and Dock are Apple names.
 #: src/features/app/components/layout/app_layout/nagbars/DomainMovedNagbar.tsx
@@ -4104,6 +4107,11 @@ msgstr "이 줄 끝에 \";\"를 추가하세요."
 msgid "Add \":\" between the property and its value."
 msgstr "속성과 값 사이에 \":\"를 추가하세요."
 
+#. Title of the one-time prompt on Linux, shown on first launch of the AppImage or tar.gz build, asking whether to create an app menu entry. {productName} is Fluxer.
+#: src/features/platform/components/LinuxAppMenuEntryPromptGate.tsx
+msgid "Add {productName} to your app menu?"
+msgstr "{productName}을(를) 앱 메뉴에 추가할까요?"
+
 #. Button or menu action label in the linked accounts tab. Keep it concise. Preserve {providerName}; it is the provider name, inserted by code.
 #: src/features/user/components/modals/tabs/LinkedAccountsTab.tsx
 msgid "Add {providerName} connection"
@@ -4749,6 +4757,11 @@ msgstr "태그 추가"
 msgid "Add themes and assets from a library file."
 msgstr "라이브러리 파일에서 테마와 에셋을 추가하세요."
 
+#. Primary button in the one-time Linux app menu prompt. Creates the app menu entry.
+#: src/features/platform/components/LinuxAppMenuEntryPromptGate.tsx
+msgid "Add to app menu"
+msgstr "앱 메뉴에 추가"
+
 #. Textarea right-click context menu item that adds the selected misspelled word to the personal dictionary.
 #: src/features/channel/components/textarea/TextareaContextMenu.tsx
 msgid "Add to dictionary"
@@ -5052,15 +5065,13 @@ msgstr "정렬 컨트롤은 더 넓은 화면에서만 사용할 수 있습니�
 
 #. Column header in the notification overrides table. Short label for the All messages option. Standalone word; refers to "all messages".
 #. Date-range filter option meaning no time window is applied. Used on the community members page.
-#. Label for the all-categories tab in the Explore page.
-#. Label for the all-categories tab in the Explore page.
+#. Label for all categories in the Explore tabs and search filters.
 #. Short label in the channel and chat memes picker header. Keep it concise.
 #. Tab label in the DM friends view showing all friends.
 #: src/features/channel/components/direct_message/DMFriendsView.tsx
 #: src/features/channel/components/guild_members_page/GuildMembersPageDescriptors.ts
 #: src/features/channel/components/pickers/memes/MemesPickerHeader.tsx
-#: src/features/discovery/discovery/DiscoveryNavbar.tsx
-#: src/features/discovery/discovery/DiscoverySearchFilters.tsx
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 #: src/features/guild/components/modals/GuildNotificationSettingsModal.tsx
 msgid "All"
 msgstr "전체"
@@ -5465,6 +5476,11 @@ msgstr "이미 삭제됨"
 msgid "Already have an account?"
 msgstr "이미 계정이 있으신가요?"
 
+#. Title of the prompt shown when joining a stage you are already connected to on another device.
+#: src/features/voice/components/alerts/VoiceConnectionConfirmModal.tsx
+msgid "Already in this stage"
+msgstr "이미 이 스테이지에 참여 중입니다"
+
 #. Status label on a group DM invite embed when the current user is already a member.
 #: src/features/channel/components/InviteEmbed.tsx
 msgid "Already joined"
@@ -5491,6 +5507,11 @@ msgstr "이미 설정됨"
 #: src/features/user/components/modals/PrivacySetupModal.tsx
 msgid "Also change the communities below to match"
 msgstr "아래 커뮤니티도 변경하기"
+
+#. Desktop setting description under the Linux show in app menu toggle. fluxer:// is the link scheme and must stay as written. {productName} is Fluxer.
+#: src/features/user/components/modals/tabs/DesktopSettingsTab.tsx
+msgid "Also lets fluxer:// links open {productName} and lets the launcher icon show unread badges."
+msgstr "fluxer:// 링크가 {productName}에서 열리고 앱 아이콘에 읽지 않은 메시지 배지가 표시됩니다."
 
 #. Toggle-switch label in the moderator delete-message confirmation dialog. When enabled, confirming opens the report flow for the message, and the message is deleted when that flow ends. {productName} is the product name (e.g., Fluxer).
 #: src/features/messaging/commands/MessageCommands.tsx
@@ -5840,8 +5861,8 @@ msgstr "애니메이션"
 msgid "Animations while unfocused"
 msgstr "앱 비활성화 중 애니메이션 재생"
 
-#. Category dropdown option in the "Explore" tab in community settings.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Anime & manga"
 msgstr "애니메이션 및 만화"
 
@@ -5887,10 +5908,25 @@ msgstr "연간"
 msgid "Anonymous"
 msgstr "익명"
 
+#. Line on an anonymous poll in a community channel that has ended. Moderators with the See votes on anonymous polls permission can see who voted. Other members only see the counts.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Anonymous poll. Moderators can see how people voted, other members can't."
+msgstr "익명 투표예요. 모더레이터는 누가 어디에 투표했는지 볼 수 있지만 다른 멤버는 볼 수 없어요."
+
 #. Line on a poll, and in the poll composer, for an anonymous poll in a community channel where moderators with the See votes on anonymous polls permission can see who voted. Other members only see the counts.
 #: src/features/messaging/components/poll/PollPrivacyLine.tsx
 msgid "Anonymous poll. Moderators can see how you vote, other members can't."
 msgstr "익명 투표예요. 모더레이터는 내가 어디에 투표했는지 볼 수 있지만 다른 멤버는 볼 수 없어요."
+
+#. Line on an open poll, and in the poll composer, for an anonymous poll in a community channel whose results show to each person once they have voted. Until the poll ends only moderators with the See votes on anonymous polls permission who have voted can see who voted, and after it ends all of them can. Other members only see the counts.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Anonymous poll. Moderators who vote can see how you voted, other members can't."
+msgstr "익명 투표예요. 투표한 모더레이터는 내가 어디에 투표했는지 볼 수 있지만 다른 멤버는 볼 수 없어요."
+
+#. Line on an open poll, and in the poll composer, for an anonymous poll in a community channel whose results show only once it has ended. Moderators with the See votes on anonymous polls permission can see who voted after it ends. Other members only see the counts.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Anonymous poll. Moderators will see how you voted when the poll ends, other members won't."
+msgstr "익명 투표예요. 투표가 끝나면 모더레이터는 내가 어디에 투표했는지 볼 수 있지만 다른 멤버는 볼 수 없어요."
 
 #. Line on a poll, and in the poll composer, for an anonymous poll in a community channel. Other members, moderators and the author of the poll only see the counts.
 #: src/features/messaging/components/poll/PollPrivacyLine.tsx
@@ -6880,13 +6916,13 @@ msgstr "애니메이션 자동 전송"
 
 #. Settings search entry description. One-line summary of what the settings search entry controls.
 #: src/features/user/components/settings_utils/search_index/ChatSettingsIndex.ts
-msgid "Automatically send GIFs from the picker without confirmation"
-msgstr "GIF 선택기에서 확인 없이 자동 전송"
+msgid "Automatically send GIFs and favorites from the pickers without confirmation"
+msgstr "선택기에서 GIF와 즐겨찾기를 확인 없이 자동 전송"
 
 #. Settings search entry label. Names the settings search entry in the settings UI.
 #: src/features/user/utils/UserMessageDescriptors.ts
-msgid "Automatically send GIFs when selected"
-msgstr "선택 시 GIF 자동 전송"
+msgid "Automatically send GIFs and favorites when selected"
+msgstr "선택 시 GIF와 즐겨찾기 자동 전송"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
@@ -8186,6 +8222,7 @@ msgstr "여기에 파일을 올릴 수 없습니다"
 #. Button that closes the delete channel confirmation without deleting.
 #. Button that closes the device logout confirmation without changes.
 #. Button that closes the regenerate backup codes confirmation without changes.
+#. Button that closes the reset app data confirmation without changing anything.
 #. Generic secondary-button label that dismisses a modal/sheet/form without saving.
 #. Keyboard shortcut action label shown in the shortcuts list and keybind editor. Keep short, sentence case.
 #: src/features/auth/components/modals/AccountDeleteModal.tsx
@@ -8222,6 +8259,7 @@ msgstr "여기에 파일을 올릴 수 없습니다"
 #: src/features/moderation/components/modals/BanMemberModal.tsx
 #: src/features/moderation/components/modals/RemoveTimeoutModal.tsx
 #: src/features/moderation/components/modals/TimeoutMemberModal.tsx
+#: src/features/platform/crash_reports/ResetAppDataDialog.tsx
 #: src/features/theme/components/modals/ThemeAcceptModal.tsx
 #: src/features/user/components/modals/BouncedEmailChangeModal.tsx
 #: src/features/user/components/modals/EmailChangeModal.tsx
@@ -11503,8 +11541,6 @@ msgstr "통계 JSON이 클립보드에 복사되었습니다"
 
 #. Generic success toast confirming that content was copied to the clipboard.
 #. Toast shown after copying text to the clipboard succeeds.
-#. Toast shown after copying text to the clipboard succeeds.
-#: src/features/app/components/BootstrapErrorScreen.tsx
 #: src/features/ui/action_menu/items/MediaMenuData.tsx
 #: src/features/ui/commands/TextCopyCommands.ts
 msgid "Copied to clipboard"
@@ -11661,6 +11697,11 @@ msgstr "이모지 URL 복사"
 #: src/features/voice/components/voice_connection_status/shared.ts
 msgid "Copy endpoint"
 msgstr "엔드포인트 복사"
+
+#. Shown on a favorite whose kept file expired because it was not sent for a long time. Used on tiles, in lists and in the details line.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "Copy expired"
+msgstr "사본 만료됨"
 
 #. Media context menu action that copies the URL of the file attachment.
 #: src/features/ui/action_menu/items/MediaMenuData.tsx
@@ -11827,13 +11868,6 @@ msgstr "역할 ID 복사"
 #: src/features/auth/components/modals/MfaTotpEnableModal.tsx
 msgid "Copy setup key"
 msgstr "설정 키 복사"
-
-#. Button on the crash screen that copies developer diagnostic text.
-#. Button on the crash screen that copies developer diagnostic text.
-#: src/features/app/components/BootstrapErrorScreen.tsx
-#: src/features/app/components/ErrorFallback.tsx
-msgid "Copy stack trace"
-msgstr "스택 트레이스 복사"
 
 #. Menu item label in the screen share menu. Copies stats for nerds data as JSON to the clipboard.
 #: src/features/voice/components/StatsForNerdsCopyDescriptors.ts
@@ -12030,6 +12064,11 @@ msgstr "이 사용자를 차단할 수 없습니다. 다시 시도해 주세요.
 #: src/features/relationship/components/alerts/RelationshipErrorModalUtils.tsx
 msgid "Couldn't block user"
 msgstr "사용자를 차단할 수 없습니다"
+
+#. Toast shown when sending a favorite whose kept file expired, and uploading the copy on this computer again did not work. name is the item name.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "Couldn't bring back {name}. Its copy has expired."
+msgstr "{name}을(를) 되살리지 못했습니다. 사본이 만료되었습니다."
 
 #. Title of the error modal shown when cancelling an outgoing friend request fails.
 #: src/features/relationship/components/alerts/RelationshipErrorModalUtils.tsx
@@ -12594,6 +12633,11 @@ msgstr "제안을 보낼 수 없습니다. 다시 시도해 주세요."
 #: src/features/auth/hooks/useVerifyEmailAction.tsx
 msgid "Couldn't send the verification email"
 msgstr "인증 이메일을 보낼 수 없습니다"
+
+#. Shown on a crash screen when sending the crash report failed.
+#: src/features/platform/crash_reports/CrashScreen.tsx
+msgid "Couldn't send, try again later."
+msgstr "보내지 못했습니다. 나중에 다시 시도해 주세요."
 
 #. Heading when a one-time sign-in link could not sign the person in.
 #: src/features/auth/components/pages/SignInLinkPage.tsx
@@ -16124,8 +16168,8 @@ msgstr "메시지 수정 중"
 msgid "Editor settings"
 msgstr "편집기 설정"
 
-#. Category dropdown option in the "Explore" tab in community settings.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Education"
 msgstr "교육"
 
@@ -17056,8 +17100,8 @@ msgstr "사용자 이름과 복구 키트의 복구 키를 입력한 다음 새 
 msgid "Enter your username and this recovery key."
 msgstr "사용자 이름과 복구 키를 입력하세요."
 
-#. Category dropdown option in the "Explore" tab in community settings.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Entertainment"
 msgstr "엔터테인먼트"
 
@@ -17862,10 +17906,6 @@ msgstr "신고 전송에 실패했습니다. 다시 시도해 주세요."
 #: src/features/auth/flow/useForgotPasswordForm.ts
 msgid "Failed to send reset link. Try again."
 msgstr "비밀번호 재설정 링크를 보내지 못했습니다. 다시 시도해 주세요."
-
-#: src/features/app/components/BootstrapErrorScreen.tsx
-msgid "Failed to start"
-msgstr "시작 실패"
 
 #. Error text in the camera preview modal when the camera stream cannot be opened. Prompts user to check OS / browser permissions.
 #: src/features/voice/components/modals/CameraPreviewModal.tsx
@@ -19286,10 +19326,10 @@ msgctxt "gamepad-button-name"
 msgid "Gamepad Y / Triangle"
 msgstr "게임패드 Y / △"
 
-#. Category dropdown option in the "Explore" tab in community settings.
+#. Community category in Explore tabs, search filters and community settings.
 #. Streaming preset label in the stream settings menu. Higher frame rate, optimized for video games.
 #. Video settings label for the motion-focused screen share quality preset.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 #: src/features/user/components/modals/tabs/UserVideoTabState.ts
 #: src/features/voice/utils/VoiceSharedMessageDescriptors.ts
 msgid "Gaming"
@@ -21436,6 +21476,11 @@ msgstr "2단계 인증 백업 코드를 PDF 및 인쇄물에 포함"
 msgid "Include the community ID."
 msgstr "커뮤니티 ID를 포함하세요."
 
+#. Short note under the Send crash report button that says what a crash report contains.
+#: src/features/platform/crash_reports/CrashScreen.tsx
+msgid "Includes the error, app version and browser, never your messages."
+msgstr "오류, 앱 버전, 브라우저 정보가 포함되며 메시지는 포함되지 않습니다."
+
 #. Note under the Operator Pass price when buying one pass. The price includes tax and is paid once, it never renews.
 #: src/features/premium/components/operator_pass/checkout/OperatorPassPriceBlock.tsx
 msgid "Including tax, paid once."
@@ -22613,6 +22658,11 @@ msgstr "버튼을 놓은 후에도 잠시 동안 전송을 유지합니다."
 #: src/features/user/components/settings_utils/search_index/DesktopSettingsIndex.ts
 msgid "Keep window dimensions and placement between reloads"
 msgstr "다시 로드해도 창 크기와 위치 유지"
+
+#. Shown in the favorite editor for a file Fluxer keeps. date is the day the file expires if it is not sent, such as 12 Mar 2027.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "Kept until {date}, sending it keeps it longer"
+msgstr "{date}까지 보관, 보내면 더 오래 보관됩니다"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/KeybindsIndex.ts
@@ -25517,8 +25567,8 @@ msgstr "역할을 멤버 목록에서 위로 이동했습니다"
 msgid "Moved the role up in the role list"
 msgstr "역할 목록에서 역할을 위로 이동했습니다"
 
-#. Category dropdown option in the "Explore" tab in community settings. "TV" is the abbreviation for television.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings. "TV" is short for television.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Movies & TV"
 msgstr "영화 및 TV"
 
@@ -25537,8 +25587,8 @@ msgstr "다단계 인증"
 msgid "Multi-line"
 msgstr "여러 줄"
 
-#. Category dropdown option in the "Explore" tab in community settings.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Music"
 msgstr "음악"
 
@@ -27224,6 +27274,7 @@ msgstr "목록에 표시되지 않음."
 #. Button that dismisses the optional passkey offer.
 #. Quiet secondary button that skips one macOS permission for now.
 #. Secondary button on the voice-session-restore nagbar. Dismisses the reconnect prompt.
+#. Secondary button that closes the one-time Linux app menu prompt without creating the entry.
 #. Secondary button that closes the one-time recovery kit prompt.
 #. Secondary button that closes the passkey update modal after an attempt failed.
 #. Setup wizard option that leaves the push relay off.
@@ -27238,6 +27289,7 @@ msgstr "목록에 표시되지 않음."
 #: src/features/auth/state/NewDeviceMonitoring.tsx
 #: src/features/gift/components/ChatGiftSendBar.tsx
 #: src/features/permissions/system/components/MacPermissionPrompt.tsx
+#: src/features/platform/components/LinuxAppMenuEntryPromptGate.tsx
 #: src/features/user/components/modals/tabs/account_security_tab/RecoveryKitSettings.tsx
 #: src/features/user/components/RecoveryKitReminderGate.tsx
 msgid "Not now"
@@ -28754,9 +28806,9 @@ msgstr "원래 {user}님이 {date}에 차단했습니다"
 msgid "Originally banned on {date}"
 msgstr "원래 {date}에 차단되었습니다"
 
-#. Catch-all category dropdown option in the "Explore" tab in community settings.
+#. Catch-all community category in Explore tabs, search filters and community settings.
 #. Collapsible group heading in the "Colors and fonts" list in Settings > Themes, for tokens that fit no other group.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 #: src/features/theme_settings/utils/TokenGroups.ts
 msgid "Other"
 msgstr "기타"
@@ -30736,10 +30788,25 @@ msgstr "공개 봇"
 msgid "Public community"
 msgstr "공개 커뮤니티"
 
+#. Line on a public poll that has ended. Everyone who can see the poll in this channel can see who voted for what.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Public poll. Everyone in this channel can see how people voted."
+msgstr "공개 투표예요. 이 채널의 모든 사람이 누가 어디에 투표했는지 볼 수 있어요."
+
 #. Line on a poll, and in the poll composer, saying that everyone who can see the poll in this channel can see who voted for what.
 #: src/features/messaging/components/poll/PollPrivacyLine.tsx
 msgid "Public poll. Everyone in this channel can see how you vote."
 msgstr "공개 투표예요. 이 채널의 모든 사람이 내가 어디에 투표했는지 볼 수 있어요."
+
+#. Line on an open poll, and in the poll composer, for a public poll whose results show only once it has ended. Until then members do not see who voted for what, and after it ends everyone who can see the poll in this channel can.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Public poll. Everyone in this channel will see how you voted when the poll ends."
+msgstr "공개 투표예요. 투표가 끝나면 이 채널의 모든 사람이 내가 어디에 투표했는지 볼 수 있어요."
+
+#. Line on an open poll, and in the poll composer, for a public poll whose results show to each person once they have voted. Until the poll ends only members who have voted see who voted for what, and after it ends everyone who can see the poll in this channel can.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Public poll. People in this channel who vote can see how you voted."
+msgstr "공개 투표예요. 이 채널에서 투표한 사람은 내가 어디에 투표했는지 볼 수 있어요."
 
 #. Confirm button on the alert shown before publishing a message from an announcement channel.
 #. Link-style button in the prompt under a new announcement channel message. Publishes the message to the communities that follow the channel.
@@ -31676,8 +31743,12 @@ msgstr "다시 시작하여 적용"
 msgid "Release delay"
 msgstr "해제 지연 시간"
 
+#. Button on the crash screen that reloads the app.
+#. Button on the crash screen that reloads the app.
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #. Troubleshooting menu item. Reloads the renderer process. Keep short.
+#: src/features/app/components/ErrorFallback.tsx
+#: src/features/auth/flow/AuthRouteLoadError.tsx
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 #: src/features/user/components/settings_utils/search_index/KeybindsIndex.ts
 msgid "Reload"
@@ -31702,9 +31773,7 @@ msgstr "웹 업데이트를 적용하려면 {productName}을(를) 다시 로드�
 msgid "Reload {productName} to use web update {version}"
 msgstr "{version} 웹 업데이트를 적용하려면 {productName}을(를) 다시 로드하세요"
 
-#. Button on the crash screen that reloads the current app.
 #: src/app/AppBootstrap.tsx
-#: src/features/app/components/ErrorFallback.tsx
 msgid "Reload app"
 msgstr "앱 새로고침"
 
@@ -31721,6 +31790,13 @@ msgstr "엔진 변경 사항을 적용하려면 다시 로드하세요"
 #: src/features/channel/components/channel_header_components/UpdaterIcon.tsx
 msgid "Reload to update"
 msgstr "새로고침하여 업데이트"
+
+#. Crash screen text when a crash report can be sent.
+#. Crash screen text when a crash report can be sent.
+#: src/features/app/components/ErrorFallback.tsx
+#: src/features/auth/flow/AuthRouteLoadError.tsx
+msgid "Reloading usually fixes it. Sending a report helps us find the cause."
+msgstr "대부분 새로고침하면 해결됩니다. 보고서를 보내 주시면 원인을 찾는 데 도움이 됩니다."
 
 #. Description text in the text to speech.
 #: src/features/user/components/modals/tabs/notifications_tab/TextToSpeech.tsx
@@ -32520,6 +32596,12 @@ msgstr "프로필 신고"
 msgid "Report sent"
 msgstr "신고 완료"
 
+#. Shown on a crash screen after a crash report was sent.
+#: src/features/platform/crash_reports/CrashScreen.tsx
+msgctxt "crash-report"
+msgid "Report sent"
+msgstr "보고서를 보냈습니다"
+
 #. Button or menu action label in the moderation report step selection. Keep it concise. Keep the tone plain and specific.
 #: src/features/moderation/components/report/ReportStepSelection.tsx
 msgid "Report type"
@@ -32704,11 +32786,13 @@ msgid "Resent"
 msgstr "다시 보냄"
 
 #. Button that resets the theme color to the default indigo in the setup wizard branding step.
+#. Destructive button that clears local app data except preserved drafts and reloads the app.
 #: src/features/app/components/dialogs/shared/UnsavedChangesBannerContent.tsx
 #: src/features/app/components/floating/ColorPickerPopover.tsx
 #: src/features/app/components/setup/SetupBrandingFields.tsx
 #: src/features/input/components/KeybindRecorder.tsx
 #: src/features/messaging/components/modals/ImageCropModal.tsx
+#: src/features/platform/crash_reports/ResetAppDataDialog.tsx
 msgid "Reset"
 msgstr "초기화"
 
@@ -32747,10 +32831,8 @@ msgid "Reset and restart"
 msgstr "재설정 후 다시 시작"
 
 #. Confirm dialog title for the destructive reset action.
-#. Destructive button on the crash screen. Clears local app data except preserved drafts.
-#. Destructive button on the startup failure screen. Clears local app data except preserved drafts.
-#: src/features/app/components/BootstrapErrorScreen.tsx
-#: src/features/app/components/ErrorFallback.tsx
+#. Text button on a crash screen that opens a confirmation to clear local app data except preserved drafts.
+#: src/features/platform/crash_reports/CrashScreen.tsx
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Reset app data"
 msgstr "앱 데이터 초기화"
@@ -32759,6 +32841,11 @@ msgstr "앱 데이터 초기화"
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Reset app data and restart"
 msgstr "앱 데이터 초기화 및 재시작"
+
+#. Title of the confirmation shown before clearing local app data from a crash screen.
+#: src/features/platform/crash_reports/ResetAppDataDialog.tsx
+msgid "Reset app data?"
+msgstr "앱 데이터를 초기화할까요?"
 
 #. Confirmation title before resetting theme data in Settings > Themes.
 #: src/features/theme_settings/components/ShareAndBackUpSection.tsx
@@ -33812,8 +33899,8 @@ msgstr "스캔하면 정보가 미리 입력된 복구 페이지가 열립니다
 msgid "Scheduled maintenance nagbar"
 msgstr "예정된 점검 알림바"
 
-#. Category dropdown option in the "Explore" tab in community settings.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Science & technology"
 msgstr "과학 및 기술"
 
@@ -34956,6 +35043,11 @@ msgstr "보내기 버튼"
 msgid "Send code"
 msgstr "코드 전송"
 
+#. Button on a crash screen that sends one crash report to the developers of the app. Pressing it is the consent to send.
+#: src/features/platform/crash_reports/CrashScreen.tsx
+msgid "Send crash report"
+msgstr "충돌 보고서 보내기"
+
 #: src/features/moderation/components/report/ReportStepDetails.tsx
 msgid "Send DSA report"
 msgstr "DSA 신고 보내기"
@@ -35122,6 +35214,11 @@ msgstr "송신:"
 #: src/features/app/components/dialogs/shared/UseForwardDestinations.ts
 msgid "Sending messages is disabled in this community"
 msgstr "이 커뮤니티에서는 메시지 전송이 비활성화되어 있습니다"
+
+#. Disabled button label on a crash screen while a crash report is being sent.
+#: src/features/platform/crash_reports/CrashScreen.tsx
+msgid "Sending…"
+msgstr "보내는 중…"
 
 #. Description for the stereo microphone switch in the voice settings.
 #: src/features/voice/utils/noise_suppression/NoiseSuppressionLabels.ts
@@ -36223,6 +36320,11 @@ msgstr "접었을 때 아이콘 표시"
 msgid "Show in all communities"
 msgstr "모든 커뮤니티에 표시"
 
+#. Desktop setting toggle label on Linux for the AppImage and tar.gz builds. Adds or removes the app menu entry that the app writes for itself.
+#: src/features/user/components/modals/tabs/DesktopSettingsTab.tsx
+msgid "Show in app menu"
+msgstr "앱 메뉴에 표시"
+
 #. Desktop app menu item that shows the copy of a favorite in the folder on this computer.
 #. Opens the folder containing a downloaded file.
 #: src/features/app/components/layout/NativeDownloads.tsx
@@ -36792,6 +36894,11 @@ msgctxt "security-settings-section"
 msgid "Sign-in details"
 msgstr "로그인 정보"
 
+#. Title shown in place of a sign-in step that crashed.
+#: src/features/auth/flow/AuthRouteLoadError.tsx
+msgid "Sign-in didn't load"
+msgstr "로그인을 불러오지 못했습니다"
+
 #. Accessible label for the stepped sign-in panel.
 #: src/features/auth/flow/AuthLoginLayout.tsx
 msgid "Sign-in flow"
@@ -37262,19 +37369,16 @@ msgstr "누군가 {premiumProductName}을(를) 선물했습니다. 혜택은 {da
 msgid "Someone is claiming this gift right now. Try again in a moment."
 msgstr ""
 
+#. Startup failure screen text when no crash report can be sent.
+#: src/features/app/components/BootstrapErrorScreen.tsx
+msgid "Something stopped the app from loading. Trying again usually fixes it."
+msgstr "무언가가 앱 로딩을 막았습니다. 대부분 다시 시도하면 해결됩니다."
+
 #. Generic error modal title for an unexpected failure.
 #: src/features/auth/flow/HandoffCodeDisplay.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 msgid "Something went wrong"
 msgstr "문제가 발생했습니다"
-
-#: src/features/app/components/ErrorFallback.tsx
-msgid "Something went wrong and the app crashed. An update is available that may fix this issue."
-msgstr "문제가 발생하여 앱이 종료되었습니다. 이 문제를 해결할 수 있는 업데이트가 있습니다."
-
-#: src/features/app/components/ErrorFallback.tsx
-msgid "Something went wrong and the app crashed. Try reloading or resetting the app."
-msgstr "문제가 발생하여 앱이 중단되었습니다. 앱을 다시 로드하거나 재설정해 보세요."
 
 #: src/features/channel/components/guild_members_page/MembersTableEmptyState.tsx
 msgid "Something went wrong loading members. Try again later."
@@ -37318,6 +37422,11 @@ msgstr "환불 처리 중 문제가 발생했습니다. 문제가 계속되면 �
 #: src/features/guild/components/modals/guild_tabs/GuildAuditLogTab.tsx
 msgid "Something went wrong while loading the activity log."
 msgstr "활동 로그를 로드하는 동안 문제가 발생했습니다."
+
+#. Text shown in place of a sign-in step that crashed when no crash report can be sent.
+#: src/features/auth/flow/AuthRouteLoadError.tsx
+msgid "Something went wrong while loading this step. Reloading usually fixes it."
+msgstr "이 단계를 불러오는 중 문제가 발생했습니다. 대부분 새로고침하면 해결됩니다."
 
 #. Body of the error modal shown when opening the billing customer portal from the premium-expired nagbar fails.
 #: src/features/premium/utils/PremiumMessageDescriptors.ts
@@ -37391,6 +37500,11 @@ msgstr "문제가 발생했습니다. 페이지를 다시 로드하거나 새 �
 #: src/features/auth/components/pages/AuthorizeIPPage.tsx
 msgid "Something went wrong. Reload the page or sign in again."
 msgstr "문제가 발생했습니다. 페이지를 새로고침하거나 다시 로그인해 주세요."
+
+#. Crash screen text when no crash report can be sent.
+#: src/features/app/components/ErrorFallback.tsx
+msgid "Something went wrong. Reloading usually fixes it."
+msgstr "문제가 발생했습니다. 대부분 새로고침하면 해결됩니다."
 
 #. Description text in the pin failed modal.
 #: src/features/messaging/components/alerts/PinFailedModal.tsx
@@ -37795,6 +37909,11 @@ msgstr ""
 #: src/features/voice/components/compact_voice_call_view/shared.ts
 msgid "Stage. {statusText}."
 msgstr ""
+
+#. Body of the prompt shown when joining a stage you are already connected to on another device. Stages allow only one connection per user.
+#: src/features/voice/components/alerts/VoiceConnectionConfirmModal.tsx
+msgid "Stages allow one device at a time. Switching moves you here and disconnects your other device."
+msgstr "스테이지에는 한 번에 기기 한 대만 참여할 수 있습니다. 전환하면 이 기기로 참여하고 다른 기기의 연결은 끊어집니다."
 
 #. Error shown when someone tries to join a stage channel while stages are turned off for the community.
 #. Toast shown when stage channels are turned off for the community or the instance.
@@ -38490,8 +38609,8 @@ msgstr "비디오 스트리밍"
 msgid "Stream volume"
 msgstr "스트림 볼륨"
 
-#. Category dropdown option in the "Explore" tab in community settings. Communities run by a streamer, video maker or artist for their audience.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings. Communities run by a streamer, video maker or artist for their audience.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Streamers, video makers and artists"
 msgstr "스트리머, 영상 제작자, 아티스트"
 
@@ -39543,14 +39662,6 @@ msgstr "이 인스턴스의 관리자가 신고 내용을 검토합니다. 회�
 msgid "The API is on a different origin than this page, so setup requests are sent without your session. Check the public origin and port this instance is configured with, then reload."
 msgstr "API가 이 페이지와 다른 출처에 있어 설정 요청이 세션 없이 전송됩니다. 이 인스턴스에 설정된 공개 출처와 포트를 확인한 후 새로고침하세요."
 
-#: src/features/app/components/ErrorFallback.tsx
-msgid "The app crashed"
-msgstr "앱이 비정상적으로 종료되었습니다"
-
-#: src/features/app/components/ErrorFallback.tsx
-msgid "The app has crashed. Checking for updates that might fix this issue…"
-msgstr "앱이 비정상적으로 종료되었습니다. 이 문제를 해결할 수 있는 업데이트를 확인하는 중…"
-
 #. Text under the heading The Operator badge on a slide in the Operator Pass checkout dialog. The quoted example is the text on the badge, translate it the way the app shows it in your language. Operator badge is a name, keep Operator in English. Never add a word that says how long the badge lasts.
 #: src/features/premium/components/operator_pass/checkout/OperatorPassShowcaseSlides.ts
 msgid "The badge on your Fluxer profile shows when you got your pass, like \"Operator Pass since November 2026\". You can hide it, or just its date, in your settings at any time."
@@ -40333,6 +40444,11 @@ msgstr "이 계정 또는 사용 중인 네트워크가 {labsName}에서 차단�
 msgid "This action cannot be undone. All associated data, including the bot user, will be permanently deleted."
 msgstr "이 작업은 되돌릴 수 없습니다. 봇 사용자를 포함한 모든 관련 데이터가 영구적으로 삭제됩니다."
 
+#. Body of the one-time Linux app menu prompt. fluxer:// is the link scheme and must stay as written. {productName} is Fluxer.
+#: src/features/platform/components/LinuxAppMenuEntryPromptGate.tsx
+msgid "This also lets fluxer:// links open {productName} and lets the launcher icon show unread badges. You can change this later in settings."
+msgstr "추가하면 fluxer:// 링크가 {productName}에서 열리고 앱 아이콘에 읽지 않은 메시지 배지가 표시됩니다. 나중에 설정에서 변경할 수 있습니다."
+
 #. Error modal body shown when an animated image has too many frames or pixels to crop in the browser.
 #: src/features/messaging/components/modals/ImageCropModal.tsx
 msgid "This animation is too long or too large to crop. Try a shorter or smaller file."
@@ -40657,6 +40773,11 @@ msgstr "민감한 콘텐츠가 포함되어 있습니다."
 #: src/features/channel/components/channel_view/DMChannelView.tsx
 msgid "This conversation is no longer available."
 msgstr "이 대화는 더 이상 이용할 수 없습니다."
+
+#. Tooltip and toast on a favorite whose kept file expired. It cannot be sent until the file is uploaded again.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "This copy has expired. You can remove it or upload it again."
+msgstr "이 사본은 만료되었습니다. 삭제하거나 다시 업로드할 수 있습니다."
 
 #. Problem shown in the quick CSS editor on a line with a CSS syntax error.
 #: src/features/theme_settings/editor/CssLint.ts
@@ -41331,6 +41452,11 @@ msgstr "이 로그인 링크는 만료되었거나 이미 사용되었습니다.
 #: src/features/auth/flow/auth_login_core/useDesktopHandoffFlow.ts
 msgid "This sign-in request expired or was cancelled in the {productName} app. Start again from the app."
 msgstr "이 로그인 요청은 {productName} 앱에서 만료되었거나 취소되었습니다. 앱에서 다시 시작하세요."
+
+#. Body of the confirmation shown before clearing local app data from a crash screen. Drafts are kept.
+#: src/features/platform/crash_reports/ResetAppDataDialog.tsx
+msgid "This signs you out on this device and clears local settings. Your account and messages are not affected."
+msgstr "이 기기에서 로그아웃되고 로컬 설정이 삭제됩니다. 계정과 메시지에는 영향을 주지 않습니다."
 
 #. Error shown when the gateway this session is connected to does not support stage channels yet, for example during an update.
 #: src/features/voice/engine/media_engine_facade/shared.ts
@@ -42051,6 +42177,11 @@ msgstr "총 파싱 시간:"
 msgid "TOTP"
 msgstr "TOTP"
 
+#. Status text in the security key PIN modal shown after the PIN is sent, while the app waits for the user to touch the key. Keep the tone plain and specific.
+#: src/features/auth/components/modals/PasskeyPinModal.tsx
+msgid "Touch your security key to continue."
+msgstr "계속하려면 보안 키를 터치하세요."
+
 #. Subtitle under the activity-log page title.
 #: src/features/guild/components/modals/guild_tabs/GuildAuditLogTab.tsx
 msgid "Track moderator actions across the community."
@@ -42389,6 +42520,11 @@ msgstr "보안 키/패스키로 시도하기"
 #: src/features/messaging/components/alerts/MessageSendFailedModal.tsx
 msgid "Try sending your message again."
 msgstr "메시지를 다시 보내 보세요."
+
+#. Startup failure screen text when a crash report can be sent.
+#: src/features/app/components/BootstrapErrorScreen.tsx
+msgid "Trying again usually fixes it. Sending a report helps us find the cause."
+msgstr "대부분 다시 시도하면 해결됩니다. 보고서를 보내 주시면 원인을 찾는 데 도움이 됩니다."
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
@@ -43090,9 +43226,7 @@ msgstr "알 수 없는 커뮤니티"
 msgid "Unknown device"
 msgstr "알 수 없는 기기"
 
-#. Fallback diagnostic text on the crash screen when an Error object has no message.
 #. Fallback error text shown when LaTeX rendering fails without an error message.
-#: src/features/app/components/ErrorFallback.tsx
 #: src/features/messaging/components/markdown/renderers/common/CodeElements.tsx
 msgid "Unknown error"
 msgstr "알 수 없는 오류"
@@ -43617,11 +43751,6 @@ msgstr "Wayland에서 시스템 전체 단축키를 사용하려면 {productName
 msgid "Update {productName} to view this message."
 msgstr "이 메시지를 보려면 {productName}을(를) 업데이트하세요."
 
-#. Button on the crash screen that applies a found app update.
-#: src/features/app/components/ErrorFallback.tsx
-msgid "Update app"
-msgstr "앱 업데이트"
-
 #. Tooltip and accessible label on the channel header updater icon in the desktop app when a new desktop version must be downloaded by hand. Clicking it opens the download.
 #: src/features/channel/components/channel_header_components/UpdaterIcon.tsx
 msgid "Update available"
@@ -43764,6 +43893,11 @@ msgstr "음성 채널에 참여할 때 자동으로 재생되는 맞춤 사운�
 #: src/features/input/state/input_keybind/shared.ts
 msgid "Upload a file"
 msgstr "파일 업로드"
+
+#. Button on a favorite whose kept file expired. It opens a file picker to upload the same file again.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "Upload again"
+msgstr "다시 업로드"
 
 #. Helper text under the role icon label in the community role editor.
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleIconField.tsx

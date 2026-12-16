@@ -33759,14 +33759,26 @@
 					},
 					"send_as": {
 						"type": "string",
-						"enum": ["attachment", "link"],
-						"description": "Send with favorite_item_id, or put the link in the message"
+						"const": "link",
+						"description": "Always link. Clients put the link in the message"
 					},
 					"status": {"$ref": "#/components/schemas/FavoriteItemStatus"},
 					"stored": {
 						"type": "boolean",
 						"description": "Whether the file is kept by Fluxer, for saved media copies and restored files"
 					},
+					"kept_until": {
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "date-time",
+								"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+							},
+							{"type": "null"}
+						],
+						"description": "When the kept file expires unless the favorite is sent again, null when there is no expiry"
+					},
+					"copy_expired": {"type": "boolean", "description": "Whether the kept file expired and was removed"},
 					"size": {
 						"description": "Size in bytes, 0 while unknown",
 						"$ref": "#/components/schemas/NonNegativeSafeIntegerType"
@@ -33808,6 +33820,8 @@
 					"send_as",
 					"status",
 					"stored",
+					"kept_until",
+					"copy_expired",
 					"size",
 					"favorited_at",
 					"last_used_at"
@@ -44112,8 +44126,8 @@
 					"People with an invite or a discovery listing can read channels that @everyone can see without joining",
 					"Members who aren't friends can't use the guild as a shared guild for direct messages",
 					"Guild expects large planned waves of new members. Invites are not paused after a raid",
-					"Guild can create and run stage channels",
-					"Guild cannot create or run stage channels, even when they are on for everyone",
+					"Deprecated and has no effect: every guild without STAGE_CHANNELS_DISABLED has stage channels",
+					"Guild cannot create or run stage channels",
 					"Guild can set up self-assignable role sections and turn on SELF_ASSIGNABLE_ROLES_ENABLED, even when the self_assignable_roles experiment leaves out the member making the change",
 					"Members can add and remove the roles in self_assignable_role_sections on themselves",
 					"Everyone who can send polls in the guild can create them while the polls experiment is on"
@@ -50981,7 +50995,7 @@
 					"You don't have access to this resource or feature.",
 					"Missing ACL.",
 					"Missing or invalid authorization header.",
-					"The requested scope isn't supported or you don't have permission to request it.",
+					"This token doesn't have the OAuth2 scope this request needs.",
 					"You don't have the permissions required to perform this action.",
 					"No active call.",
 					"No active subscription.",
@@ -50990,7 +51004,7 @@
 					"Not implemented.",
 					"No passkeys are registered.",
 					"Invalid request.",
-					"There are too many users with this username.",
+					"No user has that username and tag.",
 					"This application isn't a bot.",
 					"This message doesn't have a poll.",
 					"You're not friends with this user.",
@@ -50999,7 +51013,7 @@
 					"Use one of your passkeys to confirm it works before you turn on passkey two-factor authentication.",
 					"This poll has ended.",
 					"Polls aren't available for your account.",
-					"No active subscription.",
+					"You can't make this purchase right now.",
 					"Preview must be JPEG.",
 					"We couldn't process the request. Please try again.",
 					"You're being rate limited.",

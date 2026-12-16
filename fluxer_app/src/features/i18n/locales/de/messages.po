@@ -1808,14 +1808,6 @@ msgid "{count, plural, one {You're already connected to this voice channel from 
 msgstr "{count, plural, one {Du bist bereits von # anderen Gerät mit diesem Sprachkanal verbunden. Was möchtest du tun?} other {Du bist bereits von # anderen Geräten mit diesem Sprachkanal verbunden. Was möchtest du tun?}}"
 
 #: src/features/voice/components/alerts/VoiceConnectionConfirmModal.tsx
-msgid "{count, plural, one {You're already in this stage on # other device. What would you like to do?} other {You're already in this stage on # other devices. What would you like to do?}}"
-msgstr ""
-
-#: src/features/voice/components/alerts/VoiceConnectionConfirmModal.tsx
-msgid "{count, plural, one {You're already in this stage on another device. Switch to this device or cancel.} other {You're already using all # allowed connections for this stage. Switch to this device or cancel.}}"
-msgstr ""
-
-#: src/features/voice/components/alerts/VoiceConnectionConfirmModal.tsx
 msgid "{count, plural, one {You're already using the one allowed connection for this voice channel. Switch to this device or cancel.} other {You're already using all # allowed connections for this voice channel. Switch to this device or cancel.}}"
 msgstr "{count, plural, one {Du verwendest bereits die eine erlaubte Verbindung für diesen Sprachkanal. Wechsle zu diesem Gerät oder brich ab.} other {Du verwendest bereits alle # erlaubten Verbindungen für diesen Sprachkanal. Wechsle zu diesem Gerät oder brich ab.}}"
 
@@ -2363,6 +2355,11 @@ msgstr "{name} wartet"
 msgid "{name}, asked to go on stage"
 msgstr "{name}, auf die Bühne gebeten"
 
+#. Accessible label of a tile in the Favorites tab whose kept file expired. name is the item name.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "{name}, copy expired"
+msgstr "{name}, Kopie abgelaufen"
+
 #. Accessible label of a tile in the Favorites tab whose original file is no longer available. name is the item name.
 #: src/features/favorites/components/FavoritesMessages.ts
 msgid "{name}, file missing"
@@ -2591,6 +2588,16 @@ msgstr "{productName} kann den Ton dieser App hier nicht sicher getrennt aufnehm
 msgid "{productName} could not connect to the update service. Check your connection and try again."
 msgstr "{productName} konnte den Update-Dienst nicht erreichen. Überprüfe deine Verbindung und versuche es erneut."
 
+#. Title of the startup failure screen. productName is the app name, such as Fluxer.
+#: src/features/app/components/BootstrapErrorScreen.tsx
+msgid "{productName} couldn't start"
+msgstr "{productName} konnte nicht starten"
+
+#. Title of the crash screen. productName is the app name, such as Fluxer.
+#: src/features/app/components/ErrorFallback.tsx
+msgid "{productName} crashed"
+msgstr "{productName} ist abgestürzt"
+
 #. Invite page notice shown when automated raid protection pauses invites. productName is the Fluxer product name.
 #: src/features/invite/utils/InviteMessageDescriptors.ts
 msgid "{productName} detected a potential raid in this community, so invites are paused."
@@ -2610,10 +2617,6 @@ msgstr "{productName} hat einen potenziellen Raid erkannt. Neue Nutzer können d
 #: src/features/auth/flow/AccountRestrictionScreen.tsx
 msgid "{productName} doesn't allow sign-ups or sign-ins from this network."
 msgstr "{productName} erlaubt keine Registrierung oder Anmeldung aus diesem Netzwerk."
-
-#: src/features/app/components/BootstrapErrorScreen.tsx
-msgid "{productName} failed to start properly. This could be due to corrupted data or a temporary issue."
-msgstr "{productName} konnte nicht richtig gestartet werden. Dies kann an beschädigten Daten oder einem vorübergehenden Problem liegen."
 
 #. Banner in a web app installed on iPhone, iPad or Mac. productName is the app name. host is the new domain. Home Screen and Dock are Apple names.
 #: src/features/app/components/layout/app_layout/nagbars/DomainMovedNagbar.tsx
@@ -4104,6 +4107,11 @@ msgstr "Füge am Ende dieser Zeile ein \";\" hinzu."
 msgid "Add \":\" between the property and its value."
 msgstr "Füge ein \":\" zwischen Eigenschaft und Wert ein."
 
+#. Title of the one-time prompt on Linux, shown on first launch of the AppImage or tar.gz build, asking whether to create an app menu entry. {productName} is Fluxer.
+#: src/features/platform/components/LinuxAppMenuEntryPromptGate.tsx
+msgid "Add {productName} to your app menu?"
+msgstr "{productName} zum App-Menü hinzufügen?"
+
 #. Button or menu action label in the linked accounts tab. Keep it concise. Preserve {providerName}; it is the provider name, inserted by code.
 #: src/features/user/components/modals/tabs/LinkedAccountsTab.tsx
 msgid "Add {providerName} connection"
@@ -4749,6 +4757,11 @@ msgstr "Tags hinzufügen"
 msgid "Add themes and assets from a library file."
 msgstr "Themes und Assets aus einer Bibliotheksdatei hinzufügen."
 
+#. Primary button in the one-time Linux app menu prompt. Creates the app menu entry.
+#: src/features/platform/components/LinuxAppMenuEntryPromptGate.tsx
+msgid "Add to app menu"
+msgstr "Zum App-Menü hinzufügen"
+
 #. Textarea right-click context menu item that adds the selected misspelled word to the personal dictionary.
 #: src/features/channel/components/textarea/TextareaContextMenu.tsx
 msgid "Add to dictionary"
@@ -5052,15 +5065,13 @@ msgstr "Ausrichtungsoptionen sind nur auf breiteren Bildschirmen verfügbar"
 
 #. Column header in the notification overrides table. Short label for the All messages option. Standalone word; refers to "all messages".
 #. Date-range filter option meaning no time window is applied. Used on the community members page.
-#. Label for the all-categories tab in the Explore page.
-#. Label for the all-categories tab in the Explore page.
+#. Label for all categories in the Explore tabs and search filters.
 #. Short label in the channel and chat memes picker header. Keep it concise.
 #. Tab label in the DM friends view showing all friends.
 #: src/features/channel/components/direct_message/DMFriendsView.tsx
 #: src/features/channel/components/guild_members_page/GuildMembersPageDescriptors.ts
 #: src/features/channel/components/pickers/memes/MemesPickerHeader.tsx
-#: src/features/discovery/discovery/DiscoveryNavbar.tsx
-#: src/features/discovery/discovery/DiscoverySearchFilters.tsx
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 #: src/features/guild/components/modals/GuildNotificationSettingsModal.tsx
 msgid "All"
 msgstr "Alle"
@@ -5465,6 +5476,11 @@ msgstr "Bereits gelöscht"
 msgid "Already have an account?"
 msgstr "Du hast bereits einen Account?"
 
+#. Title of the prompt shown when joining a stage you are already connected to on another device.
+#: src/features/voice/components/alerts/VoiceConnectionConfirmModal.tsx
+msgid "Already in this stage"
+msgstr "Bereits mit dieser Bühne verbunden"
+
 #. Status label on a group DM invite embed when the current user is already a member.
 #: src/features/channel/components/InviteEmbed.tsx
 msgid "Already joined"
@@ -5491,6 +5507,11 @@ msgstr "Bereits eingerichtet"
 #: src/features/user/components/modals/PrivacySetupModal.tsx
 msgid "Also change the communities below to match"
 msgstr "Auch die unten aufgeführten Communitys entsprechend ändern"
+
+#. Desktop setting description under the Linux show in app menu toggle. fluxer:// is the link scheme and must stay as written. {productName} is Fluxer.
+#: src/features/user/components/modals/tabs/DesktopSettingsTab.tsx
+msgid "Also lets fluxer:// links open {productName} and lets the launcher icon show unread badges."
+msgstr "Dann öffnen sich fluxer://-Links in {productName} und das App-Symbol kann ungelesene Nachrichten kennzeichnen."
 
 #. Toggle-switch label in the moderator delete-message confirmation dialog. When enabled, confirming opens the report flow for the message, and the message is deleted when that flow ends. {productName} is the product name (e.g., Fluxer).
 #: src/features/messaging/commands/MessageCommands.tsx
@@ -5840,8 +5861,8 @@ msgstr "Animationen"
 msgid "Animations while unfocused"
 msgstr "Animationen, wenn nicht im Fokus"
 
-#. Category dropdown option in the "Explore" tab in community settings.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Anime & manga"
 msgstr "Anime & Manga"
 
@@ -5887,10 +5908,25 @@ msgstr "Jährlich"
 msgid "Anonymous"
 msgstr "Anonym"
 
+#. Line on an anonymous poll in a community channel that has ended. Moderators with the See votes on anonymous polls permission can see who voted. Other members only see the counts.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Anonymous poll. Moderators can see how people voted, other members can't."
+msgstr "Anonyme Umfrage. Moderatoren sehen, wer wie abgestimmt hat, andere Mitglieder nicht."
+
 #. Line on a poll, and in the poll composer, for an anonymous poll in a community channel where moderators with the See votes on anonymous polls permission can see who voted. Other members only see the counts.
 #: src/features/messaging/components/poll/PollPrivacyLine.tsx
 msgid "Anonymous poll. Moderators can see how you vote, other members can't."
 msgstr "Anonyme Umfrage. Moderatoren sehen, wie du abstimmst, andere Mitglieder nicht."
+
+#. Line on an open poll, and in the poll composer, for an anonymous poll in a community channel whose results show to each person once they have voted. Until the poll ends only moderators with the See votes on anonymous polls permission who have voted can see who voted, and after it ends all of them can. Other members only see the counts.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Anonymous poll. Moderators who vote can see how you voted, other members can't."
+msgstr "Anonyme Umfrage. Moderatoren, die abstimmen, sehen, wie du abgestimmt hast, andere Mitglieder nicht."
+
+#. Line on an open poll, and in the poll composer, for an anonymous poll in a community channel whose results show only once it has ended. Moderators with the See votes on anonymous polls permission can see who voted after it ends. Other members only see the counts.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Anonymous poll. Moderators will see how you voted when the poll ends, other members won't."
+msgstr "Anonyme Umfrage. Moderatoren sehen, wie du abgestimmt hast, wenn die Umfrage endet, andere Mitglieder nicht."
 
 #. Line on a poll, and in the poll composer, for an anonymous poll in a community channel. Other members, moderators and the author of the poll only see the counts.
 #: src/features/messaging/components/poll/PollPrivacyLine.tsx
@@ -6880,13 +6916,13 @@ msgstr "Animationen automatisch senden"
 
 #. Settings search entry description. One-line summary of what the settings search entry controls.
 #: src/features/user/components/settings_utils/search_index/ChatSettingsIndex.ts
-msgid "Automatically send GIFs from the picker without confirmation"
-msgstr "GIFs aus der Auswahl ohne Bestätigung automatisch senden"
+msgid "Automatically send GIFs and favorites from the pickers without confirmation"
+msgstr "GIFs und Favoriten aus der Auswahl ohne Bestätigung automatisch senden"
 
 #. Settings search entry label. Names the settings search entry in the settings UI.
 #: src/features/user/utils/UserMessageDescriptors.ts
-msgid "Automatically send GIFs when selected"
-msgstr "GIFs nach Auswahl automatisch senden"
+msgid "Automatically send GIFs and favorites when selected"
+msgstr "GIFs und Favoriten nach Auswahl automatisch senden"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
@@ -8186,6 +8222,7 @@ msgstr "Dateien können hier nicht hochgeladen werden"
 #. Button that closes the delete channel confirmation without deleting.
 #. Button that closes the device logout confirmation without changes.
 #. Button that closes the regenerate backup codes confirmation without changes.
+#. Button that closes the reset app data confirmation without changing anything.
 #. Generic secondary-button label that dismisses a modal/sheet/form without saving.
 #. Keyboard shortcut action label shown in the shortcuts list and keybind editor. Keep short, sentence case.
 #: src/features/auth/components/modals/AccountDeleteModal.tsx
@@ -8222,6 +8259,7 @@ msgstr "Dateien können hier nicht hochgeladen werden"
 #: src/features/moderation/components/modals/BanMemberModal.tsx
 #: src/features/moderation/components/modals/RemoveTimeoutModal.tsx
 #: src/features/moderation/components/modals/TimeoutMemberModal.tsx
+#: src/features/platform/crash_reports/ResetAppDataDialog.tsx
 #: src/features/theme/components/modals/ThemeAcceptModal.tsx
 #: src/features/user/components/modals/BouncedEmailChangeModal.tsx
 #: src/features/user/components/modals/EmailChangeModal.tsx
@@ -11503,8 +11541,6 @@ msgstr "Statistik-JSON in die Zwischenablage kopiert"
 
 #. Generic success toast confirming that content was copied to the clipboard.
 #. Toast shown after copying text to the clipboard succeeds.
-#. Toast shown after copying text to the clipboard succeeds.
-#: src/features/app/components/BootstrapErrorScreen.tsx
 #: src/features/ui/action_menu/items/MediaMenuData.tsx
 #: src/features/ui/commands/TextCopyCommands.ts
 msgid "Copied to clipboard"
@@ -11661,6 +11697,11 @@ msgstr "Emoji-URL kopieren"
 #: src/features/voice/components/voice_connection_status/shared.ts
 msgid "Copy endpoint"
 msgstr "Endpunkt kopieren"
+
+#. Shown on a favorite whose kept file expired because it was not sent for a long time. Used on tiles, in lists and in the details line.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "Copy expired"
+msgstr "Kopie abgelaufen"
 
 #. Media context menu action that copies the URL of the file attachment.
 #: src/features/ui/action_menu/items/MediaMenuData.tsx
@@ -11827,13 +11868,6 @@ msgstr "Rollen-ID kopieren"
 #: src/features/auth/components/modals/MfaTotpEnableModal.tsx
 msgid "Copy setup key"
 msgstr "Einrichtungsschlüssel kopieren"
-
-#. Button on the crash screen that copies developer diagnostic text.
-#. Button on the crash screen that copies developer diagnostic text.
-#: src/features/app/components/BootstrapErrorScreen.tsx
-#: src/features/app/components/ErrorFallback.tsx
-msgid "Copy stack trace"
-msgstr "Stack-Trace kopieren"
 
 #. Menu item label in the screen share menu. Copies stats for nerds data as JSON to the clipboard.
 #: src/features/voice/components/StatsForNerdsCopyDescriptors.ts
@@ -12030,6 +12064,11 @@ msgstr "Nutzer konnte nicht blockiert werden. Versuche es noch einmal."
 #: src/features/relationship/components/alerts/RelationshipErrorModalUtils.tsx
 msgid "Couldn't block user"
 msgstr "Nutzer konnte nicht blockiert werden"
+
+#. Toast shown when sending a favorite whose kept file expired, and uploading the copy on this computer again did not work. name is the item name.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "Couldn't bring back {name}. Its copy has expired."
+msgstr "{name} konnte nicht wiederhergestellt werden. Die Kopie ist abgelaufen."
 
 #. Title of the error modal shown when cancelling an outgoing friend request fails.
 #: src/features/relationship/components/alerts/RelationshipErrorModalUtils.tsx
@@ -12594,6 +12633,11 @@ msgstr "Das Angebot konnte nicht gesendet werden. Versuche es erneut."
 #: src/features/auth/hooks/useVerifyEmailAction.tsx
 msgid "Couldn't send the verification email"
 msgstr "Verifizierungs-E-Mail konnte nicht gesendet werden"
+
+#. Shown on a crash screen when sending the crash report failed.
+#: src/features/platform/crash_reports/CrashScreen.tsx
+msgid "Couldn't send, try again later."
+msgstr "Senden fehlgeschlagen, versuche es später erneut."
 
 #. Heading when a one-time sign-in link could not sign the person in.
 #: src/features/auth/components/pages/SignInLinkPage.tsx
@@ -16124,8 +16168,8 @@ msgstr "Nachricht wird bearbeitet"
 msgid "Editor settings"
 msgstr "Editor-Einstellungen"
 
-#. Category dropdown option in the "Explore" tab in community settings.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Education"
 msgstr "Bildung"
 
@@ -17056,8 +17100,8 @@ msgstr "Gib deinen Benutzernamen und den Wiederherstellungsschlüssel aus deinem
 msgid "Enter your username and this recovery key."
 msgstr "Gib deinen Benutzernamen und diesen Wiederherstellungsschlüssel ein."
 
-#. Category dropdown option in the "Explore" tab in community settings.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Entertainment"
 msgstr "Unterhaltung"
 
@@ -17862,10 +17906,6 @@ msgstr "Meldung konnte nicht gesendet werden. Versuche es erneut."
 #: src/features/auth/flow/useForgotPasswordForm.ts
 msgid "Failed to send reset link. Try again."
 msgstr "Link zum Zurücksetzen konnte nicht gesendet werden. Versuche es erneut."
-
-#: src/features/app/components/BootstrapErrorScreen.tsx
-msgid "Failed to start"
-msgstr "Starten fehlgeschlagen"
 
 #. Error text in the camera preview modal when the camera stream cannot be opened. Prompts user to check OS / browser permissions.
 #: src/features/voice/components/modals/CameraPreviewModal.tsx
@@ -19286,10 +19326,10 @@ msgctxt "gamepad-button-name"
 msgid "Gamepad Y / Triangle"
 msgstr "Gamepad Y / Dreieck"
 
-#. Category dropdown option in the "Explore" tab in community settings.
+#. Community category in Explore tabs, search filters and community settings.
 #. Streaming preset label in the stream settings menu. Higher frame rate, optimized for video games.
 #. Video settings label for the motion-focused screen share quality preset.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 #: src/features/user/components/modals/tabs/UserVideoTabState.ts
 #: src/features/voice/utils/VoiceSharedMessageDescriptors.ts
 msgid "Gaming"
@@ -21436,6 +21476,11 @@ msgstr "Meine Zwei-Faktor-Backup-Codes in das PDF und den Ausdruck aufnehmen"
 msgid "Include the community ID."
 msgstr "Gib die Community-ID an."
 
+#. Short note under the Send crash report button that says what a crash report contains.
+#: src/features/platform/crash_reports/CrashScreen.tsx
+msgid "Includes the error, app version and browser, never your messages."
+msgstr "Enthält den Fehler, die App-Version und den Browser, nie deine Nachrichten."
+
 #. Note under the Operator Pass price when buying one pass. The price includes tax and is paid once, it never renews.
 #: src/features/premium/components/operator_pass/checkout/OperatorPassPriceBlock.tsx
 msgid "Including tax, paid once."
@@ -22613,6 +22658,11 @@ msgstr "Nach dem Loslassen noch kurz weiter übertragen."
 #: src/features/user/components/settings_utils/search_index/DesktopSettingsIndex.ts
 msgid "Keep window dimensions and placement between reloads"
 msgstr "Fenstergröße und -position nach Neuladen beibehalten"
+
+#. Shown in the favorite editor for a file Fluxer keeps. date is the day the file expires if it is not sent, such as 12 Mar 2027.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "Kept until {date}, sending it keeps it longer"
+msgstr "Aufbewahrt bis {date}, Senden verlängert die Aufbewahrung"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/KeybindsIndex.ts
@@ -25517,8 +25567,8 @@ msgstr "Rolle in der Mitgliederliste nach oben verschoben"
 msgid "Moved the role up in the role list"
 msgstr "Rolle in der Rollenliste nach oben verschoben"
 
-#. Category dropdown option in the "Explore" tab in community settings. "TV" is the abbreviation for television.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings. "TV" is short for television.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Movies & TV"
 msgstr "Filme & TV"
 
@@ -25537,8 +25587,8 @@ msgstr "Multi-Faktor"
 msgid "Multi-line"
 msgstr "Mehrere Zeilen"
 
-#. Category dropdown option in the "Explore" tab in community settings.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Music"
 msgstr "Musik"
 
@@ -27224,6 +27274,7 @@ msgstr "Nicht aufgeführt."
 #. Button that dismisses the optional passkey offer.
 #. Quiet secondary button that skips one macOS permission for now.
 #. Secondary button on the voice-session-restore nagbar. Dismisses the reconnect prompt.
+#. Secondary button that closes the one-time Linux app menu prompt without creating the entry.
 #. Secondary button that closes the one-time recovery kit prompt.
 #. Secondary button that closes the passkey update modal after an attempt failed.
 #. Setup wizard option that leaves the push relay off.
@@ -27238,6 +27289,7 @@ msgstr "Nicht aufgeführt."
 #: src/features/auth/state/NewDeviceMonitoring.tsx
 #: src/features/gift/components/ChatGiftSendBar.tsx
 #: src/features/permissions/system/components/MacPermissionPrompt.tsx
+#: src/features/platform/components/LinuxAppMenuEntryPromptGate.tsx
 #: src/features/user/components/modals/tabs/account_security_tab/RecoveryKitSettings.tsx
 #: src/features/user/components/RecoveryKitReminderGate.tsx
 msgid "Not now"
@@ -28754,9 +28806,9 @@ msgstr "Ursprünglich gebannt von {user} am {date}"
 msgid "Originally banned on {date}"
 msgstr "Ursprünglich gebannt am {date}"
 
-#. Catch-all category dropdown option in the "Explore" tab in community settings.
+#. Catch-all community category in Explore tabs, search filters and community settings.
 #. Collapsible group heading in the "Colors and fonts" list in Settings > Themes, for tokens that fit no other group.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 #: src/features/theme_settings/utils/TokenGroups.ts
 msgid "Other"
 msgstr "Sonstiges"
@@ -30736,10 +30788,25 @@ msgstr "Öffentlicher Bot"
 msgid "Public community"
 msgstr "Öffentliche Community"
 
+#. Line on a public poll that has ended. Everyone who can see the poll in this channel can see who voted for what.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Public poll. Everyone in this channel can see how people voted."
+msgstr "Öffentliche Umfrage. Alle in diesem Kanal sehen, wer wie abgestimmt hat."
+
 #. Line on a poll, and in the poll composer, saying that everyone who can see the poll in this channel can see who voted for what.
 #: src/features/messaging/components/poll/PollPrivacyLine.tsx
 msgid "Public poll. Everyone in this channel can see how you vote."
 msgstr "Öffentliche Umfrage. Alle in diesem Kanal sehen, wie du abstimmst."
+
+#. Line on an open poll, and in the poll composer, for a public poll whose results show only once it has ended. Until then members do not see who voted for what, and after it ends everyone who can see the poll in this channel can.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Public poll. Everyone in this channel will see how you voted when the poll ends."
+msgstr "Öffentliche Umfrage. Alle in diesem Kanal sehen, wie du abgestimmt hast, wenn die Umfrage endet."
+
+#. Line on an open poll, and in the poll composer, for a public poll whose results show to each person once they have voted. Until the poll ends only members who have voted see who voted for what, and after it ends everyone who can see the poll in this channel can.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Public poll. People in this channel who vote can see how you voted."
+msgstr "Öffentliche Umfrage. Wer in diesem Kanal abstimmt, sieht, wie du abgestimmt hast."
 
 #. Confirm button on the alert shown before publishing a message from an announcement channel.
 #. Link-style button in the prompt under a new announcement channel message. Publishes the message to the communities that follow the channel.
@@ -31676,8 +31743,12 @@ msgstr "Zum Anwenden neu starten"
 msgid "Release delay"
 msgstr "Verzögerung beim Loslassen"
 
+#. Button on the crash screen that reloads the app.
+#. Button on the crash screen that reloads the app.
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #. Troubleshooting menu item. Reloads the renderer process. Keep short.
+#: src/features/app/components/ErrorFallback.tsx
+#: src/features/auth/flow/AuthRouteLoadError.tsx
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 #: src/features/user/components/settings_utils/search_index/KeybindsIndex.ts
 msgid "Reload"
@@ -31702,9 +31773,7 @@ msgstr "Lade {productName} neu, um das Web-Update zu nutzen"
 msgid "Reload {productName} to use web update {version}"
 msgstr "Lade {productName} neu, um das Web-Update {version} zu nutzen"
 
-#. Button on the crash screen that reloads the current app.
 #: src/app/AppBootstrap.tsx
-#: src/features/app/components/ErrorFallback.tsx
 msgid "Reload app"
 msgstr "App neu laden"
 
@@ -31721,6 +31790,13 @@ msgstr "Neu laden, um Engine-Änderung zu übernehmen"
 #: src/features/channel/components/channel_header_components/UpdaterIcon.tsx
 msgid "Reload to update"
 msgstr "Zum Aktualisieren neu laden"
+
+#. Crash screen text when a crash report can be sent.
+#. Crash screen text when a crash report can be sent.
+#: src/features/app/components/ErrorFallback.tsx
+#: src/features/auth/flow/AuthRouteLoadError.tsx
+msgid "Reloading usually fixes it. Sending a report helps us find the cause."
+msgstr "Neu laden behebt das meistens. Ein Bericht hilft uns, die Ursache zu finden."
 
 #. Description text in the text to speech.
 #: src/features/user/components/modals/tabs/notifications_tab/TextToSpeech.tsx
@@ -32520,6 +32596,12 @@ msgstr "Profil melden"
 msgid "Report sent"
 msgstr "Meldung gesendet"
 
+#. Shown on a crash screen after a crash report was sent.
+#: src/features/platform/crash_reports/CrashScreen.tsx
+msgctxt "crash-report"
+msgid "Report sent"
+msgstr "Bericht gesendet"
+
 #. Button or menu action label in the moderation report step selection. Keep it concise. Keep the tone plain and specific.
 #: src/features/moderation/components/report/ReportStepSelection.tsx
 msgid "Report type"
@@ -32704,11 +32786,13 @@ msgid "Resent"
 msgstr "Erneut gesendet"
 
 #. Button that resets the theme color to the default indigo in the setup wizard branding step.
+#. Destructive button that clears local app data except preserved drafts and reloads the app.
 #: src/features/app/components/dialogs/shared/UnsavedChangesBannerContent.tsx
 #: src/features/app/components/floating/ColorPickerPopover.tsx
 #: src/features/app/components/setup/SetupBrandingFields.tsx
 #: src/features/input/components/KeybindRecorder.tsx
 #: src/features/messaging/components/modals/ImageCropModal.tsx
+#: src/features/platform/crash_reports/ResetAppDataDialog.tsx
 msgid "Reset"
 msgstr "Zurücksetzen"
 
@@ -32747,10 +32831,8 @@ msgid "Reset and restart"
 msgstr "Zurücksetzen und neu starten"
 
 #. Confirm dialog title for the destructive reset action.
-#. Destructive button on the crash screen. Clears local app data except preserved drafts.
-#. Destructive button on the startup failure screen. Clears local app data except preserved drafts.
-#: src/features/app/components/BootstrapErrorScreen.tsx
-#: src/features/app/components/ErrorFallback.tsx
+#. Text button on a crash screen that opens a confirmation to clear local app data except preserved drafts.
+#: src/features/platform/crash_reports/CrashScreen.tsx
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Reset app data"
 msgstr "App-Daten zurücksetzen"
@@ -32759,6 +32841,11 @@ msgstr "App-Daten zurücksetzen"
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Reset app data and restart"
 msgstr "App-Daten zurücksetzen und neu starten"
+
+#. Title of the confirmation shown before clearing local app data from a crash screen.
+#: src/features/platform/crash_reports/ResetAppDataDialog.tsx
+msgid "Reset app data?"
+msgstr "App-Daten zurücksetzen?"
 
 #. Confirmation title before resetting theme data in Settings > Themes.
 #: src/features/theme_settings/components/ShareAndBackUpSection.tsx
@@ -33812,8 +33899,8 @@ msgstr "Scanne, um die Wiederherstellungsseite mit bereits ausgefüllten Angaben
 msgid "Scheduled maintenance nagbar"
 msgstr "Hinweisleiste für geplante Wartung"
 
-#. Category dropdown option in the "Explore" tab in community settings.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Science & technology"
 msgstr "Wissenschaft & Technik"
 
@@ -34956,6 +35043,11 @@ msgstr "Senden-Button"
 msgid "Send code"
 msgstr "Code senden"
 
+#. Button on a crash screen that sends one crash report to the developers of the app. Pressing it is the consent to send.
+#: src/features/platform/crash_reports/CrashScreen.tsx
+msgid "Send crash report"
+msgstr "Absturzbericht senden"
+
 #: src/features/moderation/components/report/ReportStepDetails.tsx
 msgid "Send DSA report"
 msgstr "DSA-Meldung senden"
@@ -35122,6 +35214,11 @@ msgstr "Senden:"
 #: src/features/app/components/dialogs/shared/UseForwardDestinations.ts
 msgid "Sending messages is disabled in this community"
 msgstr "Das Senden von Nachrichten ist in dieser Community deaktiviert"
+
+#. Disabled button label on a crash screen while a crash report is being sent.
+#: src/features/platform/crash_reports/CrashScreen.tsx
+msgid "Sending…"
+msgstr "Wird gesendet…"
 
 #. Description for the stereo microphone switch in the voice settings.
 #: src/features/voice/utils/noise_suppression/NoiseSuppressionLabels.ts
@@ -36223,6 +36320,11 @@ msgstr "Symbol anzeigen, wenn eingeklappt"
 msgid "Show in all communities"
 msgstr "In allen Communitys anzeigen"
 
+#. Desktop setting toggle label on Linux for the AppImage and tar.gz builds. Adds or removes the app menu entry that the app writes for itself.
+#: src/features/user/components/modals/tabs/DesktopSettingsTab.tsx
+msgid "Show in app menu"
+msgstr "Im App-Menü anzeigen"
+
 #. Desktop app menu item that shows the copy of a favorite in the folder on this computer.
 #. Opens the folder containing a downloaded file.
 #: src/features/app/components/layout/NativeDownloads.tsx
@@ -36792,6 +36894,11 @@ msgctxt "security-settings-section"
 msgid "Sign-in details"
 msgstr "Anmeldedaten"
 
+#. Title shown in place of a sign-in step that crashed.
+#: src/features/auth/flow/AuthRouteLoadError.tsx
+msgid "Sign-in didn't load"
+msgstr "Die Anmeldung wurde nicht geladen"
+
 #. Accessible label for the stepped sign-in panel.
 #: src/features/auth/flow/AuthLoginLayout.tsx
 msgid "Sign-in flow"
@@ -37262,19 +37369,16 @@ msgstr "Jemand hat dir {premiumProductName} geschenkt. Deine Vorteile bleiben bi
 msgid "Someone is claiming this gift right now. Try again in a moment."
 msgstr ""
 
+#. Startup failure screen text when no crash report can be sent.
+#: src/features/app/components/BootstrapErrorScreen.tsx
+msgid "Something stopped the app from loading. Trying again usually fixes it."
+msgstr "Etwas hat das Laden der App verhindert. Ein erneuter Versuch behebt das meistens."
+
 #. Generic error modal title for an unexpected failure.
 #: src/features/auth/flow/HandoffCodeDisplay.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 msgid "Something went wrong"
 msgstr "Etwas ist schiefgelaufen"
-
-#: src/features/app/components/ErrorFallback.tsx
-msgid "Something went wrong and the app crashed. An update is available that may fix this issue."
-msgstr "Etwas ist schiefgelaufen und die App ist abgestürzt. Es ist ein Update verfügbar, das dieses Problem möglicherweise behebt."
-
-#: src/features/app/components/ErrorFallback.tsx
-msgid "Something went wrong and the app crashed. Try reloading or resetting the app."
-msgstr "Etwas ist schiefgelaufen und die App ist abgestürzt. Versuche, die App neu zu laden oder zurückzusetzen."
 
 #: src/features/channel/components/guild_members_page/MembersTableEmptyState.tsx
 msgid "Something went wrong loading members. Try again later."
@@ -37318,6 +37422,11 @@ msgstr "Bei der Rückerstattung ist ein Fehler aufgetreten. Kontaktiere den Supp
 #: src/features/guild/components/modals/guild_tabs/GuildAuditLogTab.tsx
 msgid "Something went wrong while loading the activity log."
 msgstr "Beim Laden des Aktivitätsprotokolls ist ein Fehler aufgetreten."
+
+#. Text shown in place of a sign-in step that crashed when no crash report can be sent.
+#: src/features/auth/flow/AuthRouteLoadError.tsx
+msgid "Something went wrong while loading this step. Reloading usually fixes it."
+msgstr "Beim Laden dieses Schritts ist etwas schiefgelaufen. Neu laden behebt das meistens."
 
 #. Body of the error modal shown when opening the billing customer portal from the premium-expired nagbar fails.
 #: src/features/premium/utils/PremiumMessageDescriptors.ts
@@ -37391,6 +37500,11 @@ msgstr "Es ist ein Fehler aufgetreten. Lade die Seite neu oder fordere eine neue
 #: src/features/auth/components/pages/AuthorizeIPPage.tsx
 msgid "Something went wrong. Reload the page or sign in again."
 msgstr "Es ist ein Fehler aufgetreten. Lade die Seite neu oder melde dich erneut an."
+
+#. Crash screen text when no crash report can be sent.
+#: src/features/app/components/ErrorFallback.tsx
+msgid "Something went wrong. Reloading usually fixes it."
+msgstr "Etwas ist schiefgelaufen. Neu laden behebt das meistens."
 
 #. Description text in the pin failed modal.
 #: src/features/messaging/components/alerts/PinFailedModal.tsx
@@ -37795,6 +37909,11 @@ msgstr ""
 #: src/features/voice/components/compact_voice_call_view/shared.ts
 msgid "Stage. {statusText}."
 msgstr ""
+
+#. Body of the prompt shown when joining a stage you are already connected to on another device. Stages allow only one connection per user.
+#: src/features/voice/components/alerts/VoiceConnectionConfirmModal.tsx
+msgid "Stages allow one device at a time. Switching moves you here and disconnects your other device."
+msgstr "Bühnen erlauben jeweils nur ein Gerät. Wenn du wechselst, bist du über dieses Gerät verbunden und dein anderes Gerät wird getrennt."
 
 #. Error shown when someone tries to join a stage channel while stages are turned off for the community.
 #. Toast shown when stage channels are turned off for the community or the instance.
@@ -38490,8 +38609,8 @@ msgstr "Video streamen"
 msgid "Stream volume"
 msgstr "Stream-Lautstärke"
 
-#. Category dropdown option in the "Explore" tab in community settings. Communities run by a streamer, video maker or artist for their audience.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings. Communities run by a streamer, video maker or artist for their audience.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Streamers, video makers and artists"
 msgstr "Streamer, Videomacher und Künstler"
 
@@ -39543,14 +39662,6 @@ msgstr "Die Administratoren dieser Instanz prüfen deine Meldung. Wir geben nich
 msgid "The API is on a different origin than this page, so setup requests are sent without your session. Check the public origin and port this instance is configured with, then reload."
 msgstr "Die API hat einen anderen Ursprung als diese Seite, daher werden Setup-Anfragen ohne deine Sitzung gesendet. Überprüfe den öffentlichen Ursprung und Port, mit dem diese Instanz konfiguriert ist, und lade dann neu."
 
-#: src/features/app/components/ErrorFallback.tsx
-msgid "The app crashed"
-msgstr "Die App ist abgestürzt"
-
-#: src/features/app/components/ErrorFallback.tsx
-msgid "The app has crashed. Checking for updates that might fix this issue…"
-msgstr "Die App ist abgestürzt. Es wird nach Updates gesucht, die das Problem beheben könnten …"
-
 #. Text under the heading The Operator badge on a slide in the Operator Pass checkout dialog. The quoted example is the text on the badge, translate it the way the app shows it in your language. Operator badge is a name, keep Operator in English. Never add a word that says how long the badge lasts.
 #: src/features/premium/components/operator_pass/checkout/OperatorPassShowcaseSlides.ts
 msgid "The badge on your Fluxer profile shows when you got your pass, like \"Operator Pass since November 2026\". You can hide it, or just its date, in your settings at any time."
@@ -40333,6 +40444,11 @@ msgstr "Dieser Account oder das Netzwerk, das du nutzt, ist in {labsName} gesper
 msgid "This action cannot be undone. All associated data, including the bot user, will be permanently deleted."
 msgstr "Diese Aktion kann nicht rückgängig gemacht werden. Alle zugehörigen Daten, einschließlich des Bot-Nutzers, werden dauerhaft gelöscht."
 
+#. Body of the one-time Linux app menu prompt. fluxer:// is the link scheme and must stay as written. {productName} is Fluxer.
+#: src/features/platform/components/LinuxAppMenuEntryPromptGate.tsx
+msgid "This also lets fluxer:// links open {productName} and lets the launcher icon show unread badges. You can change this later in settings."
+msgstr "Dann öffnen sich fluxer://-Links in {productName} und das App-Symbol kann ungelesene Nachrichten kennzeichnen. Du kannst das später in den Einstellungen ändern."
+
 #. Error modal body shown when an animated image has too many frames or pixels to crop in the browser.
 #: src/features/messaging/components/modals/ImageCropModal.tsx
 msgid "This animation is too long or too large to crop. Try a shorter or smaller file."
@@ -40657,6 +40773,11 @@ msgstr "Dies enthält sensible Inhalte."
 #: src/features/channel/components/channel_view/DMChannelView.tsx
 msgid "This conversation is no longer available."
 msgstr "Diese Unterhaltung ist nicht mehr verfügbar."
+
+#. Tooltip and toast on a favorite whose kept file expired. It cannot be sent until the file is uploaded again.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "This copy has expired. You can remove it or upload it again."
+msgstr "Diese Kopie ist abgelaufen. Du kannst sie entfernen oder erneut hochladen."
 
 #. Problem shown in the quick CSS editor on a line with a CSS syntax error.
 #: src/features/theme_settings/editor/CssLint.ts
@@ -41331,6 +41452,11 @@ msgstr "Dieser Anmeldelink ist abgelaufen oder wurde bereits verwendet."
 #: src/features/auth/flow/auth_login_core/useDesktopHandoffFlow.ts
 msgid "This sign-in request expired or was cancelled in the {productName} app. Start again from the app."
 msgstr "Diese Anmeldeanfrage ist in der {productName}-App abgelaufen oder wurde abgebrochen. Bitte starte sie erneut aus der App."
+
+#. Body of the confirmation shown before clearing local app data from a crash screen. Drafts are kept.
+#: src/features/platform/crash_reports/ResetAppDataDialog.tsx
+msgid "This signs you out on this device and clears local settings. Your account and messages are not affected."
+msgstr "Dadurch wirst du auf diesem Gerät abgemeldet und lokale Einstellungen werden gelöscht. Dein Konto und deine Nachrichten sind davon nicht betroffen."
 
 #. Error shown when the gateway this session is connected to does not support stage channels yet, for example during an update.
 #: src/features/voice/engine/media_engine_facade/shared.ts
@@ -42051,6 +42177,11 @@ msgstr "Gesamte Analysezeit:"
 msgid "TOTP"
 msgstr "TOTP"
 
+#. Status text in the security key PIN modal shown after the PIN is sent, while the app waits for the user to touch the key. Keep the tone plain and specific.
+#: src/features/auth/components/modals/PasskeyPinModal.tsx
+msgid "Touch your security key to continue."
+msgstr "Berühre deinen Sicherheitsschlüssel, um fortzufahren."
+
 #. Subtitle under the activity-log page title.
 #: src/features/guild/components/modals/guild_tabs/GuildAuditLogTab.tsx
 msgid "Track moderator actions across the community."
@@ -42389,6 +42520,11 @@ msgstr "Stattdessen Sicherheitsschlüssel/Passkey verwenden"
 #: src/features/messaging/components/alerts/MessageSendFailedModal.tsx
 msgid "Try sending your message again."
 msgstr "Versuch, deine Nachricht noch einmal zu senden."
+
+#. Startup failure screen text when a crash report can be sent.
+#: src/features/app/components/BootstrapErrorScreen.tsx
+msgid "Trying again usually fixes it. Sending a report helps us find the cause."
+msgstr "Ein erneuter Versuch behebt das meistens. Ein Bericht hilft uns, die Ursache zu finden."
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
@@ -43090,9 +43226,7 @@ msgstr "Unbekannte Community"
 msgid "Unknown device"
 msgstr "Unbekanntes Gerät"
 
-#. Fallback diagnostic text on the crash screen when an Error object has no message.
 #. Fallback error text shown when LaTeX rendering fails without an error message.
-#: src/features/app/components/ErrorFallback.tsx
 #: src/features/messaging/components/markdown/renderers/common/CodeElements.tsx
 msgid "Unknown error"
 msgstr "Unbekannter Fehler"
@@ -43617,11 +43751,6 @@ msgstr "Aktualisiere {productName}, um systemweite Tastenkombinationen unter Way
 msgid "Update {productName} to view this message."
 msgstr "Aktualisiere {productName}, um diese Nachricht anzuzeigen."
 
-#. Button on the crash screen that applies a found app update.
-#: src/features/app/components/ErrorFallback.tsx
-msgid "Update app"
-msgstr "App aktualisieren"
-
 #. Tooltip and accessible label on the channel header updater icon in the desktop app when a new desktop version must be downloaded by hand. Clicking it opens the download.
 #: src/features/channel/components/channel_header_components/UpdaterIcon.tsx
 msgid "Update available"
@@ -43764,6 +43893,11 @@ msgstr "Lade einen eigenen Ton hoch, der automatisch abgespielt wird, wenn du ei
 #: src/features/input/state/input_keybind/shared.ts
 msgid "Upload a file"
 msgstr "Datei hochladen"
+
+#. Button on a favorite whose kept file expired. It opens a file picker to upload the same file again.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "Upload again"
+msgstr "Erneut hochladen"
 
 #. Helper text under the role icon label in the community role editor.
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleIconField.tsx

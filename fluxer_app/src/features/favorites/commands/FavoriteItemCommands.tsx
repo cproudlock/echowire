@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import Accessibility from '@app/features/accessibility/state/Accessibility';
 import {Endpoints} from '@app/features/app/constants/Endpoints';
 import {ResettableStates} from '@app/features/app/state/ResettableStates';
 import MemesPicker from '@app/features/emoji/state/MemesPicker';
@@ -22,6 +23,7 @@ import {openFavoritesPicker} from '@app/features/favorites/utils/OpenFavoritesPi
 import SessionManager from '@app/features/platform/state/AuthSession';
 import {http} from '@app/features/platform/transport/RestTransport';
 import {Logger} from '@app/features/platform/utils/AppLogger';
+import {ComponentBus} from '@app/features/platform/utils/ComponentBus';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {ME} from '@fluxer/constants/src/AppConstants';
@@ -603,4 +605,12 @@ export async function fetchAllWires(): Promise<Array<FavoriteItemWire>> {
 
 export function recordUse(item: FavoriteItem): void {
 	MemesPicker.recordMemeUse(item.id);
+}
+
+export function send(item: FavoriteItem, options: {shiftKey: boolean; autoSend?: boolean; onClose?: () => void}): void {
+	if (item.isUnavailable) return;
+	const {shiftKey, onClose} = options;
+	const autoSend = options.autoSend ?? Accessibility.autoSendKlipyGifs !== shiftKey;
+	ComponentBus.dispatch('FAVORITE_ITEM_SELECT', {item, autoSend});
+	if (!shiftKey) onClose?.();
 }

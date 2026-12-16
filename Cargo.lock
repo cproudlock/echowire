@@ -1949,9 +1949,9 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "ecdsa"
-version = "0.17.0"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0681a4fc24c767085329728d8dfba959af91228aa4610cca4f8ce317ba46ae0"
+checksum = "b31635845eb6b8be1cc614f7362b617641f5cac177e88da15cc759461c832d53"
 dependencies = [
  "der 0.8.3",
  "digest 0.11.3",
@@ -2322,6 +2322,7 @@ dependencies = [
  "bytes",
  "chrono",
  "clap",
+ "flate2",
  "hex",
  "md-5",
  "reqwest",
@@ -2333,6 +2334,38 @@ dependencies = [
  "tokio",
  "walkdir",
  "zip",
+]
+
+[[package]]
+name = "fluxer-common"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "aws-credential-types",
+ "aws-sigv4",
+ "axum",
+ "base64 0.23.1",
+ "hex",
+ "hmac",
+ "http",
+ "libc",
+ "maxminddb",
+ "moka",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror",
+ "time",
+ "tokio",
+ "tokio-util",
+ "tower-layer",
+ "tower-service",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "urlencoding",
 ]
 
 [[package]]
@@ -2363,8 +2396,8 @@ name = "fluxer-gifs"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "fluxer-common",
  "fluxer-svc",
- "fluxer_common",
  "futures",
  "moka",
  "reqwest",
@@ -2375,6 +2408,15 @@ dependencies = [
  "tracing",
  "url",
  "urlencoding",
+]
+
+[[package]]
+name = "fluxer-markdown-parser"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2398,7 +2440,7 @@ dependencies = [
  "bytes",
  "cc",
  "clap",
- "fluxer_common",
+ "fluxer-common",
  "futures-util",
  "hex",
  "hmac",
@@ -2438,9 +2480,9 @@ dependencies = [
  "anyhow",
  "base64 0.23.1",
  "chrono",
+ "fluxer-common",
+ "fluxer-markdown-parser",
  "fluxer-svc",
- "fluxer_common",
- "fluxer_markdown_parser",
  "futures",
  "mime_guess",
  "redis",
@@ -2462,8 +2504,8 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "clap",
+ "fluxer-common",
  "fluxer-svc",
- "fluxer_common",
  "futures",
  "hmac",
  "hyper",
@@ -2489,6 +2531,7 @@ name = "fluxer-server"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "fluxer-common",
  "fluxer-gifs",
  "fluxer-messages",
  "fluxer-push",
@@ -2498,7 +2541,6 @@ dependencies = [
  "fluxer-users",
  "fluxer_admin",
  "fluxer_app_proxy",
- "fluxer_common",
  "rustls",
  "tokio",
  "tokio-util",
@@ -2510,8 +2552,8 @@ name = "fluxer-snowflakes"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "fluxer-common",
  "fluxer-svc",
- "fluxer_common",
  "serde",
  "tokio",
  "tokio-util",
@@ -2529,7 +2571,7 @@ dependencies = [
  "bytes",
  "chrono",
  "deadpool-postgres",
- "fluxer_common",
+ "fluxer-common",
  "futures",
  "rmp-serde",
  "rustls",
@@ -2555,9 +2597,9 @@ dependencies = [
  "chrono",
  "encoding_rs",
  "entities",
+ "fluxer-common",
+ "fluxer-markdown-parser",
  "fluxer-svc",
- "fluxer_common",
- "fluxer_markdown_parser",
  "hickory-resolver",
  "html5ever",
  "infer",
@@ -2582,8 +2624,8 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
+ "fluxer-common",
  "fluxer-svc",
- "fluxer_common",
  "futures",
  "hmac",
  "moka",
@@ -2604,8 +2646,8 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "chrono",
- "fluxer_common",
- "fluxer_markdown_parser",
+ "fluxer-common",
+ "fluxer-markdown-parser",
  "hmac",
  "maud",
  "openapiv3",
@@ -2637,7 +2679,7 @@ dependencies = [
  "anyhow",
  "axum",
  "base64 0.23.1",
- "fluxer_common",
+ "fluxer-common",
  "futures-util",
  "hex",
  "rand 0.10.4",
@@ -2663,38 +2705,6 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "fluxer_common"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "aws-credential-types",
- "aws-sigv4",
- "axum",
- "base64 0.23.1",
- "hex",
- "hmac",
- "http",
- "libc",
- "maxminddb",
- "moka",
- "reqwest",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tempfile",
- "thiserror",
- "time",
- "tokio",
- "tokio-util",
- "tower-layer",
- "tower-service",
- "tracing",
- "tracing-subscriber",
- "url",
- "urlencoding",
 ]
 
 [[package]]
@@ -2870,15 +2880,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fluxer_markdown_parser"
-version = "0.1.0"
-dependencies = [
- "criterion",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "fluxer_marketing"
 version = "0.1.0"
 dependencies = [
@@ -2890,7 +2891,7 @@ dependencies = [
  "comrak",
  "cookie",
  "email_address",
- "fluxer_common",
+ "fluxer-common",
  "gettext",
  "hmac",
  "http-body-util",

@@ -1802,14 +1802,6 @@ msgid "{count, plural, one {You're already connected to this voice channel from 
 msgstr "{count, plural, one {Nakakonekta ka na sa voice channel na ito mula sa # pang device. Ano ang gusto mong gawin?} other {Nakakonekta ka na sa voice channel na ito mula sa # pang device. Ano ang gusto mong gawin?}}"
 
 #: src/features/voice/components/alerts/VoiceConnectionConfirmModal.tsx
-msgid "{count, plural, one {You're already in this stage on # other device. What would you like to do?} other {You're already in this stage on # other devices. What would you like to do?}}"
-msgstr ""
-
-#: src/features/voice/components/alerts/VoiceConnectionConfirmModal.tsx
-msgid "{count, plural, one {You're already in this stage on another device. Switch to this device or cancel.} other {You're already using all # allowed connections for this stage. Switch to this device or cancel.}}"
-msgstr ""
-
-#: src/features/voice/components/alerts/VoiceConnectionConfirmModal.tsx
 msgid "{count, plural, one {You're already using the one allowed connection for this voice channel. Switch to this device or cancel.} other {You're already using all # allowed connections for this voice channel. Switch to this device or cancel.}}"
 msgstr "{count, plural, one {Nagamit mo na ang lahat ng # pinapayagang koneksyon para sa voice channel na ito. Lumipat sa device na ito o kanselahin.} other {Nagamit mo na ang lahat ng # pinapayagang koneksyon para sa voice channel na ito. Lumipat sa device na ito o kanselahin.}}"
 
@@ -2357,6 +2349,11 @@ msgstr "Naghihintay si {name}"
 msgid "{name}, asked to go on stage"
 msgstr "{name}, inimbitahan sa stage"
 
+#. Accessible label of a tile in the Favorites tab whose kept file expired. name is the item name.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "{name}, copy expired"
+msgstr "{name}, nag-expire na ang kopya"
+
 #. Accessible label of a tile in the Favorites tab whose original file is no longer available. name is the item name.
 #: src/features/favorites/components/FavoritesMessages.ts
 msgid "{name}, file missing"
@@ -2585,6 +2582,16 @@ msgstr "Hindi makapagsimula ang {productName} ng ligtas at hiwalay na ruta para 
 msgid "{productName} could not connect to the update service. Check your connection and try again."
 msgstr "Hindi makakonekta ang {productName} sa update service. I-check ang koneksyon mo at subukan ulit."
 
+#. Title of the startup failure screen. productName is the app name, such as Fluxer.
+#: src/features/app/components/BootstrapErrorScreen.tsx
+msgid "{productName} couldn't start"
+msgstr "Hindi masimulan ang {productName}"
+
+#. Title of the crash screen. productName is the app name, such as Fluxer.
+#: src/features/app/components/ErrorFallback.tsx
+msgid "{productName} crashed"
+msgstr "Nag-crash ang {productName}"
+
 #. Invite page notice shown when automated raid protection pauses invites. productName is the Fluxer product name.
 #: src/features/invite/utils/InviteMessageDescriptors.ts
 msgid "{productName} detected a potential raid in this community, so invites are paused."
@@ -2604,10 +2611,6 @@ msgstr "May nakitang posibleng raid ang {productName}, kaya hindi muna makakasal
 #: src/features/auth/flow/AccountRestrictionScreen.tsx
 msgid "{productName} doesn't allow sign-ups or sign-ins from this network."
 msgstr "Hindi pinapayagan ng {productName} ang pag-sign up o pag-sign in mula sa network na ito."
-
-#: src/features/app/components/BootstrapErrorScreen.tsx
-msgid "{productName} failed to start properly. This could be due to corrupted data or a temporary issue."
-msgstr "Hindi nakapagsimula nang maayos ang {productName}. Baka dahil ito sa sirang data o pansamantalang problema."
 
 #. Banner in a web app installed on iPhone, iPad or Mac. productName is the app name. host is the new domain. Home Screen and Dock are Apple names.
 #: src/features/app/components/layout/app_layout/nagbars/DomainMovedNagbar.tsx
@@ -4098,6 +4101,11 @@ msgstr "Magdagdag ng \";\" sa dulo ng linyang ito."
 msgid "Add \":\" between the property and its value."
 msgstr "Magdagdag ng \":\" sa pagitan ng property at ng value nito."
 
+#. Title of the one-time prompt on Linux, shown on first launch of the AppImage or tar.gz build, asking whether to create an app menu entry. {productName} is Fluxer.
+#: src/features/platform/components/LinuxAppMenuEntryPromptGate.tsx
+msgid "Add {productName} to your app menu?"
+msgstr "Idagdag ang {productName} sa app menu mo?"
+
 #. Button or menu action label in the linked accounts tab. Keep it concise. Preserve {providerName}; it is the provider name, inserted by code.
 #: src/features/user/components/modals/tabs/LinkedAccountsTab.tsx
 msgid "Add {providerName} connection"
@@ -4743,6 +4751,11 @@ msgstr "Magdagdag ng mga tag"
 msgid "Add themes and assets from a library file."
 msgstr "Magdagdag ng mga tema at asset mula sa isang library file."
 
+#. Primary button in the one-time Linux app menu prompt. Creates the app menu entry.
+#: src/features/platform/components/LinuxAppMenuEntryPromptGate.tsx
+msgid "Add to app menu"
+msgstr "Idagdag sa app menu"
+
 #. Textarea right-click context menu item that adds the selected misspelled word to the personal dictionary.
 #: src/features/channel/components/textarea/TextareaContextMenu.tsx
 msgid "Add to dictionary"
@@ -5046,15 +5059,13 @@ msgstr "Sa mas malapad na screen lang available ang mga kontrol sa alignment"
 
 #. Column header in the notification overrides table. Short label for the All messages option. Standalone word; refers to "all messages".
 #. Date-range filter option meaning no time window is applied. Used on the community members page.
-#. Label for the all-categories tab in the Explore page.
-#. Label for the all-categories tab in the Explore page.
+#. Label for all categories in the Explore tabs and search filters.
 #. Short label in the channel and chat memes picker header. Keep it concise.
 #. Tab label in the DM friends view showing all friends.
 #: src/features/channel/components/direct_message/DMFriendsView.tsx
 #: src/features/channel/components/guild_members_page/GuildMembersPageDescriptors.ts
 #: src/features/channel/components/pickers/memes/MemesPickerHeader.tsx
-#: src/features/discovery/discovery/DiscoveryNavbar.tsx
-#: src/features/discovery/discovery/DiscoverySearchFilters.tsx
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 #: src/features/guild/components/modals/GuildNotificationSettingsModal.tsx
 msgid "All"
 msgstr "Lahat"
@@ -5459,6 +5470,11 @@ msgstr "Na-delete na"
 msgid "Already have an account?"
 msgstr "May account ka na?"
 
+#. Title of the prompt shown when joining a stage you are already connected to on another device.
+#: src/features/voice/components/alerts/VoiceConnectionConfirmModal.tsx
+msgid "Already in this stage"
+msgstr "Nasa stage na ito ka na"
+
 #. Status label on a group DM invite embed when the current user is already a member.
 #: src/features/channel/components/InviteEmbed.tsx
 msgid "Already joined"
@@ -5485,6 +5501,11 @@ msgstr "Naka-set up na"
 #: src/features/user/components/modals/PrivacySetupModal.tsx
 msgid "Also change the communities below to match"
 msgstr "Baguhin din ang mga komunidad sa ibaba para tumugma"
+
+#. Desktop setting description under the Linux show in app menu toggle. fluxer:// is the link scheme and must stay as written. {productName} is Fluxer.
+#: src/features/user/components/modals/tabs/DesktopSettingsTab.tsx
+msgid "Also lets fluxer:// links open {productName} and lets the launcher icon show unread badges."
+msgstr "Dahil dito, nagbubukas sa {productName} ang mga fluxer:// link at puwedeng magpakita ng badge ng hindi pa nababasa ang icon ng app."
 
 #. Toggle-switch label in the moderator delete-message confirmation dialog. When enabled, confirming opens the report flow for the message, and the message is deleted when that flow ends. {productName} is the product name (e.g., Fluxer).
 #: src/features/messaging/commands/MessageCommands.tsx
@@ -5834,8 +5855,8 @@ msgstr "Mga animation"
 msgid "Animations while unfocused"
 msgstr "Mga animation habang hindi naka-focus"
 
-#. Category dropdown option in the "Explore" tab in community settings.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Anime & manga"
 msgstr "Anime at manga"
 
@@ -5881,10 +5902,25 @@ msgstr "Taunan"
 msgid "Anonymous"
 msgstr "Anonymous"
 
+#. Line on an anonymous poll in a community channel that has ended. Moderators with the See votes on anonymous polls permission can see who voted. Other members only see the counts.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Anonymous poll. Moderators can see how people voted, other members can't."
+msgstr "Anonymous na poll. Nakikita ng mga moderator kung paano bumoto ang bawat isa, pero hindi ng ibang miyembro."
+
 #. Line on a poll, and in the poll composer, for an anonymous poll in a community channel where moderators with the See votes on anonymous polls permission can see who voted. Other members only see the counts.
 #: src/features/messaging/components/poll/PollPrivacyLine.tsx
 msgid "Anonymous poll. Moderators can see how you vote, other members can't."
 msgstr "Anonymous na poll. Nakikita ng mga moderator kung paano ka bumoboto, pero hindi ng ibang miyembro."
+
+#. Line on an open poll, and in the poll composer, for an anonymous poll in a community channel whose results show to each person once they have voted. Until the poll ends only moderators with the See votes on anonymous polls permission who have voted can see who voted, and after it ends all of them can. Other members only see the counts.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Anonymous poll. Moderators who vote can see how you voted, other members can't."
+msgstr "Anonymous na poll. Makikita ng mga moderator na bumoto kung paano ka bumoto, pero hindi ng ibang miyembro."
+
+#. Line on an open poll, and in the poll composer, for an anonymous poll in a community channel whose results show only once it has ended. Moderators with the See votes on anonymous polls permission can see who voted after it ends. Other members only see the counts.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Anonymous poll. Moderators will see how you voted when the poll ends, other members won't."
+msgstr "Anonymous na poll. Makikita ng mga moderator kung paano ka bumoto kapag natapos ang poll, pero hindi ng ibang miyembro."
 
 #. Line on a poll, and in the poll composer, for an anonymous poll in a community channel. Other members, moderators and the author of the poll only see the counts.
 #: src/features/messaging/components/poll/PollPrivacyLine.tsx
@@ -6874,13 +6910,13 @@ msgstr "Awtomatikong ipadala ang mga animation"
 
 #. Settings search entry description. One-line summary of what the settings search entry controls.
 #: src/features/user/components/settings_utils/search_index/ChatSettingsIndex.ts
-msgid "Automatically send GIFs from the picker without confirmation"
-msgstr "Awtomatikong ipadala ang mga GIF mula sa picker nang walang kumpirmasyon"
+msgid "Automatically send GIFs and favorites from the pickers without confirmation"
+msgstr "Awtomatikong ipadala ang mga GIF at paborito mula sa mga picker nang walang kumpirmasyon"
 
 #. Settings search entry label. Names the settings search entry in the settings UI.
 #: src/features/user/utils/UserMessageDescriptors.ts
-msgid "Automatically send GIFs when selected"
-msgstr "Awtomatikong ipadala ang mga GIF kapag pinili"
+msgid "Automatically send GIFs and favorites when selected"
+msgstr "Awtomatikong ipadala ang mga GIF at paborito kapag pinili"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
@@ -8180,6 +8216,7 @@ msgstr "Hindi puwedeng mag-upload ng mga file dito"
 #. Button that closes the delete channel confirmation without deleting.
 #. Button that closes the device logout confirmation without changes.
 #. Button that closes the regenerate backup codes confirmation without changes.
+#. Button that closes the reset app data confirmation without changing anything.
 #. Generic secondary-button label that dismisses a modal/sheet/form without saving.
 #. Keyboard shortcut action label shown in the shortcuts list and keybind editor. Keep short, sentence case.
 #: src/features/auth/components/modals/AccountDeleteModal.tsx
@@ -8216,6 +8253,7 @@ msgstr "Hindi puwedeng mag-upload ng mga file dito"
 #: src/features/moderation/components/modals/BanMemberModal.tsx
 #: src/features/moderation/components/modals/RemoveTimeoutModal.tsx
 #: src/features/moderation/components/modals/TimeoutMemberModal.tsx
+#: src/features/platform/crash_reports/ResetAppDataDialog.tsx
 #: src/features/theme/components/modals/ThemeAcceptModal.tsx
 #: src/features/user/components/modals/BouncedEmailChangeModal.tsx
 #: src/features/user/components/modals/EmailChangeModal.tsx
@@ -11497,8 +11535,6 @@ msgstr "Nakopya sa clipboard ang stats JSON"
 
 #. Generic success toast confirming that content was copied to the clipboard.
 #. Toast shown after copying text to the clipboard succeeds.
-#. Toast shown after copying text to the clipboard succeeds.
-#: src/features/app/components/BootstrapErrorScreen.tsx
 #: src/features/ui/action_menu/items/MediaMenuData.tsx
 #: src/features/ui/commands/TextCopyCommands.ts
 msgid "Copied to clipboard"
@@ -11655,6 +11691,11 @@ msgstr "Kopyahin ang URL ng emoji"
 #: src/features/voice/components/voice_connection_status/shared.ts
 msgid "Copy endpoint"
 msgstr "Kopyahin ang endpoint"
+
+#. Shown on a favorite whose kept file expired because it was not sent for a long time. Used on tiles, in lists and in the details line.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "Copy expired"
+msgstr "Nag-expire na ang kopya"
 
 #. Media context menu action that copies the URL of the file attachment.
 #: src/features/ui/action_menu/items/MediaMenuData.tsx
@@ -11821,13 +11862,6 @@ msgstr "Kopyahin ang ID ng role"
 #: src/features/auth/components/modals/MfaTotpEnableModal.tsx
 msgid "Copy setup key"
 msgstr "Kopyahin ang setup key"
-
-#. Button on the crash screen that copies developer diagnostic text.
-#. Button on the crash screen that copies developer diagnostic text.
-#: src/features/app/components/BootstrapErrorScreen.tsx
-#: src/features/app/components/ErrorFallback.tsx
-msgid "Copy stack trace"
-msgstr "Kopyahin ang stack trace"
 
 #. Menu item label in the screen share menu. Copies stats for nerds data as JSON to the clipboard.
 #: src/features/voice/components/StatsForNerdsCopyDescriptors.ts
@@ -12024,6 +12058,11 @@ msgstr "Hindi ma-block ang user na ito. Subukan ulit."
 #: src/features/relationship/components/alerts/RelationshipErrorModalUtils.tsx
 msgid "Couldn't block user"
 msgstr "Hindi ma-block ang user"
+
+#. Toast shown when sending a favorite whose kept file expired, and uploading the copy on this computer again did not work. name is the item name.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "Couldn't bring back {name}. Its copy has expired."
+msgstr "Hindi maibalik ang {name}. Nag-expire na ang kopya nito."
 
 #. Title of the error modal shown when cancelling an outgoing friend request fails.
 #: src/features/relationship/components/alerts/RelationshipErrorModalUtils.tsx
@@ -12588,6 +12627,11 @@ msgstr "Hindi maipadala ang alok. Subukan ulit."
 #: src/features/auth/hooks/useVerifyEmailAction.tsx
 msgid "Couldn't send the verification email"
 msgstr "Hindi maipadala ang email sa pag-verify"
+
+#. Shown on a crash screen when sending the crash report failed.
+#: src/features/platform/crash_reports/CrashScreen.tsx
+msgid "Couldn't send, try again later."
+msgstr "Hindi naipadala, subukan ulit mamaya."
 
 #. Heading when a one-time sign-in link could not sign the person in.
 #: src/features/auth/components/pages/SignInLinkPage.tsx
@@ -16118,8 +16162,8 @@ msgstr "Ine-edit ang mensahe"
 msgid "Editor settings"
 msgstr "Mga setting ng editor"
 
-#. Category dropdown option in the "Explore" tab in community settings.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Education"
 msgstr "Edukasyon"
 
@@ -17050,8 +17094,8 @@ msgstr "Ilagay ang username mo at ang recovery key mula sa recovery kit mo, pagk
 msgid "Enter your username and this recovery key."
 msgstr "Ilagay ang username mo at ang recovery key na ito."
 
-#. Category dropdown option in the "Explore" tab in community settings.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Entertainment"
 msgstr "Entertainment"
 
@@ -17856,10 +17900,6 @@ msgstr "Hindi naipadala ang ulat. Subukan ulit."
 #: src/features/auth/flow/useForgotPasswordForm.ts
 msgid "Failed to send reset link. Try again."
 msgstr "Hindi maipadala ang reset link. Subukan ulit."
-
-#: src/features/app/components/BootstrapErrorScreen.tsx
-msgid "Failed to start"
-msgstr "Hindi nakapagsimula"
 
 #. Error text in the camera preview modal when the camera stream cannot be opened. Prompts user to check OS / browser permissions.
 #: src/features/voice/components/modals/CameraPreviewModal.tsx
@@ -19280,10 +19320,10 @@ msgctxt "gamepad-button-name"
 msgid "Gamepad Y / Triangle"
 msgstr "Gamepad Y / Triangle"
 
-#. Category dropdown option in the "Explore" tab in community settings.
+#. Community category in Explore tabs, search filters and community settings.
 #. Streaming preset label in the stream settings menu. Higher frame rate, optimized for video games.
 #. Video settings label for the motion-focused screen share quality preset.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 #: src/features/user/components/modals/tabs/UserVideoTabState.ts
 #: src/features/voice/utils/VoiceSharedMessageDescriptors.ts
 msgid "Gaming"
@@ -21430,6 +21470,11 @@ msgstr "Isama ang mga two-factor backup code ko sa PDF at printout"
 msgid "Include the community ID."
 msgstr "Isama ang ID ng komunidad."
 
+#. Short note under the Send crash report button that says what a crash report contains.
+#: src/features/platform/crash_reports/CrashScreen.tsx
+msgid "Includes the error, app version and browser, never your messages."
+msgstr "Kasama ang error, bersyon ng app at browser, hindi kailanman ang mga mensahe mo."
+
 #. Note under the Operator Pass price when buying one pass. The price includes tax and is paid once, it never renews.
 #: src/features/premium/components/operator_pass/checkout/OperatorPassPriceBlock.tsx
 msgid "Including tax, paid once."
@@ -22607,6 +22652,11 @@ msgstr "Magpatuloy sa pag-transmit nang saglit pagkabitaw."
 #: src/features/user/components/settings_utils/search_index/DesktopSettingsIndex.ts
 msgid "Keep window dimensions and placement between reloads"
 msgstr "Panatilihin ang laki at puwesto ng window sa pagitan ng mga reload"
+
+#. Shown in the favorite editor for a file Fluxer keeps. date is the day the file expires if it is not sent, such as 12 Mar 2027.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "Kept until {date}, sending it keeps it longer"
+msgstr "Itatabi hanggang {date}, mas matagal itong itatabi kapag ipinadala mo"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/KeybindsIndex.ts
@@ -25511,8 +25561,8 @@ msgstr "Itinaas ang role sa listahan ng mga miyembro"
 msgid "Moved the role up in the role list"
 msgstr "Itinaas ang role sa listahan ng mga role"
 
-#. Category dropdown option in the "Explore" tab in community settings. "TV" is the abbreviation for television.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings. "TV" is short for television.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Movies & TV"
 msgstr "Pelikula at TV"
 
@@ -25531,8 +25581,8 @@ msgstr "Multi-factor"
 msgid "Multi-line"
 msgstr "Maraming linya"
 
-#. Category dropdown option in the "Explore" tab in community settings.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Music"
 msgstr "Musika"
 
@@ -27218,6 +27268,7 @@ msgstr "Hindi nakalista."
 #. Button that dismisses the optional passkey offer.
 #. Quiet secondary button that skips one macOS permission for now.
 #. Secondary button on the voice-session-restore nagbar. Dismisses the reconnect prompt.
+#. Secondary button that closes the one-time Linux app menu prompt without creating the entry.
 #. Secondary button that closes the one-time recovery kit prompt.
 #. Secondary button that closes the passkey update modal after an attempt failed.
 #. Setup wizard option that leaves the push relay off.
@@ -27232,6 +27283,7 @@ msgstr "Hindi nakalista."
 #: src/features/auth/state/NewDeviceMonitoring.tsx
 #: src/features/gift/components/ChatGiftSendBar.tsx
 #: src/features/permissions/system/components/MacPermissionPrompt.tsx
+#: src/features/platform/components/LinuxAppMenuEntryPromptGate.tsx
 #: src/features/user/components/modals/tabs/account_security_tab/RecoveryKitSettings.tsx
 #: src/features/user/components/RecoveryKitReminderGate.tsx
 msgid "Not now"
@@ -28748,9 +28800,9 @@ msgstr "Orihinal na na-ban ni {user} noong {date}"
 msgid "Originally banned on {date}"
 msgstr "Orihinal na na-ban noong {date}"
 
-#. Catch-all category dropdown option in the "Explore" tab in community settings.
+#. Catch-all community category in Explore tabs, search filters and community settings.
 #. Collapsible group heading in the "Colors and fonts" list in Settings > Themes, for tokens that fit no other group.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 #: src/features/theme_settings/utils/TokenGroups.ts
 msgid "Other"
 msgstr "Iba pa"
@@ -30730,10 +30782,25 @@ msgstr "Pampublikong bot"
 msgid "Public community"
 msgstr "Pampublikong komunidad"
 
+#. Line on a public poll that has ended. Everyone who can see the poll in this channel can see who voted for what.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Public poll. Everyone in this channel can see how people voted."
+msgstr "Pampublikong poll. Nakikita ng lahat sa channel na ito kung paano bumoto ang bawat isa."
+
 #. Line on a poll, and in the poll composer, saying that everyone who can see the poll in this channel can see who voted for what.
 #: src/features/messaging/components/poll/PollPrivacyLine.tsx
 msgid "Public poll. Everyone in this channel can see how you vote."
 msgstr "Pampublikong poll. Nakikita ng lahat sa channel na ito kung paano ka bumoboto."
+
+#. Line on an open poll, and in the poll composer, for a public poll whose results show only once it has ended. Until then members do not see who voted for what, and after it ends everyone who can see the poll in this channel can.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Public poll. Everyone in this channel will see how you voted when the poll ends."
+msgstr "Pampublikong poll. Makikita ng lahat sa channel na ito kung paano ka bumoto kapag natapos ang poll."
+
+#. Line on an open poll, and in the poll composer, for a public poll whose results show to each person once they have voted. Until the poll ends only members who have voted see who voted for what, and after it ends everyone who can see the poll in this channel can.
+#: src/features/messaging/components/poll/PollPrivacyLine.tsx
+msgid "Public poll. People in this channel who vote can see how you voted."
+msgstr "Pampublikong poll. Makikita ng mga bumoto sa channel na ito kung paano ka bumoto."
 
 #. Confirm button on the alert shown before publishing a message from an announcement channel.
 #. Link-style button in the prompt under a new announcement channel message. Publishes the message to the communities that follow the channel.
@@ -31670,8 +31737,12 @@ msgstr "I-relaunch para mailapat"
 msgid "Release delay"
 msgstr "Delay sa pag-release"
 
+#. Button on the crash screen that reloads the app.
+#. Button on the crash screen that reloads the app.
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #. Troubleshooting menu item. Reloads the renderer process. Keep short.
+#: src/features/app/components/ErrorFallback.tsx
+#: src/features/auth/flow/AuthRouteLoadError.tsx
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 #: src/features/user/components/settings_utils/search_index/KeybindsIndex.ts
 msgid "Reload"
@@ -31696,9 +31767,7 @@ msgstr "I-reload ang {productName} para gamitin ang web update"
 msgid "Reload {productName} to use web update {version}"
 msgstr "I-reload ang {productName} para gamitin ang web update {version}"
 
-#. Button on the crash screen that reloads the current app.
 #: src/app/AppBootstrap.tsx
-#: src/features/app/components/ErrorFallback.tsx
 msgid "Reload app"
 msgstr "I-reload ang app"
 
@@ -31715,6 +31784,13 @@ msgstr "I-reload para mailapat ang pagpapalit ng engine"
 #: src/features/channel/components/channel_header_components/UpdaterIcon.tsx
 msgid "Reload to update"
 msgstr "I-reload para mag-update"
+
+#. Crash screen text when a crash report can be sent.
+#. Crash screen text when a crash report can be sent.
+#: src/features/app/components/ErrorFallback.tsx
+#: src/features/auth/flow/AuthRouteLoadError.tsx
+msgid "Reloading usually fixes it. Sending a report helps us find the cause."
+msgstr "Kadalasang naaayos ito sa pag-reload. Nakakatulong ang report para mahanap namin ang sanhi."
 
 #. Description text in the text to speech.
 #: src/features/user/components/modals/tabs/notifications_tab/TextToSpeech.tsx
@@ -32514,6 +32590,12 @@ msgstr "Iulat ang profile"
 msgid "Report sent"
 msgstr "Naipadala ang ulat"
 
+#. Shown on a crash screen after a crash report was sent.
+#: src/features/platform/crash_reports/CrashScreen.tsx
+msgctxt "crash-report"
+msgid "Report sent"
+msgstr "Naipadala ang report"
+
 #. Button or menu action label in the moderation report step selection. Keep it concise. Keep the tone plain and specific.
 #: src/features/moderation/components/report/ReportStepSelection.tsx
 msgid "Report type"
@@ -32698,11 +32780,13 @@ msgid "Resent"
 msgstr "Naipadala ulit"
 
 #. Button that resets the theme color to the default indigo in the setup wizard branding step.
+#. Destructive button that clears local app data except preserved drafts and reloads the app.
 #: src/features/app/components/dialogs/shared/UnsavedChangesBannerContent.tsx
 #: src/features/app/components/floating/ColorPickerPopover.tsx
 #: src/features/app/components/setup/SetupBrandingFields.tsx
 #: src/features/input/components/KeybindRecorder.tsx
 #: src/features/messaging/components/modals/ImageCropModal.tsx
+#: src/features/platform/crash_reports/ResetAppDataDialog.tsx
 msgid "Reset"
 msgstr "I-reset"
 
@@ -32741,10 +32825,8 @@ msgid "Reset and restart"
 msgstr "I-reset at i-restart"
 
 #. Confirm dialog title for the destructive reset action.
-#. Destructive button on the crash screen. Clears local app data except preserved drafts.
-#. Destructive button on the startup failure screen. Clears local app data except preserved drafts.
-#: src/features/app/components/BootstrapErrorScreen.tsx
-#: src/features/app/components/ErrorFallback.tsx
+#. Text button on a crash screen that opens a confirmation to clear local app data except preserved drafts.
+#: src/features/platform/crash_reports/CrashScreen.tsx
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Reset app data"
 msgstr "I-reset ang data ng app"
@@ -32753,6 +32835,11 @@ msgstr "I-reset ang data ng app"
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Reset app data and restart"
 msgstr "I-reset ang data ng app at i-restart"
+
+#. Title of the confirmation shown before clearing local app data from a crash screen.
+#: src/features/platform/crash_reports/ResetAppDataDialog.tsx
+msgid "Reset app data?"
+msgstr "I-reset ang data ng app?"
 
 #. Confirmation title before resetting theme data in Settings > Themes.
 #: src/features/theme_settings/components/ShareAndBackUpSection.tsx
@@ -33806,8 +33893,8 @@ msgstr "I-scan para buksan ang recovery page na nakapuno na ang mga detalye mo."
 msgid "Scheduled maintenance nagbar"
 msgstr "Nagbar ng naka-iskedyul na maintenance"
 
-#. Category dropdown option in the "Explore" tab in community settings.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Science & technology"
 msgstr "Agham at teknolohiya"
 
@@ -34950,6 +35037,11 @@ msgstr "Button na Ipadala"
 msgid "Send code"
 msgstr "Ipadala ang code"
 
+#. Button on a crash screen that sends one crash report to the developers of the app. Pressing it is the consent to send.
+#: src/features/platform/crash_reports/CrashScreen.tsx
+msgid "Send crash report"
+msgstr "Ipadala ang crash report"
+
 #: src/features/moderation/components/report/ReportStepDetails.tsx
 msgid "Send DSA report"
 msgstr "Ipadala ang ulat sa DSA"
@@ -35116,6 +35208,11 @@ msgstr "Padala:"
 #: src/features/app/components/dialogs/shared/UseForwardDestinations.ts
 msgid "Sending messages is disabled in this community"
 msgstr "Naka-off ang pagpapadala ng mensahe sa komunidad na ito"
+
+#. Disabled button label on a crash screen while a crash report is being sent.
+#: src/features/platform/crash_reports/CrashScreen.tsx
+msgid "Sending…"
+msgstr "Ipinapadala…"
 
 #. Description for the stereo microphone switch in the voice settings.
 #: src/features/voice/utils/noise_suppression/NoiseSuppressionLabels.ts
@@ -36217,6 +36314,11 @@ msgstr "Ipakita ang icon kapag naka-collapse"
 msgid "Show in all communities"
 msgstr "Ipakita sa lahat ng komunidad"
 
+#. Desktop setting toggle label on Linux for the AppImage and tar.gz builds. Adds or removes the app menu entry that the app writes for itself.
+#: src/features/user/components/modals/tabs/DesktopSettingsTab.tsx
+msgid "Show in app menu"
+msgstr "Ipakita sa app menu"
+
 #. Desktop app menu item that shows the copy of a favorite in the folder on this computer.
 #. Opens the folder containing a downloaded file.
 #: src/features/app/components/layout/NativeDownloads.tsx
@@ -36786,6 +36888,11 @@ msgctxt "security-settings-section"
 msgid "Sign-in details"
 msgstr "Mga detalye sa pag-sign in"
 
+#. Title shown in place of a sign-in step that crashed.
+#: src/features/auth/flow/AuthRouteLoadError.tsx
+msgid "Sign-in didn't load"
+msgstr "Hindi nag-load ang pag-sign in"
+
 #. Accessible label for the stepped sign-in panel.
 #: src/features/auth/flow/AuthLoginLayout.tsx
 msgid "Sign-in flow"
@@ -37256,19 +37363,16 @@ msgstr "May nagregalo sa iyo ng {premiumProductName}. Aktibo ang mga perk mo han
 msgid "Someone is claiming this gift right now. Try again in a moment."
 msgstr ""
 
+#. Startup failure screen text when no crash report can be sent.
+#: src/features/app/components/BootstrapErrorScreen.tsx
+msgid "Something stopped the app from loading. Trying again usually fixes it."
+msgstr "May pumigil sa pag-load ng app. Kadalasang naaayos ito kapag sinubukan ulit."
+
 #. Generic error modal title for an unexpected failure.
 #: src/features/auth/flow/HandoffCodeDisplay.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 msgid "Something went wrong"
 msgstr "Nagkaproblema"
-
-#: src/features/app/components/ErrorFallback.tsx
-msgid "Something went wrong and the app crashed. An update is available that may fix this issue."
-msgstr "Nagkaproblema at nag-crash ang app. May available na update na puwedeng makaayos nito."
-
-#: src/features/app/components/ErrorFallback.tsx
-msgid "Something went wrong and the app crashed. Try reloading or resetting the app."
-msgstr "Nagkaproblema at nag-crash ang app. Subukang i-reload o i-reset ang app."
 
 #: src/features/channel/components/guild_members_page/MembersTableEmptyState.tsx
 msgid "Something went wrong loading members. Try again later."
@@ -37312,6 +37416,11 @@ msgstr "Nagkaproblema habang pinoproseso ang refund mo. Makipag-ugnayan sa suppo
 #: src/features/guild/components/modals/guild_tabs/GuildAuditLogTab.tsx
 msgid "Something went wrong while loading the activity log."
 msgstr "Nagkaproblema habang nilo-load ang activity log."
+
+#. Text shown in place of a sign-in step that crashed when no crash report can be sent.
+#: src/features/auth/flow/AuthRouteLoadError.tsx
+msgid "Something went wrong while loading this step. Reloading usually fixes it."
+msgstr "Nagkaproblema habang nilo-load ang hakbang na ito. Kadalasang naaayos ito sa pag-reload."
 
 #. Body of the error modal shown when opening the billing customer portal from the premium-expired nagbar fails.
 #: src/features/premium/utils/PremiumMessageDescriptors.ts
@@ -37385,6 +37494,11 @@ msgstr "Nagkaproblema. I-reload ang page o humingi ng bagong verification email.
 #: src/features/auth/components/pages/AuthorizeIPPage.tsx
 msgid "Something went wrong. Reload the page or sign in again."
 msgstr "Nagkaproblema. I-reload ang page o mag-sign in ulit."
+
+#. Crash screen text when no crash report can be sent.
+#: src/features/app/components/ErrorFallback.tsx
+msgid "Something went wrong. Reloading usually fixes it."
+msgstr "Nagkaproblema. Kadalasang naaayos ito sa pag-reload."
 
 #. Description text in the pin failed modal.
 #: src/features/messaging/components/alerts/PinFailedModal.tsx
@@ -37789,6 +37903,11 @@ msgstr ""
 #: src/features/voice/components/compact_voice_call_view/shared.ts
 msgid "Stage. {statusText}."
 msgstr ""
+
+#. Body of the prompt shown when joining a stage you are already connected to on another device. Stages allow only one connection per user.
+#: src/features/voice/components/alerts/VoiceConnectionConfirmModal.tsx
+msgid "Stages allow one device at a time. Switching moves you here and disconnects your other device."
+msgstr "Isang device lang ang puwede sa stage sa bawat pagkakataon. Kapag lumipat ka, makokonekta ka mula sa device na ito at madidiskonekta ang isa mo pang device."
 
 #. Error shown when someone tries to join a stage channel while stages are turned off for the community.
 #. Toast shown when stage channels are turned off for the community or the instance.
@@ -38484,8 +38603,8 @@ msgstr "Mag-stream ng video"
 msgid "Stream volume"
 msgstr "Volume ng stream"
 
-#. Category dropdown option in the "Explore" tab in community settings. Communities run by a streamer, video maker or artist for their audience.
-#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
+#. Community category in Explore tabs, search filters and community settings. Communities run by a streamer, video maker or artist for their audience.
+#: src/features/discovery/utils/DiscoveryCategoryLabels.ts
 msgid "Streamers, video makers and artists"
 msgstr "Mga streamer, gumagawa ng video at artist"
 
@@ -39537,14 +39656,6 @@ msgstr "Susuriin ng mga administrator ng instance na ito ang ulat mo. Hindi nami
 msgid "The API is on a different origin than this page, so setup requests are sent without your session. Check the public origin and port this instance is configured with, then reload."
 msgstr "Nasa ibang origin ang API kaysa sa page na ito, kaya ipinapadala ang mga setup request nang wala ang session mo. Tingnan ang public origin at port na naka-configure sa instance na ito, at saka mag-reload."
 
-#: src/features/app/components/ErrorFallback.tsx
-msgid "The app crashed"
-msgstr "Nag-crash ang app"
-
-#: src/features/app/components/ErrorFallback.tsx
-msgid "The app has crashed. Checking for updates that might fix this issue…"
-msgstr "Nag-crash ang app. Tumitingin ng mga update na puwedeng makaayos nito…"
-
 #. Text under the heading The Operator badge on a slide in the Operator Pass checkout dialog. The quoted example is the text on the badge, translate it the way the app shows it in your language. Operator badge is a name, keep Operator in English. Never add a word that says how long the badge lasts.
 #: src/features/premium/components/operator_pass/checkout/OperatorPassShowcaseSlides.ts
 msgid "The badge on your Fluxer profile shows when you got your pass, like \"Operator Pass since November 2026\". You can hide it, or just its date, in your settings at any time."
@@ -40327,6 +40438,11 @@ msgstr "Naka-ban sa {labsName} ang account na ito o ang network na gamit mo, kay
 msgid "This action cannot be undone. All associated data, including the bot user, will be permanently deleted."
 msgstr "Hindi na ito mababawi. Permanenteng ide-delete ang lahat ng kaugnay na data, kasama ang bot user."
 
+#. Body of the one-time Linux app menu prompt. fluxer:// is the link scheme and must stay as written. {productName} is Fluxer.
+#: src/features/platform/components/LinuxAppMenuEntryPromptGate.tsx
+msgid "This also lets fluxer:// links open {productName} and lets the launcher icon show unread badges. You can change this later in settings."
+msgstr "Dahil dito, magbubukas din sa {productName} ang mga fluxer:// link at puwedeng magpakita ng badge ng hindi pa nababasa ang icon ng app. Puwede mo itong baguhin mamaya sa mga setting."
+
 #. Error modal body shown when an animated image has too many frames or pixels to crop in the browser.
 #: src/features/messaging/components/modals/ImageCropModal.tsx
 msgid "This animation is too long or too large to crop. Try a shorter or smaller file."
@@ -40651,6 +40767,11 @@ msgstr "May sensitibong nilalaman ito."
 #: src/features/channel/components/channel_view/DMChannelView.tsx
 msgid "This conversation is no longer available."
 msgstr "Hindi na available ang usapang ito."
+
+#. Tooltip and toast on a favorite whose kept file expired. It cannot be sent until the file is uploaded again.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "This copy has expired. You can remove it or upload it again."
+msgstr "Nag-expire na ang kopyang ito. Puwede mo itong alisin o i-upload ulit."
 
 #. Problem shown in the quick CSS editor on a line with a CSS syntax error.
 #: src/features/theme_settings/editor/CssLint.ts
@@ -41325,6 +41446,11 @@ msgstr "Nag-expire na o nagamit na ang sign-in link na ito."
 #: src/features/auth/flow/auth_login_core/useDesktopHandoffFlow.ts
 msgid "This sign-in request expired or was cancelled in the {productName} app. Start again from the app."
 msgstr "Nag-expire na o kinansela sa {productName} app ang sign-in request na ito. Magsimula ulit mula sa app."
+
+#. Body of the confirmation shown before clearing local app data from a crash screen. Drafts are kept.
+#: src/features/platform/crash_reports/ResetAppDataDialog.tsx
+msgid "This signs you out on this device and clears local settings. Your account and messages are not affected."
+msgstr "Masa-sign out ka nito sa device na ito at mabubura ang mga lokal na setting. Hindi maaapektuhan ang account at mga mensahe mo."
 
 #. Error shown when the gateway this session is connected to does not support stage channels yet, for example during an update.
 #: src/features/voice/engine/media_engine_facade/shared.ts
@@ -42045,6 +42171,11 @@ msgstr "Kabuuang oras ng pag-parse:"
 msgid "TOTP"
 msgstr "TOTP"
 
+#. Status text in the security key PIN modal shown after the PIN is sent, while the app waits for the user to touch the key. Keep the tone plain and specific.
+#: src/features/auth/components/modals/PasskeyPinModal.tsx
+msgid "Touch your security key to continue."
+msgstr "Pindutin ang security key mo para magpatuloy."
+
 #. Subtitle under the activity-log page title.
 #: src/features/guild/components/modals/guild_tabs/GuildAuditLogTab.tsx
 msgid "Track moderator actions across the community."
@@ -42383,6 +42514,11 @@ msgstr "Gumamit na lang ng security key / passkey"
 #: src/features/messaging/components/alerts/MessageSendFailedModal.tsx
 msgid "Try sending your message again."
 msgstr "Subukan ulit ipadala ang mensahe mo."
+
+#. Startup failure screen text when a crash report can be sent.
+#: src/features/app/components/BootstrapErrorScreen.tsx
+msgid "Trying again usually fixes it. Sending a report helps us find the cause."
+msgstr "Kadalasang naaayos ito kapag sinubukan ulit. Nakakatulong ang report para mahanap namin ang sanhi."
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
@@ -43084,9 +43220,7 @@ msgstr "Hindi kilalang komunidad"
 msgid "Unknown device"
 msgstr "Hindi kilalang device"
 
-#. Fallback diagnostic text on the crash screen when an Error object has no message.
 #. Fallback error text shown when LaTeX rendering fails without an error message.
-#: src/features/app/components/ErrorFallback.tsx
 #: src/features/messaging/components/markdown/renderers/common/CodeElements.tsx
 msgid "Unknown error"
 msgstr "Hindi kilalang error"
@@ -43611,11 +43745,6 @@ msgstr "I-update ang {productName} para magamit ang mga system-wide na keybind s
 msgid "Update {productName} to view this message."
 msgstr "I-update ang {productName} para makita ang mensaheng ito."
 
-#. Button on the crash screen that applies a found app update.
-#: src/features/app/components/ErrorFallback.tsx
-msgid "Update app"
-msgstr "I-update ang app"
-
 #. Tooltip and accessible label on the channel header updater icon in the desktop app when a new desktop version must be downloaded by hand. Clicking it opens the download.
 #: src/features/channel/components/channel_header_components/UpdaterIcon.tsx
 msgid "Update available"
@@ -43758,6 +43887,11 @@ msgstr "Mag-upload ng custom na tunog na kusang tutugtog kapag sumali ka sa isan
 #: src/features/input/state/input_keybind/shared.ts
 msgid "Upload a file"
 msgstr "Mag-upload ng file"
+
+#. Button on a favorite whose kept file expired. It opens a file picker to upload the same file again.
+#: src/features/favorites/components/FavoritesMessages.ts
+msgid "Upload again"
+msgstr "I-upload ulit"
 
 #. Helper text under the role icon label in the community role editor.
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleIconField.tsx

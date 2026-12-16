@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import backfillSendPolls from '@app/api/guild/services/PollPermissionBackfill';
-import backfillStageRequestToSpeak from '@app/api/stage/StagePermissionBackfill';
 import applicationProcessDeletion from '@app/api/worker/tasks/ApplicationProcessDeletion';
 import bulkAddGuildMembers from '@app/api/worker/tasks/admin_bulk/BulkAddGuildMembers';
 import bulkBanFileShas from '@app/api/worker/tasks/admin_bulk/BulkBanFileShas';
@@ -9,6 +8,7 @@ import bulkDeleteMessagesForUsers from '@app/api/worker/tasks/admin_bulk/BulkDel
 import bulkScheduleUserDeletion from '@app/api/worker/tasks/admin_bulk/BulkScheduleUserDeletion';
 import bulkUpdateGuildFeatures from '@app/api/worker/tasks/admin_bulk/BulkUpdateGuildFeatures';
 import bulkUpdateUserFlags from '@app/api/worker/tasks/admin_bulk/BulkUpdateUserFlags';
+import backfillFavoriteCopyDecay from '@app/api/worker/tasks/BackfillFavoriteCopyDecay';
 import batchGuildAuditLogMessageDeletes from '@app/api/worker/tasks/BatchGuildAuditLogMessageDeletes';
 import bulkDeleteSelfMessagesImmediate from '@app/api/worker/tasks/BulkDeleteSelfMessagesImmediate';
 import bulkDeleteUserMessages from '@app/api/worker/tasks/BulkDeleteUserMessages';
@@ -106,7 +106,6 @@ export const workerTasks: Record<WorkerTaskName, WorkerTaskHandler> = {
 	repairThreadIndexes,
 	syncThreadSearchDocument,
 	backfillThreadSearch,
-	backfillStageRequestToSpeak,
 	backfillSendPolls,
 	batchGuildAuditLogMessageDeletes,
 	bulkAddGuildMembers: bulkAddGuildMembers,
@@ -159,6 +158,7 @@ export const workerTasks: Record<WorkerTaskName, WorkerTaskHandler> = {
 	processPendingBulkMessageDeletions,
 	processPremiumStateReconciliationQueue,
 	reconcileAttachmentDecay,
+	backfillFavoriteCopyDecay,
 	reconcileUserPayments,
 	prunePostgresKvTtl,
 	sweepFilesystemStorage,

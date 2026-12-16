@@ -174,6 +174,8 @@ export function buildOptimisticWire(target: FavoriteTarget, nonce: string, favor
 		send_as: 'link',
 		status: 'resolving',
 		stored: false,
+		kept_until: null,
+		copy_expired: false,
 		size: 0,
 		favorited_at: favoritedAt,
 		last_used_at: null,
@@ -223,12 +225,12 @@ export function favoriteTargetFromItem(wire: FavoriteItemWire): FavoriteTarget {
 }
 
 export function favoriteItemLink(item: FavoriteItem): string {
-	const {provider, slug, url} = item.source;
+	const {provider, slug} = item.source;
 	if (provider && slug) {
 		const shareUrl = GifSlugUtils.buildShareUrl(provider, slug);
 		if (shareUrl) return shareUrl;
 	}
-	return url ?? item.url;
+	return item.url;
 }
 
 export function attachmentFavoriteTarget(
@@ -401,6 +403,7 @@ export function favoritesGifEntries(items: ReadonlyArray<FavoriteItem>): Array<F
 			media: item.media ?? {},
 			content_type: item.contentType,
 			placeholder: item.placeholder,
+			favorite_item_id: item.id,
 		});
 	}
 	return entries.reverse();

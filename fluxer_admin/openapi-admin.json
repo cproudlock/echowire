@@ -16186,7 +16186,7 @@
 							"mode": {"allOf": [{"$ref": "#/components/schemas/InstanceRegistrationModeSchema"}]},
 							"admin_registration_urls_enabled": {"type": "boolean"},
 							"allowed_email_domains": {
-								"maxItems": 100,
+								"maxItems": 1000,
 								"type": "array",
 								"items": {"type": "string"},
 								"description": "Email domains that public sign-ups and email changes must use, where an empty list allows any domain"
@@ -16935,7 +16935,7 @@
 								"description": "Whether registration links that admins made still create accounts",
 								"type": "boolean"
 							},
-							"allowed_email_domains": {"maxItems": 100, "type": "array", "items": {"type": "string"}}
+							"allowed_email_domains": {"maxItems": 1000, "type": "array", "items": {"type": "string"}}
 						}
 					},
 					"sso": {
@@ -19923,6 +19923,10 @@
 						"minimum": 1,
 						"maximum": 365
 					},
+					"service": {
+						"description": "Create a service key that never expires. It authenticates only once its ID is in the service key IDs of the instance",
+						"type": "boolean"
+					},
 					"acls": {
 						"maxItems": 119,
 						"type": "array",
@@ -20483,8 +20487,8 @@
 					"People with an invite or a discovery listing can read channels that @everyone can see without joining",
 					"Members who aren't friends can't use the guild as a shared guild for direct messages",
 					"Guild expects large planned waves of new members. Invites are not paused after a raid",
-					"Guild can create and run stage channels",
-					"Guild cannot create or run stage channels, even when they are on for everyone",
+					"Deprecated and has no effect: every guild without STAGE_CHANNELS_DISABLED has stage channels",
+					"Guild cannot create or run stage channels",
 					"Guild can set up self-assignable role sections and turn on SELF_ASSIGNABLE_ROLES_ENABLED, even when the self_assignable_roles experiment leaves out the member making the change",
 					"Members can add and remove the roles in self_assignable_role_sections on themselves",
 					"Everyone who can send polls in the guild can create them while the polls experiment is on"
@@ -23511,18 +23515,6 @@
 			"StageChannelsConfigUpdateRequest": {
 				"type": "object",
 				"properties": {
-					"enabled": {
-						"type": "boolean",
-						"description": "Whether stage channels can be created, started and joined on this instance"
-					},
-					"everyone": {
-						"type": "boolean",
-						"description": "Whether every guild without STAGE_CHANNELS_DISABLED has stage channels, used once stages are on for everyone"
-					},
-					"shards_enabled": {
-						"type": "boolean",
-						"description": "Whether stage listeners above the origin room capacity are placed in shard rooms behind the relay"
-					},
 					"max_participants": {
 						"type": "integer",
 						"minimum": 1,
@@ -24610,21 +24602,6 @@
 			"StageChannelsConfigResponse": {
 				"type": "object",
 				"properties": {
-					"enabled": {
-						"default": false,
-						"type": "boolean",
-						"description": "Whether stage channels can be created, started and joined on this instance"
-					},
-					"everyone": {
-						"default": false,
-						"type": "boolean",
-						"description": "Whether every guild without STAGE_CHANNELS_DISABLED has stage channels, used once stages are on for everyone"
-					},
-					"shards_enabled": {
-						"default": false,
-						"type": "boolean",
-						"description": "Whether stage listeners above the origin room capacity are placed in shard rooms behind the relay"
-					},
 					"max_participants": {
 						"default": 50000,
 						"type": "integer",
@@ -24767,9 +24744,6 @@
 					}
 				},
 				"required": [
-					"enabled",
-					"everyone",
-					"shards_enabled",
 					"max_participants",
 					"guild_audience_max",
 					"max_speakers",
@@ -26828,7 +26802,7 @@
 					"You don't have access to this resource or feature.",
 					"Missing ACL.",
 					"Missing or invalid authorization header.",
-					"The requested scope isn't supported or you don't have permission to request it.",
+					"This token doesn't have the OAuth2 scope this request needs.",
 					"You don't have the permissions required to perform this action.",
 					"No active call.",
 					"No active subscription.",
@@ -26837,7 +26811,7 @@
 					"Not implemented.",
 					"No passkeys are registered.",
 					"Invalid request.",
-					"There are too many users with this username.",
+					"No user has that username and tag.",
 					"This application isn't a bot.",
 					"This message doesn't have a poll.",
 					"You're not friends with this user.",
@@ -26846,7 +26820,7 @@
 					"Use one of your passkeys to confirm it works before you turn on passkey two-factor authentication.",
 					"This poll has ended.",
 					"Polls aren't available for your account.",
-					"No active subscription.",
+					"You can't make this purchase right now.",
 					"Preview must be JPEG.",
 					"We couldn't process the request. Please try again.",
 					"You're being rate limited.",

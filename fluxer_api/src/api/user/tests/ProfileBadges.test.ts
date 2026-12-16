@@ -99,7 +99,7 @@ describe('profile badges', () => {
 			{
 				key: 'staff',
 				kind: 'staff',
-				label: 'Fluxer Staff',
+				label: 'echowire Staff',
 				asset: PROFILE_BADGE_ASSETS.staff,
 				asset_url: null,
 				aspect_ratio: null,
@@ -109,7 +109,7 @@ describe('profile badges', () => {
 			{
 				key: 'bug_hunter',
 				kind: 'bug_hunter',
-				label: 'Fluxer Bug Hunter',
+				label: 'echowire Bug Hunter',
 				asset: PROFILE_BADGE_ASSETS.bug_hunter,
 				asset_url: null,
 				aspect_ratio: null,
@@ -119,7 +119,7 @@ describe('profile badges', () => {
 			{
 				key: 'visionary',
 				kind: 'visionary',
-				label: 'Fluxer Visionary since October 15, 2026',
+				label: 'echowire Visionary since October 15, 2026',
 				asset: PROFILE_BADGE_ASSETS.visionary,
 				asset_url: null,
 				aspect_ratio: null,
@@ -170,13 +170,13 @@ describe('profile badges', () => {
 		await setPremium(target, {premium_since: '2026-10-15T05:00:00.000Z'});
 		const visionaryLabel = async () =>
 			(await profile(viewer, target)).profile_badges.find((badge) => badge.kind === 'visionary')?.label;
-		expect(await visionaryLabel()).toBe('Fluxer Visionary since October 15, 2026');
+		expect(await visionaryLabel()).toBe('echowire Visionary since October 15, 2026');
 		await createBuilder(harness, viewer.token).patch('/users/@me').body({timezone: 'Pacific/Honolulu'}).execute();
-		expect(await visionaryLabel()).toBe('Fluxer Visionary since October 14, 2026');
+		expect(await visionaryLabel()).toBe('echowire Visionary since October 14, 2026');
 		await createBuilder(harness, target.token).patch('/users/@me').body({timezone: 'Pacific/Honolulu'}).execute();
 		const ownPreview = await preview(target, {});
 		expect(ownPreview.profile_badges.find((badge) => badge.kind === 'visionary')?.label).toBe(
-			'Fluxer Visionary since October 14, 2026',
+			'echowire Visionary since October 14, 2026',
 		);
 	});
 
@@ -242,7 +242,7 @@ describe('profile badges', () => {
 		expect(kinds(await preview(account, {premium_badge_masked: true}))).toEqual(['plutonium']);
 		expect(kinds(await preview(account, {hidden_profile_badges: ['visionary_number']}))).toEqual(['visionary']);
 		const dateless = await preview(account, {premium_badge_timestamp_hidden: true});
-		expect(dateless.profile_badges[0]?.label).toBe('Fluxer Visionary');
+		expect(dateless.profile_badges[0]?.label).toBe('echowire Visionary');
 		const masked = await preview(account, {premium_badge_masked: true, hidden_profile_badges: ['visionary_number']});
 		expect(masked.own_badges.map(({key, hidden}) => [key, hidden])).toEqual([
 			['visionary', false],

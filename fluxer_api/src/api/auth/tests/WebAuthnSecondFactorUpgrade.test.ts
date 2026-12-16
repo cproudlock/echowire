@@ -42,7 +42,12 @@ describe('WebAuthn second factor survives the opt-in change', () => {
 		const account = await createTestAccount(harness);
 		const device = createWebAuthnDevice();
 		await registerWebAuthnCredential(harness, account.token, device, () => ({password: account.password}));
-		const enabled = await setWebAuthnTwoFactor(harness, account.token, true, {password: account.password});
+		const enabled = await setWebAuthnTwoFactor(
+			harness,
+			account.token,
+			true,
+			await createSudoWebAuthnBody(harness, account.token, device),
+		);
 		expect(enabled.user.authenticator_types).toEqual([UserAuthenticatorTypes.WEBAUTHN]);
 
 		const login = (await loginUser(harness, {
@@ -58,7 +63,12 @@ describe('WebAuthn second factor survives the opt-in change', () => {
 		const account = await createTestAccount(harness);
 		const device = createWebAuthnDevice();
 		await registerWebAuthnCredential(harness, account.token, device, () => ({password: account.password}));
-		await setWebAuthnTwoFactor(harness, account.token, true, {password: account.password});
+		await setWebAuthnTwoFactor(
+			harness,
+			account.token,
+			true,
+			await createSudoWebAuthnBody(harness, account.token, device),
+		);
 
 		const login = (await loginUser(harness, {
 			email: account.email,
@@ -88,7 +98,12 @@ describe('WebAuthn second factor survives the opt-in change', () => {
 		const account = await createTestAccount(harness);
 		const device = createWebAuthnDevice();
 		await registerWebAuthnCredential(harness, account.token, device, () => ({password: account.password}));
-		const enabled = await setWebAuthnTwoFactor(harness, account.token, true, {password: account.password});
+		const enabled = await setWebAuthnTwoFactor(
+			harness,
+			account.token,
+			true,
+			await createSudoWebAuthnBody(harness, account.token, device),
+		);
 		expect(enabled.user.authenticator_types).toEqual([UserAuthenticatorTypes.WEBAUTHN]);
 		const sudoBody = await createSudoWebAuthnBody(harness, account.token, device);
 		const disabled = await setWebAuthnTwoFactor(harness, account.token, false, sudoBody);

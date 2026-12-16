@@ -33,7 +33,7 @@ const REMOVE_AGE_RANGE_TITLE_DESCRIPTOR = msg({
 });
 const REMOVE_AGE_RANGE_BODY_DESCRIPTOR = msg({
 	message:
-		'We delete what your Apple or Google account shared, the time we got it and the App Attest keys for your Apple devices. Images and videos in 18+ channels may start blurred again, and you can still click one to show it. The echowire app may send the age again later if your Apple or Google account still shares it with Fluxer.',
+		'We delete what your Apple or Google account shared, the time we got it and the App Attest keys for your Apple devices. Images and videos in 18+ channels may start blurred again, and you can still click one to show it. The echowire app may send the age again later if your Apple or Google account still shares it with echowire.',
 	comment:
 		'Body of the dialog shown before removing the age that the echowire app for iPhone, iPad or Android sent from the Apple or Google account. App Attest is an Apple product name and stays in English.',
 });

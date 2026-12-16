@@ -62,11 +62,11 @@ const IMPORT_SKIPPED_DESCRIPTOR = msg({
 	comment: 'Second toast after an import when some items in the archive were damaged or refused.',
 });
 const IMPORT_UNREADABLE_DESCRIPTOR = msg({
-	message: "That file can't be read. Choose a Fluxer favorites archive (.zip) or a list of links (.txt).",
+	message: "That file can't be read. Choose a echowire favorites archive (.zip) or a list of links (.txt).",
 	comment: 'Toast when the chosen import file is not a favorites archive.',
 });
 const IMPORT_NEWER_DESCRIPTOR = msg({
-	message: 'This archive was made by a newer version of Fluxer. Update the app and try again.',
+	message: 'This archive was made by a newer version of echowire. Update the app and try again.',
 	comment: 'Toast when the favorites archive has a newer format version.',
 });
 const EXPORT_CANCELLED_DESCRIPTOR = msg({

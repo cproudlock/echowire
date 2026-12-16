@@ -39,17 +39,17 @@ const INSTANCE_NEEDS_NEWER_CLIENT_DESCRIPTOR = msg({
 		'Instance selector error shown when the instance speaks a protocol generation this client does not know. Domain is interpolated.',
 });
 const INSTANCE_REDIRECTED_DESCRIPTOR = msg({
-	message: '{domain} redirected the request. Fluxer needs /.well-known/fluxer to respond directly.',
+	message: '{domain} redirected the request. echowire needs /.well-known/fluxer to respond directly.',
 	comment:
-		'Instance selector error shown when the address responded to the discovery request with a redirect, which Fluxer never follows. Domain is interpolated. Keep /.well-known/fluxer as written.',
+		'Instance selector error shown when the address responded to the discovery request with a redirect, which echowire never follows. Domain is interpolated. Keep /.well-known/fluxer as written.',
 });
 const INSTANCE_NOT_JSON_DESCRIPTOR = msg({
-	message: "{domain} didn't return JSON for /.well-known/fluxer. Check that the address points to a Fluxer instance.",
+	message: "{domain} didn't return JSON for /.well-known/fluxer. Check that the address points to a echowire instance.",
 	comment:
 		'Instance selector error shown when the address responded to the discovery request with something other than JSON, such as a web page. Domain is interpolated. Keep /.well-known/fluxer and JSON as written.',
 });
 const INSTANCE_NOT_FOUND_DESCRIPTOR = msg({
-	message: "{domain} doesn't serve /.well-known/fluxer. Check that the address points to a Fluxer instance.",
+	message: "{domain} doesn't serve /.well-known/fluxer. Check that the address points to a echowire instance.",
 	comment:
 		'Instance selector error shown when the address responded to the discovery request with an HTTP error such as 404. Domain is interpolated. Keep /.well-known/fluxer as written.',
 });
@@ -60,7 +60,7 @@ const INSTANCE_API_ELSEWHERE_DESCRIPTOR = msg({
 		'Instance selector error shown when the discovery document at the address declares an API on a different address that does not point back to it. Domain is interpolated.',
 });
 const INSTANCE_CERTIFICATE_DESCRIPTOR = msg({
-	message: "Fluxer couldn't verify the certificate for {domain}. Check the address and try again.",
+	message: "echowire couldn't verify the certificate for {domain}. Check the address and try again.",
 	comment:
 		'Instance selector error shown when the instance certificate failed verification and no details about it are available. Domain is interpolated.',
 });

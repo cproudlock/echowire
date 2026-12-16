@@ -55,7 +55,7 @@ function broadcast(status: FavoritesCopiesStatus): void {
 function ensureChild(): UtilityProcess {
 	if (child !== null) return child;
 	const forked = utilityProcess.fork(getDesktopDistributionPath('engine', 'FavoritesCopier.cjs'), [], {
-		serviceName: 'Fluxer favorites copier',
+		serviceName: 'echowire favorites copier',
 		stdio: 'pipe',
 	});
 	forked.stdout?.on('data', (chunk: Buffer) => log.info('[FavoritesCopier]', chunk.toString('utf8').trimEnd()));

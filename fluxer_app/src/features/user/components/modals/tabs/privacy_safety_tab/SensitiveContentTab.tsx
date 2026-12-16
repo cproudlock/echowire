@@ -346,7 +346,7 @@ export const SensitiveContentTabContent: React.FC = observer(() => {
 					{matureContentHelpUrl ? (
 						<Trans comment="Note in the sensitive content settings for people whose media in 18+ channels is blurred by default. The Fluxer app is the app for iPhone, iPad or Android.">
 							Images and videos in 18+ channels start blurred, and you can click or tap any of them to show it. To skip
-							the blur, share the age on your Apple or Google account once in the settings of the Fluxer app for iPhone,
+							the blur, share the age on your Apple or Google account once in the settings of the echowire app for iPhone,
 							iPad or Android. This works when that age is 18 or older.{' '}
 							<ExternalLink
 								href={matureContentHelpUrl}
@@ -358,7 +358,7 @@ export const SensitiveContentTabContent: React.FC = observer(() => {
 					) : (
 						<Trans comment="Note in the sensitive content settings for people whose media in 18+ channels is blurred by default. The Fluxer app is the app for iPhone, iPad or Android.">
 							Images and videos in 18+ channels start blurred, and you can click or tap any of them to show it. To skip
-							the blur, share the age on your Apple or Google account once in the settings of the Fluxer app for iPhone,
+							the blur, share the age on your Apple or Google account once in the settings of the echowire app for iPhone,
 							iPad or Android. This works when that age is 18 or older.
 						</Trans>
 					)}

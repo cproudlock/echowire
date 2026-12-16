@@ -65,7 +65,7 @@ type ChangeListener = () => void;
 
 class DesktopInstanceCertificateStoreFullError extends Error {
 	public constructor() {
-		super(`Fluxer trusts at most ${MAX_TRUSTED_CERTIFICATES} instance certificates`);
+		super(`echowire trusts at most ${MAX_TRUSTED_CERTIFICATES} instance certificates`);
 		this.name = 'DesktopInstanceCertificateStoreFullError';
 	}
 }

@@ -96,8 +96,8 @@ export const PurchaseDisclaimer = observer(
 						</Trans>
 					)}{' '}
 					{sellerPhone ? (
-						<Trans comment="Sentences after the privacy sentence in the Operator Pass checkout dialog that name the company selling the pass and how to reach it. Fluxer Platform AB is the company name and 559537-3993 its Swedish registration number, keep both as is. Haninge is the Swedish municipality where the company has its registered seat and stays as is. Translate registered seat with the legal term your language uses for the registered seat of a company. The address, phone number and email address are filled in and stay as is. Use the same word for seller as on a receipt.">
-							The seller is Fluxer Platform AB (reg. no. 559537-3993), a Swedish company with its registered seat in
+						<Trans comment="Sentences after the privacy sentence in the Operator Pass checkout dialog that name the company selling the pass and how to reach it. echowire is the company name and 559537-3993 its Swedish registration number, keep both as is. Haninge is the Swedish municipality where the company has its registered seat and stays as is. Translate registered seat with the legal term your language uses for the registered seat of a company. The address, phone number and email address are filled in and stay as is. Use the same word for seller as on a receipt.">
+							The seller is echowire (reg. no. 559537-3993), a Swedish company with its registered seat in
 							Haninge. Write to us at {OPERATOR_PASS_SELLER_ADDRESS}, call {sellerPhone} or email {SUPPORT_EMAIL}.
 						</Trans>
 					) : null}

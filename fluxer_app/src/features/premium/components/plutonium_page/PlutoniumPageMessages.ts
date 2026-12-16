@@ -94,17 +94,17 @@ export const REDEEM_ONLY_DESCRIPTOR = msg({
 });
 export const ABOUT_COMPANY_DESCRIPTOR = msg({
 	message:
-		"Fluxer is made by Fluxer Platform AB, a small independent company in Sweden. We have no venture capital, and we won't take any. Fluxer is paid for by the people who use it and choose to support it.",
+		"echowire is made by echowire, a small independent company in Sweden. We have no venture capital, and we won't take any. echowire is paid for by the people who use it and choose to support it.",
 	comment:
-		'Quote from the founder of Fluxer on the Plutonium page, shown above his photo and name. Keep Fluxer Platform AB unchanged. Only shown on fluxer.com.',
+		'Quote from the founder of echowire on the Plutonium page, shown above his photo and name. Keep echowire unchanged. Only shown on fluxer.com.',
 });
 export const ABOUT_FOUNDER_ROLE_DESCRIPTOR = msg({
-	message: 'Creator of Fluxer',
+	message: 'Creator of echowire',
 	comment:
-		'Role shown under the name Hampus Kraft, the founder of Fluxer, below his quote on the Plutonium page. Keep Fluxer unchanged. Only shown on fluxer.com.',
+		'Role shown under the name Hampus Kraft, the founder of echowire, below his quote on the Plutonium page. Keep echowire unchanged. Only shown on fluxer.com.',
 });
 export const ABOUT_LINK_DESCRIPTOR = msg({
-	message: 'Why Fluxer has Plutonium',
+	message: 'Why echowire has Reverb',
 	comment: 'Link at the end of the Plutonium page section about the company. Opens a help article on the website.',
 });
 export const SHOWCASE_STREAM_DESCRIPTOR = msg({

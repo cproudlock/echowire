@@ -1881,23 +1881,23 @@ msgstr "{displayName} 向你发送了好友请求"
 
 #. Instance selector error shown when the address responded to the discovery request with something other than JSON, such as a web page. Domain is interpolated. Keep /.well-known/fluxer and JSON as written.
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
-msgid "{domain} didn't return JSON for /.well-known/fluxer. Check that the address points to a Fluxer instance."
-msgstr "{domain} 没有为 /.well-known/fluxer 返回 JSON。请检查该地址是否指向 Fluxer 实例。"
+msgid "{domain} didn't return JSON for /.well-known/fluxer. Check that the address points to a echowire instance."
+msgstr ""
 
 #. Instance selector error shown when the address responded to the discovery request with an HTTP error such as 404. Domain is interpolated. Keep /.well-known/fluxer as written.
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
-msgid "{domain} doesn't serve /.well-known/fluxer. Check that the address points to a Fluxer instance."
-msgstr "{domain} 未提供 /.well-known/fluxer。请检查该地址是否指向 Fluxer 实例。"
+msgid "{domain} doesn't serve /.well-known/fluxer. Check that the address points to a echowire instance."
+msgstr ""
 
 #. Instance selector error shown when the discovery document at the address declares an API on a different address that does not point back to it. Domain is interpolated.
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
 msgid "{domain} points to an API at another address that doesn't point back. Check the instance's public origin setting."
 msgstr "{domain} 指向另一个地址上的 API，但该地址没有指回。请检查实例的公开地址设置。"
 
-#. Instance selector error shown when the address responded to the discovery request with a redirect, which Fluxer never follows. Domain is interpolated. Keep /.well-known/fluxer as written.
+#. Instance selector error shown when the address responded to the discovery request with a redirect, which echowire never follows. Domain is interpolated. Keep /.well-known/fluxer as written.
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
-msgid "{domain} redirected the request. Fluxer needs /.well-known/fluxer to respond directly."
-msgstr "{domain} 重定向了该请求。Fluxer 需要 /.well-known/fluxer 直接响应。"
+msgid "{domain} redirected the request. echowire needs /.well-known/fluxer to respond directly."
+msgstr ""
 
 #. Instance selector error shown when the instance speaks a protocol generation this client does not know. Domain is interpolated.
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
@@ -13172,10 +13172,10 @@ msgstr "创建时间："
 msgid "Created: {0}"
 msgstr "创建于：{0}"
 
-#. Role shown under the name Hampus Kraft, the founder of Fluxer, below his quote on the Plutonium page. Keep Fluxer unchanged. Only shown on fluxer.com.
+#. Role shown under the name Hampus Kraft, the founder of echowire, below his quote on the Plutonium page. Keep echowire unchanged. Only shown on fluxer.com.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
-msgid "Creator of Fluxer"
-msgstr "Fluxer 创始人"
+msgid "Creator of echowire"
+msgstr ""
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
@@ -15888,6 +15888,11 @@ msgstr ""
 msgid "echowire can't find the file \"{path}\"."
 msgstr ""
 
+#. Error when the folder for copies of favorites is gone, for example an unplugged drive.
+#: src/features/favorites/components/FavoritesCopiesStatus.ts
+msgid "echowire can't find the folder. Reconnect the drive or choose another folder."
+msgstr ""
+
 #. Shown for a watched theme folder in Settings > Themes when the folder was moved, deleted or disconnected.
 #: src/features/theme_settings/components/YourThemesSection.tsx
 msgid "echowire can't find this folder. It will load the themes again when the folder is back."
@@ -15918,9 +15923,34 @@ msgstr ""
 msgid "echowire couldn't find a security key on this computer. Connect your security key and try again, or open echowire in your web browser and use your passkey there."
 msgstr ""
 
+#. Instance selector error shown when the instance certificate failed verification and no details about it are available. Domain is interpolated.
+#: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
+msgid "echowire couldn't verify the certificate for {domain}. Check the address and try again."
+msgstr ""
+
+#. Quote from the founder of echowire on the Plutonium page, shown above his photo and name. Keep echowire unchanged. Only shown on fluxer.com.
+#: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
+msgid "echowire is made by echowire, a small independent company in Sweden. We have no venture capital, and we won't take any. echowire is paid for by the people who use it and choose to support it."
+msgstr ""
+
+#. Error when the folder for copies of favorites cannot be written to.
+#: src/features/favorites/components/FavoritesCopiesStatus.ts
+msgid "echowire isn't allowed to write to this folder. Choose another folder or change its permissions."
+msgstr ""
+
+#. Description of the switch that keeps copies of favorites on this computer.
+#: src/features/favorites/components/FavoritesSettings.tsx
+msgid "echowire saves every favorite as a file in a folder you choose and updates the folder when you add or remove favorites. If the original file of a favorite is no longer available, you can restore it from this copy."
+msgstr ""
+
 #. Status shown when browser sign-in status polling gives up after repeated failures.
 #: src/features/auth/flow/auth_login_core/AuthLoginBrowserStep.tsx
 msgid "echowire stopped checking whether the browser approved this sign-in. It didn't lose your code."
+msgstr ""
+
+#. Instance selector message shown after the person trusted a replacement certificate that parts of the app already refused. Domain is interpolated.
+#: src/features/auth/flow/instance_selector/InstanceCertificateNotice.tsx
+msgid "echowire trusts the new certificate now. Restart echowire to finish connecting to {domain}."
 msgstr ""
 
 #. Shown in the modal that applies a shared theme when the theme points at files the app will not load.
@@ -18476,36 +18506,6 @@ msgstr "旗帜"
 #: src/features/theme_settings/components/QuickCssWorkspace.tsx
 msgid "Float"
 msgstr "浮动"
-
-#. Error when the folder for copies of favorites is gone, for example an unplugged drive.
-#: src/features/favorites/components/FavoritesCopiesStatus.ts
-msgid "Fluxer can't find the folder. Reconnect the drive or choose another folder."
-msgstr "Fluxer 找不到该文件夹。请重新连接驱动器或选择其他文件夹。"
-
-#. Instance selector error shown when the instance certificate failed verification and no details about it are available. Domain is interpolated.
-#: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
-msgid "Fluxer couldn't verify the certificate for {domain}. Check the address and try again."
-msgstr "Fluxer 无法验证 {domain} 的证书。请检查地址，然后重试。"
-
-#. Quote from the founder of Fluxer on the Plutonium page, shown above his photo and name. Keep Fluxer Platform AB unchanged. Only shown on fluxer.com.
-#: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
-msgid "Fluxer is made by Fluxer Platform AB, a small independent company in Sweden. We have no venture capital, and we won't take any. Fluxer is paid for by the people who use it and choose to support it."
-msgstr "Fluxer 由 Fluxer Platform AB 开发，这是一家位于瑞典的小型独立公司。我们没有风险投资，也不会接受。Fluxer 的费用来自使用它并选择支持它的人。"
-
-#. Error when the folder for copies of favorites cannot be written to.
-#: src/features/favorites/components/FavoritesCopiesStatus.ts
-msgid "Fluxer isn't allowed to write to this folder. Choose another folder or change its permissions."
-msgstr "Fluxer 无权写入此文件夹。请选择其他文件夹或更改其权限。"
-
-#. Description of the switch that keeps copies of favorites on this computer.
-#: src/features/favorites/components/FavoritesSettings.tsx
-msgid "Fluxer saves every favorite as a file in a folder you choose and updates the folder when you add or remove favorites. If the original file of a favorite is no longer available, you can restore it from this copy."
-msgstr "Fluxer 会把每个收藏作为文件保存到你选择的文件夹中，并在你添加或移除收藏时更新该文件夹。如果某个收藏的原始文件已不可用，你可以从这份副本恢复。"
-
-#. Instance selector message shown after the person trusted a replacement certificate that parts of the app already refused. Domain is interpolated.
-#: src/features/auth/flow/instance_selector/InstanceCertificateNotice.tsx
-msgid "Fluxer trusts the new certificate now. Restart Fluxer to finish connecting to {domain}."
-msgstr "Fluxer 现已信任新证书。请重启 Fluxer 以完成与 {domain} 的连接。"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/AccessibilitySections.ts
@@ -21200,13 +21200,13 @@ msgstr "18+ 频道中的图片和视频不再模糊显示"
 
 #. Note in the sensitive content settings for people whose media in 18+ channels is blurred by default. The Fluxer app is the app for iPhone, iPad or Android.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/SensitiveContentTab.tsx
-msgid "Images and videos in 18+ channels start blurred, and you can click or tap any of them to show it. To skip the blur, share the age on your Apple or Google account once in the settings of the Fluxer app for iPhone, iPad or Android. This works when that age is 18 or older."
-msgstr "18+ 频道中的图片和视频默认模糊显示，点击或轻点任意一项即可查看。如需跳过模糊，请在 iPhone、iPad 或 Android 版 Fluxer 应用的设置中共享一次你的 Apple 或 Google 账户上的年龄。该年龄为 18 岁或以上时即可生效。"
+msgid "Images and videos in 18+ channels start blurred, and you can click or tap any of them to show it. To skip the blur, share the age on your Apple or Google account once in the settings of the echowire app for iPhone, iPad or Android. This works when that age is 18 or older."
+msgstr ""
 
 #. Note in the sensitive content settings for people whose media in 18+ channels is blurred by default. The Fluxer app is the app for iPhone, iPad or Android.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/SensitiveContentTab.tsx
-msgid "Images and videos in 18+ channels start blurred, and you can click or tap any of them to show it. To skip the blur, share the age on your Apple or Google account once in the settings of the Fluxer app for iPhone, iPad or Android. This works when that age is 18 or older. <0>Learn more</0>"
-msgstr "18+ 频道中的图片和视频默认模糊显示，点击或轻点任意一项即可查看。如需跳过模糊，请在 iPhone、iPad 或 Android 版 Fluxer 应用的设置中共享一次你的 Apple 或 Google 账户上的年龄。该年龄为 18 岁或以上时即可生效。 <0>了解详情</0>"
+msgid "Images and videos in 18+ channels start blurred, and you can click or tap any of them to show it. To skip the blur, share the age on your Apple or Google account once in the settings of the echowire app for iPhone, iPad or Android. This works when that age is 18 or older. <0>Learn more</0>"
+msgstr ""
 
 #: src/features/messaging/components/alerts/AttachmentPermissionDeniedModal.tsx
 msgid "Images pasted from your clipboard are sent as attachments, and you don't have permission to attach files in this channel."
@@ -39599,8 +39599,8 @@ msgstr "这看起来不是实例地址。请尝试输入域名（例如 {example
 
 #. Toast when the chosen import file is not a favorites archive.
 #: src/features/favorites/commands/FavoritesTransferCommands.tsx
-msgid "That file can't be read. Choose a Fluxer favorites archive (.zip) or a list of links (.txt)."
-msgstr "无法读取该文件。请选择 Fluxer 收藏压缩包 (.zip) 或链接列表 (.txt)。"
+msgid "That file can't be read. Choose a echowire favorites archive (.zip) or a list of links (.txt)."
+msgstr ""
 
 #. Body of the accept-friend-request error modal when the request no longer exists.
 #: src/features/relationship/components/alerts/RelationshipErrorModalUtils.tsx
@@ -39731,18 +39731,18 @@ msgstr "无法信任 {domain} 的证书。请让实例管理员检查该证书�
 
 #. Instance selector message shown when an instance whose certificate the person trusted now presents a different certificate. The new fingerprint and a button to trust it follow. Domain is interpolated.
 #: src/features/auth/flow/instance_selector/InstanceCertificateNotice.tsx
-msgid "The certificate for {domain} changed since you trusted it, so Fluxer stopped connecting. If the instance's admin replaced it, check the new SHA-256 fingerprint with them before you trust it. If they didn't, someone may be intercepting the connection."
-msgstr "{domain} 的证书在你信任后发生了变化，因此 Fluxer 已停止连接。如果是实例管理员更换了证书，请在信任前与对方核对新的 SHA-256 指纹。如果不是，可能有人正在拦截连接。"
+msgid "The certificate for {domain} changed since you trusted it, so echowire stopped connecting. If the instance's admin replaced it, check the new SHA-256 fingerprint with them before you trust it. If they didn't, someone may be intercepting the connection."
+msgstr ""
 
 #. Instance selector message shown when the instance certificate is outside its validity period. There is no way to trust it. Domain is interpolated.
 #: src/features/auth/flow/instance_selector/InstanceCertificateNotice.tsx
-msgid "The certificate for {domain} has expired or isn't valid yet, so Fluxer can't trust it. Check the date and time on this device, or ask the instance's admin to renew the certificate."
-msgstr "{domain} 的证书已过期或尚未生效，因此 Fluxer 无法信任它。请检查此设备的日期和时间，或请实例管理员续订证书。"
+msgid "The certificate for {domain} has expired or isn't valid yet, so echowire can't trust it. Check the date and time on this device, or ask the instance's admin to renew the certificate."
+msgstr ""
 
 #. Instance selector message shown when the instance certificate does not list the address the person entered. There is no way to trust it. Domain is interpolated twice.
 #: src/features/auth/flow/instance_selector/InstanceCertificateNotice.tsx
-msgid "The certificate for {domain} was issued for a different address, so Fluxer can't trust it. Ask the instance's admin for a certificate that covers {domain}."
-msgstr "{domain} 的证书是为其他地址颁发的，因此 Fluxer 无法信任它。请向实例管理员索取涵盖 {domain} 的证书。"
+msgid "The certificate for {domain} was issued for a different address, so echowire can't trust it. Ask the instance's admin for a certificate that covers {domain}."
+msgstr ""
 
 #: src/features/channel/components/ChannelLayout.tsx
 msgid "The channel you're looking for may have been deleted or you may not have access to it."
@@ -40033,10 +40033,10 @@ msgctxt "screen-share"
 msgid "The screen share source stopped sending video, so your screen share was stopped."
 msgstr "屏幕共享源已停止发送视频，因此你的屏幕共享已停止。"
 
-#. Sentences after the privacy sentence in the Operator Pass checkout dialog that name the company selling the pass and how to reach it. Fluxer Platform AB is the company name and 559537-3993 its Swedish registration number, keep both as is. Haninge is the Swedish municipality where the company has its registered seat and stays as is. Translate registered seat with the legal term your language uses for the registered seat of a company. The address, phone number and email address are filled in and stay as is. Use the same word for seller as on a receipt.
+#. Sentences after the privacy sentence in the Operator Pass checkout dialog that name the company selling the pass and how to reach it. echowire is the company name and 559537-3993 its Swedish registration number, keep both as is. Haninge is the Swedish municipality where the company has its registered seat and stays as is. Translate registered seat with the legal term your language uses for the registered seat of a company. The address, phone number and email address are filled in and stay as is. Use the same word for seller as on a receipt.
 #: src/features/app/components/dialogs/components/PurchaseDisclaimer.tsx
-msgid "The seller is Fluxer Platform AB (reg. no. 559537-3993), a Swedish company with its registered seat in Haninge. Write to us at {OPERATOR_PASS_SELLER_ADDRESS}, call {sellerPhone} or email {SUPPORT_EMAIL}."
-msgstr "卖家为 Fluxer Platform AB（注册号 559537-3993），是一家注册地位于 Haninge 的瑞典公司。你可以写信至 {OPERATOR_PASS_SELLER_ADDRESS}、致电 {sellerPhone} 或发送邮件至 {SUPPORT_EMAIL} 联系我们。"
+msgid "The seller is echowire (reg. no. 559537-3993), a Swedish company with its registered seat in Haninge. Write to us at {OPERATOR_PASS_SELLER_ADDRESS}, call {sellerPhone} or email {SUPPORT_EMAIL}."
+msgstr ""
 
 #. Setup wizard body explaining what the setup token is for.
 #: src/features/app/components/setup/SetupTokenStep.tsx
@@ -40490,8 +40490,8 @@ msgstr "此应用"
 
 #. Toast when the favorites archive has a newer format version.
 #: src/features/favorites/commands/FavoritesTransferCommands.tsx
-msgid "This archive was made by a newer version of Fluxer. Update the app and try again."
-msgstr "这个压缩包由更新版本的 Fluxer 创建。请更新应用后重试。"
+msgid "This archive was made by a newer version of echowire. Update the app and try again."
+msgstr ""
 
 #. Error message in the channel and chat attachment.
 #: src/features/channel/components/embeds/attachments/Attachment.tsx
@@ -42400,8 +42400,8 @@ msgstr "受信任的网站"
 
 #. Note above the button that trusts an instance certificate, explaining what trusting it does. The certificate can be the instance certificate itself or the root certificate that signs it. Domain is interpolated.
 #: src/features/auth/flow/instance_selector/InstanceCertificateNotice.tsx
-msgid "Trusting it lets Fluxer connect to {domain} with this certificate. Fluxer won't trust it for any other address and tells you if it changes."
-msgstr "信任后，Fluxer 将使用这个证书连接到 {domain}。Fluxer 不会为任何其他地址信任此证书，并会在证书变更时通知你。"
+msgid "Trusting it lets echowire connect to {domain} with this certificate. echowire won't trust it for any other address and tells you if it changes."
+msgstr ""
 
 #. Hint under the empty search state in the thread browser.
 #: src/features/threads/utils/ThreadMessageDescriptors.ts
@@ -45908,7 +45908,7 @@ msgstr "我们无法保存该主题。"
 
 #. Body of the dialog shown before removing the age that the echowire app for iPhone, iPad or Android sent from the Apple or Google account. App Attest is an Apple product name and stays in English.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "We delete what your Apple or Google account shared, the time we got it and the App Attest keys for your Apple devices. Images and videos in 18+ channels may start blurred again, and you can still click one to show it. The echowire app may send the age again later if your Apple or Google account still shares it with Fluxer."
+msgid "We delete what your Apple or Google account shared, the time we got it and the App Attest keys for your Apple devices. Images and videos in 18+ channels may start blurred again, and you can still click one to show it. The echowire app may send the age again later if your Apple or Google account still shares it with echowire."
 msgstr ""
 
 #. Modal body for existing-subscription block. Directs the user to the billing portal and addresses the just-paid race case. Keep plain and reassuring.
@@ -46612,8 +46612,8 @@ msgstr "原因"
 
 #. Link at the end of the Plutonium page section about the company. Opens a help article on the website.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
-msgid "Why Fluxer has Plutonium"
-msgstr "Fluxer 为什么有 Plutonium"
+msgid "Why echowire has Reverb"
+msgstr ""
 
 #. Link after the date of birth text that opens the help article about why the app asks for a date of birth.
 #: src/features/auth/components/date_of_birth/DateOfBirthGate.tsx

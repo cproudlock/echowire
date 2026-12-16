@@ -4,8 +4,6 @@
 // PlutoniumPageMedia.ts hotlinks the screenshots from fluxer.app (hostedImageUrl, #3173), which this
 // fork rejects, so this module exports the same names backed by local files. Keep it fork-owned.
 
-import founderAvatar1x from '@app/media/images/premium/founder-hampus-kraft-48w.webp';
-import founderAvatar2x from '@app/media/images/premium/founder-hampus-kraft-96w.webp';
 import avatarLsf from '@app/media/images/plutonium/avatar-lsf.webp';
 import bannerLsf from '@app/media/images/plutonium/banner-lsf.webp';
 import emojiCatvibe from '@app/media/images/plutonium/emoji-catvibe.webp';
@@ -37,6 +35,8 @@ import upload1600Webp from '@app/media/images/plutonium/feature-perk-upload-1600
 import crownAvif from '@app/media/images/plutonium/plutonium-crown.avif';
 import crownWebp from '@app/media/images/plutonium/plutonium-crown.webp';
 import stickerFeelThat from '@app/media/images/plutonium/sticker-feel-that.webp';
+import founderAvatar1x from '@app/media/images/premium/founder-hampus-kraft-48w.webp';
+import founderAvatar2x from '@app/media/images/premium/founder-hampus-kraft-96w.webp';
 import plutoniumAtomAvif from '@app/media/images/premium/plutonium-atom.avif';
 import plutoniumAtomWebp from '@app/media/images/premium/plutonium-atom.webp';
 import plutoniumAtomAvif2x from '@app/media/images/premium/plutonium-atom-960w.avif';

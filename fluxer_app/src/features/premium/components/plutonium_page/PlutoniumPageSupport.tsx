@@ -5,11 +5,11 @@ import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {marketingUrl} from '@app/features/messaging/utils/MessagingUrlUtils';
 import * as PlutoniumPageCommands from '@app/features/premium/commands/PlutoniumPageCommands';
 import styles from '@app/features/premium/components/plutonium_page/PlutoniumPage.module.css';
+import {FOUNDER_AVATAR} from '@app/features/premium/components/plutonium_page/PlutoniumPageArt';
 import {
 	PlutoniumPageIcon,
 	type PlutoniumPageIconName,
 } from '@app/features/premium/components/plutonium_page/PlutoniumPageIcons';
-import {FOUNDER_AVATAR} from '@app/features/premium/components/plutonium_page/PlutoniumPageArt';
 import {
 	ABOUT_COMPANY_DESCRIPTOR,
 	ABOUT_FOUNDER_ROLE_DESCRIPTOR,

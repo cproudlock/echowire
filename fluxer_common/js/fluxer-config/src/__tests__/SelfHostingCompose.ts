@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {type ConfigObject, isConfigObject} from '@fluxer/config/src/config_loader/ConfigObject';
 import {parse} from 'yaml';
 
-const SELF_HOSTING = fileURLToPath(new URL('../../../../deploy/self-hosting/', import.meta.url));
+const SELF_HOSTING = fileURLToPath(new URL('../../../../../deploy/self-hosting/', import.meta.url));
 
 function readSelfHostingFile(name: string): string {
 	return readFileSync(path.join(SELF_HOSTING, name), 'utf8');

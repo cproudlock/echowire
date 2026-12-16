@@ -16,8 +16,8 @@ msgstr ""
 
 #. Problem shown in the quick CSS editor on var() of a CSS variable that does not exist. {name} is the variable name without its leading dashes.
 #: src/features/theme_settings/editor/CssLint.ts
-msgid "--{name} isn't a Fluxer variable and isn't set anywhere in your CSS."
-msgstr "--{name} 不是 Fluxer 變數，也沒有在您的 CSS 中設定。"
+msgid "--{name} isn't a echowire variable and isn't set anywhere in your CSS."
+msgstr ""
 
 #. Description text in the messages tab.
 #: src/features/user/components/modals/tabs/appearance_tab/MessagesTab.tsx
@@ -1031,7 +1031,7 @@ msgstr "{appCount, plural, one {已選取 # 個應用程式以撤銷存取權} o
 msgid "{appCount, plural, one {This will revoke access for # selected application. It will no longer be able to access your account.} other {This will revoke access for # selected applications. They will no longer be able to access your account.}}"
 msgstr "{appCount, plural, other {這將撤銷 # 個所選應用程式的存取權。之後將無法再存取您的帳號。}}"
 
-#. Tooltip on the desktop tray or menu bar icon while there are unread messages. {appName} is the desktop app name (typically Fluxer). {description} is the unread summary, such as "Unread messages: 3". Change the separator only if your language needs it.
+#. Tooltip on the desktop tray or menu bar icon while there are unread messages. {appName} is the desktop app name (typically echowire). {description} is the unread summary, such as "Unread messages: 3". Change the separator only if your language needs it.
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "{appName} - {description}"
 msgstr "{appName} - {description}"
@@ -1041,22 +1041,22 @@ msgstr "{appName} - {description}"
 msgid "{appName} {version} is available."
 msgstr "{appName} {version} 已推出。"
 
-#. Title of the desktop window that holds the popped out Quick CSS editor. {appName} is the desktop app name (typically Fluxer). Use the same term for Quick CSS as in Settings > Themes.
+#. Title of the desktop window that holds the popped out Quick CSS editor. {appName} is the desktop app name (typically echowire). Use the same term for Quick CSS as in Settings > Themes.
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "{appName} | Quick CSS"
 msgstr "{appName} | 快速 CSS"
 
-#. Body of the native dialog shown when the desktop app has repeatedly failed to load. {appName} is the desktop app name (typically Fluxer). The app keeps retrying on its own while the dialog is open.
+#. Body of the native dialog shown when the desktop app has repeatedly failed to load. {appName} is the desktop app name (typically echowire). The app keeps retrying on its own while the dialog is open.
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "{appName} can't connect to its servers. It will keep trying in the background."
 msgstr "{appName} 無法連線到伺服器。它會在背景持續嘗試連線。"
 
-#. Title of the native error dialog shown when the desktop app cannot open the local data store it used before. {appName} is the desktop app name (typically Fluxer).
+#. Title of the native error dialog shown when the desktop app cannot open the local data store it used before. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "{appName} cannot open its local data"
 msgstr "{appName} 無法開啟其本機資料"
 
-#. Main message of the native error dialog shown when the desktop app cannot open its local data store. {appName} is the desktop app name (typically Fluxer).
+#. Main message of the native error dialog shown when the desktop app cannot open its local data store. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "{appName} cannot open the local data it saved on this computer."
 msgstr "{appName} 無法開啟儲存在這部電腦上的本機資料。"
@@ -1081,12 +1081,12 @@ msgstr "{appName} 無法檢查更新。"
 msgid "{appName} couldn't finish updating."
 msgstr "{appName} 無法完成更新。"
 
-#. Explanation in the desktop update window when the update server cannot be reached and the app cannot open without an update. {appName} is the desktop app name (typically Fluxer).
+#. Explanation in the desktop update window when the update server cannot be reached and the app cannot open without an update. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "{appName} couldn't reach its update server to download app files. Check your internet connection, proxy or firewall. {appName} keeps retrying."
 msgstr "{appName} 無法連線到更新伺服器以下載應用程式檔案。請檢查您的網路連線、代理伺服器或防火牆。{appName} 會持續重試。"
 
-#. Title of the native error dialog shown when the desktop app cannot boot. {appName} is the desktop app name (typically Fluxer).
+#. Title of the native error dialog shown when the desktop app cannot boot. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "{appName} failed to start"
 msgstr "{appName} 無法啟動"
@@ -1096,7 +1096,7 @@ msgstr "{appName} 無法啟動"
 msgid "{appName} is up to date."
 msgstr "{appName} 已是最新版本。"
 
-#. Title of the small desktop window that checks for and installs updates before the app opens. {appName} is the desktop app name (typically Fluxer).
+#. Title of the small desktop window that checks for and installs updates before the app opens. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "{appName} Updater"
 msgstr "{appName} 更新程式"
@@ -1824,6 +1824,11 @@ msgstr "{count, plural, one {您已達到可加入的社群數量上限（# 個�
 msgid "{count} × {price}, including tax, paid once."
 msgstr "{count} × {price}，含稅，一次性付款。"
 
+#. Pill beside a forum channel in the channel list: how many posts have new activity since the user last visited.
+#: src/features/forum/utils/ForumEchowireDescriptors.ts
+msgid "{count} New"
+msgstr ""
+
 #. Character counter next to the stage topic field. {count} is the current length and {max} the limit.
 #: src/features/voice/utils/StageMessageDescriptors.ts
 msgid "{count}/{max}"
@@ -1896,8 +1901,8 @@ msgstr "{domain} 重新導向了這個請求。Fluxer 需要 /.well-known/fluxer
 
 #. Instance selector error shown when the instance speaks a protocol generation this client does not know. Domain is interpolated.
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
-msgid "{domain} runs a newer version of Fluxer than this app. Update Fluxer, then try again."
-msgstr "{domain} 執行了比此應用程式更新版本的 Fluxer。請更新 Fluxer，然後再試一次。"
+msgid "{domain} runs a newer version of echowire than this app. Update echowire, then try again."
+msgstr ""
 
 #. Instance selector message shown when the instance presents a certificate that no authority on this device vouches for, usually one the instance signed itself. The fingerprint and a button to trust the certificate follow. Domain is interpolated.
 #: src/features/auth/flow/instance_selector/InstanceCertificateNotice.tsx
@@ -2518,7 +2523,7 @@ msgstr "{productName} {version} 已推出。請從您的軟體中心進行更新
 msgid "{productName} {version} is available. Update it with your package manager, or download the new version."
 msgstr "{productName} {version} 已推出。請使用您的套件管理程式進行更新，或下載新版本。"
 
-#. Accessible label for the Fluxer application icon.
+#. Accessible label for the Echowire application icon.
 #: src/features/ui/components/icons/FluxerIconMark.tsx
 msgid "{productName} application icon"
 msgstr "{productName} 應用程式圖示"
@@ -3176,8 +3181,8 @@ msgstr "#operators"
 
 #. Heading of a slide in the Operator Pass checkout dialog about the #operators channel. #operators is the channel's literal name and Fluxer Labs is the name of the official community, keep both unchanged. No trailing punctuation.
 #: src/features/premium/components/operator_pass/checkout/OperatorPassShowcaseSlides.ts
-msgid "#operators in Fluxer Labs"
-msgstr "Fluxer Labs 中的 #operators"
+msgid "#operators in {labsName}"
+msgstr ""
 
 #. Badge on the forward modal preview thumbnail. count is the number of other attachments that the thumbnail does not show.
 #. Short count of badges that are not shown next to a name or on a profile, such as +3. Pressing it opens the full list. Keep it as short as possible.
@@ -3653,7 +3658,7 @@ msgstr "版主很快就會開始。"
 msgid "A new desktop version is available. Download the installer, then run it to update {productName}."
 msgstr "有新的桌面版本可用。請下載安裝程式並執行，以更新 {productName}。"
 
-#. Status line in the desktop update window when this version of the desktop app is too old to continue. A Download update button is shown below. {appName} is the desktop app name (typically Fluxer).
+#. Status line in the desktop update window when this version of the desktop app is too old to continue. A Download update button is shown below. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "A new version of {appName} is required"
 msgstr "需要新版的 {appName}"
@@ -3679,6 +3684,11 @@ msgstr "一次性購買，附有一張編號證書。"
 #: src/features/search/utils/SearchUtils.ts
 msgid "a poll"
 msgstr "投票"
+
+#. Description of the shared usernames option in the setup wizard. Keep the example alex#4821 as it is.
+#: src/features/app/components/setup/SetupIdentitySteps.tsx
+msgid "A random number is added to each username, like alex#4821, so many people can use the same name."
+msgstr ""
 
 #. OAuth authorize page error shown when the bot scope requires a redirect_uri that is missing. Technical message; keep "redirect_uri" and "bot" untranslated.
 #: src/features/auth/components/pages/oauth_authorize_page/state/useAuthorizeFlow.ts
@@ -3744,7 +3754,7 @@ msgstr "A11y"
 msgid "About"
 msgstr "關於"
 
-#. Desktop app menu item. Opens the About panel. {appName} is the desktop app name (typically Fluxer).
+#. Desktop app menu item. Opens the About panel. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "About {appName}"
 msgstr "關於 {appName}"
@@ -5226,7 +5236,7 @@ msgstr "允許 {PRODUCT_NAME} 存取您的麥克風。請檢查瀏覽器的網�
 msgid "Allow {productName} under Screen Recording in System Settings. If it is already allowed, relaunch {productName2} so macOS applies it."
 msgstr "請在「系統設定」的「螢幕錄製」中允許 {productName}。如果已經允許，請重新啟動 {productName2}，讓 macOS 套用設定。"
 
-#. Switch in the sensitive content settings. Turns on 18+ communities and channels and the "Show" sensitive media option in the Fluxer app for iPhone and iPad.
+#. Switch in the sensitive content settings. Turns on 18+ communities and channels and the "Show" sensitive media option in the echowire app for iPhone and iPad.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/SensitiveContentTab.tsx
 msgid "Allow 18+ content on iPhone and iPad"
 msgstr "在 iPhone 和 iPad 上允許 18+ 內容"
@@ -6387,6 +6397,11 @@ msgstr "登入時，在輸入密碼後要求使用通行金鑰"
 #: src/features/user/components/modals/tabs/account_security_tab/SecurityTab.tsx
 msgid "Ask for a second step after your password when you sign in."
 msgstr "登入時，在輸入密碼後要求第二個驗證步驟。"
+
+#. Example forum post idea.
+#: src/features/forum/utils/ForumEchowireDescriptors.ts
+msgid "Ask for help with something"
+msgstr ""
 
 #. Placeholder of the topic field in the start stage dialog. An example of a stage topic, written the way a moderator would name the talk.
 #: src/features/voice/utils/StageMessageDescriptors.ts
@@ -7910,8 +7925,8 @@ msgstr "按鈕"
 
 #. Help text under the theme color picker in the setup wizard branding step.
 #: src/features/app/components/setup/SetupBrandingFields.tsx
-msgid "Buttons and highlights across the app use this color, and phone browsers use it for their toolbar. Reset it to keep Fluxer's indigo."
-msgstr "應用程式中的按鈕和醒目標示都會使用此顏色，手機瀏覽器也會將它用作工具列顏色。重設後將保留 Fluxer 的靛藍色。"
+msgid "Buttons and highlights across the app use this color, and phone browsers use it for their toolbar. Reset it to go back to the default indigo."
+msgstr ""
 
 #: src/features/user/components/modals/tabs/component_gallery_tab/ComponentGalleryTabButtonsTab.tsx
 msgid "Buttons can trigger context menus on click by passing the onClick event directly to openContextMenu."
@@ -8202,7 +8217,7 @@ msgstr "找不到 {path}。正在使用上次載入的版本。"
 msgid "Can't paste image here"
 msgstr "無法在這裡貼上圖片"
 
-#. Status line in the desktop update window when the update server cannot be reached. {appName} is the desktop app name (typically Fluxer).
+#. Status line in the desktop update window when the update server cannot be reached. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Can't reach the {appName} update server"
 msgstr "無法連線到 {appName} 更新伺服器"
@@ -8417,6 +8432,11 @@ msgctxt "screen-reader-role"
 msgid "carousel"
 msgstr "輪播"
 
+#. Settings search synonym for the optional cat sprite that chases the cursor.
+#: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
+msgid "Cat"
+msgstr ""
+
 #. Short label in the language and locale names. Keep it concise.
 #: src/features/user/utils/LocaleUtils.ts
 msgid "Catalan"
@@ -8535,6 +8555,11 @@ msgstr "更換橫幅"
 msgid "Change chat embed background"
 msgstr "變更聊天嵌入背景圖片"
 
+#. Completion in the quick CSS editor that inserts a :root rule, where theme variables are set.
+#: src/features/theme_settings/editor/CssCompletions.ts
+msgid "Change echowire variables"
+msgstr ""
+
 #. Button in the Operator Pass checkout dialog that opens the dialog to change the account email.
 #: src/features/moderation/components/report/ReportStepVerification.tsx
 #: src/features/premium/components/operator_pass/checkout/CheckoutNoticeStage.tsx
@@ -8548,11 +8573,6 @@ msgstr "變更電子郵件"
 #: src/features/user/utils/UserMessageDescriptors.ts
 msgid "Change emoji"
 msgstr "變更表情符號"
-
-#. Completion in the quick CSS editor that inserts a :root rule, where theme variables are set.
-#: src/features/theme_settings/editor/CssCompletions.ts
-msgid "Change Fluxer variables"
-msgstr "變更 Fluxer 變數"
 
 #. Generic action label that opens the friend-nickname edit flow.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
@@ -12147,20 +12167,30 @@ msgstr "無法連結單一登入"
 msgid "Couldn't connect to {domain}. Try again."
 msgstr "無法連線至 {domain}。請再試一次。"
 
+#. Alert when the SMTP check fails and the mail server sent no reply. host is the mail server address.
+#: src/features/app/components/setup/SetupEmailSteps.tsx
+msgid "Couldn't connect to {host}."
+msgstr ""
+
+#. Alert when the SMTP check fails. host is the mail server address and error is its reply.
+#: src/features/app/components/setup/SetupEmailSteps.tsx
+msgid "Couldn't connect to {host}. The server said: \"{error}\""
+msgstr ""
+
 #. Title of the dialog shown when a direct connection to one or more participants of a peer-to-peer call failed. names is a localized list of display names.
 #: src/features/voice/utils/VoiceMessageDescriptors.ts
 msgid "Couldn't connect to {names}"
 msgstr "無法連線至 {names}"
 
-#. Instance selector error shown when no Fluxer instance answered at the address. Domain is interpolated.
+#. Instance selector error shown when no echowire instance answered at the address. Domain is interpolated.
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
-msgid "Couldn't connect to a Fluxer instance at {domain}. Check the address and that the instance is online."
-msgstr "無法連線到 {domain} 的 Fluxer 實例。請檢查位址並確認實例已上線。"
+msgid "Couldn't connect to an echowire instance at {domain}. Check the address and that the instance is online."
+msgstr ""
 
-#. Instance selector error shown when no Fluxer instance answered at an IP address or a name that only works on a local network, where the instance often uses a certificate it signed itself. The certificate comes over plain HTTP, so the fingerprint check guards against a swapped file. Domain and certificate URL are interpolated.
+#. Instance selector error shown when no echowire instance answered at an IP address or a name that only works on a local network, where the instance often uses a certificate it signed itself. The certificate comes over plain HTTP, so the fingerprint check guards against a swapped file. Domain and certificate URL are interpolated.
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
-msgid "Couldn't connect to a Fluxer instance at {domain}. Check the address and that the instance is online. If the instance signs its own certificate, download it from {certificateUrl}, check that its SHA-256 fingerprint matches the one the instance's admin gives you, install it on this device, then try again."
-msgstr "無法連線到 {domain} 的 Fluxer 實例。請檢查位址並確認實例已上線。如果該實例使用自行簽署的憑證，請從 {certificateUrl} 下載憑證，確認其 SHA-256 指紋與實例管理員提供的一致，將它安裝到此裝置後再試一次。"
+msgid "Couldn't connect to an echowire instance at {domain}. Check the address and that the instance is online. If the instance signs its own certificate, download it from {certificateUrl}, check that its SHA-256 fingerprint matches the one the instance's admin gives you, install it on this device, then try again."
+msgstr ""
 
 #. Toast shown when joining a voice channel fails because the connection timed out or the transport dropped.
 #: src/features/voice/engine/media_engine_facade/shared.ts
@@ -15401,11 +15431,6 @@ msgstr "不刪除任何訊息"
 msgid "Don't have an account?"
 msgstr "還沒有帳號嗎？"
 
-#. Link under the Weblate line in the language settings. It opens a help article on fluxer.com about suggesting a new language and helping translate the app. Keep it a short question.
-#: src/features/user/components/modals/tabs/LanguageTab.tsx
-msgid "Don't see your language?"
-msgstr "找不到您的語言嗎？"
-
 #. Short label in the banner uploader. Keep it concise. Keep the tone plain and specific.
 #: src/features/user/utils/UserMessageDescriptors.ts
 msgid "Don't show"
@@ -15530,6 +15555,11 @@ msgstr "下載證書"
 #: src/features/user/components/modals/tabs/UserVoiceTab.tsx
 msgid "Download desktop app"
 msgstr "下載桌面版應用程式"
+
+#. Link label on the sign-in screen that opens the page for downloading the desktop and mobile apps. echowire is the product name, keep it lowercase.
+#: src/features/auth/flow/auth_login_core/AuthLoginMethodStep.tsx
+msgid "Download echowire"
+msgstr ""
 
 #: src/features/user/components/modals/tabs/privacy_safety_tab/DataExportTab.tsx
 msgid "Download export"
@@ -15815,8 +15845,8 @@ msgstr "每個使用者名稱只屬於一個人。如果名稱已被使用，需
 
 #. Description under the switch that adds the Operators' wall name to the yearly Operators list. A Fluxer release is a published version of the app. Operators are the people who have an Operator Pass, keep the word Operators in English.
 #: src/features/user/components/modals/tabs/operator_pass_tab/OperatorPassWallSettings.tsx
-msgid "Each yearly list of Operators that we publish goes into the notes of a Fluxer release and a file in its source code. Your wall name is only on it if you turn this on. If you ask us to remove it later, we take it out of future lists, the release notes and that file, but earlier versions of the source code and copies others made can't be recalled."
-msgstr "我們發布的每份年度 Operators 名單都會寫入 Fluxer 某個版本的發行說明及其原始碼中的一個檔案。只有開啟此選項，您在牆上的名字才會出現在名單中。如果您之後要求我們刪除，我們會將其從今後的名單、發行說明和該檔案中移除，但原始碼的早期版本和他人製作的副本無法收回。"
+msgid "Each yearly list of Operators that we publish goes into the notes of an echowire release and a file in its source code. Your wall name is only on it if you turn this on. If you ask us to remove it later, we take it out of future lists, the release notes and that file, but earlier versions of the source code and copies others made can't be recalled."
+msgstr ""
 
 #. Heading of a slide in the Operator Pass checkout dialog about being invited to try new features before they are released. Plain, no hype. No trailing punctuation.
 #: src/features/premium/components/operator_pass/checkout/OperatorPassShowcaseSlides.ts
@@ -15837,6 +15867,66 @@ msgstr "回音"
 #: src/features/voice/utils/VoiceMessageDescriptors.ts
 msgid "Echo cancellation"
 msgstr "回音消除"
+
+#. Problem shown in the quick CSS editor on a web address that the app is not allowed to load. Assets are files uploaded under "Assets".
+#: src/features/theme_settings/editor/CssLint.ts
+msgid "echowire blocked loading {url}. Upload it as an asset."
+msgstr ""
+
+#. Problem shown in the quick CSS editor on an image address on a site the person has not trusted. Assets are files uploaded under "Assets". Trusting a site lets quick CSS and themes load images from it.
+#: src/features/theme_settings/editor/CssLint.ts
+msgid "echowire blocked loading {url}. Upload the file as an asset, or trust the site it's on."
+msgstr ""
+
+#. Problem shown in the quick CSS editor on a reference to an uploaded theme asset that does not exist.
+#: src/features/theme_settings/editor/CssLint.ts
+msgid "echowire can't find the asset \"{name}\"."
+msgstr ""
+
+#. Problem shown in the quick CSS editor on a reference to a file on the computer that echowire cannot read.
+#: src/features/theme_settings/editor/CssLint.ts
+msgid "echowire can't find the file \"{path}\"."
+msgstr ""
+
+#. Shown for a watched theme folder in Settings > Themes when the folder was moved, deleted or disconnected.
+#: src/features/theme_settings/components/YourThemesSection.tsx
+msgid "echowire can't find this folder. It will load the themes again when the folder is back."
+msgstr ""
+
+#. Shown for a watched theme folder in Settings > Themes when the desktop app no longer has permission to read it.
+#: src/features/theme_settings/components/YourThemesSection.tsx
+msgid "echowire can't open this folder. Import it again to keep watching it."
+msgstr ""
+
+#. Error toast in "Your themes" when the chosen theme folder cannot be opened.
+#: src/features/theme_settings/components/YourThemesSection.tsx
+msgid "echowire can't read this folder."
+msgstr ""
+
+#. Problem shown at the top of the quick CSS editor when the whole sheet was left out.
+#: src/features/theme_settings/editor/CssLint.ts
+msgid "echowire couldn't apply this CSS. Check it for a broken comment, string or bracket."
+msgstr ""
+
+#. Status shown in the desktop app when it stopped checking the browser sign-in because the instance could not be reached. instanceName is the server name, such as Fluxer. "Try again" is the label of the button below and must match its translation.
+#: src/features/auth/flow/auth_login_core/AuthLoginBrowserStep.tsx
+msgid "echowire couldn't connect to {instanceName} to check whether your browser approved this sign-in. Check your connection, then select \"Try again\"."
+msgstr ""
+
+#. Error shown in the desktop app when a passkey prompt starts but no security key is connected to the computer.
+#: src/features/auth/utils/PasskeyErrorMessages.ts
+msgid "echowire couldn't find a security key on this computer. Connect your security key and try again, or open echowire in your web browser and use your passkey there."
+msgstr ""
+
+#. Status shown when browser sign-in status polling gives up after repeated failures.
+#: src/features/auth/flow/auth_login_core/AuthLoginBrowserStep.tsx
+msgid "echowire stopped checking whether the browser approved this sign-in. It didn't lose your code."
+msgstr ""
+
+#. Shown in the modal that applies a shared theme when the theme points at files the app will not load.
+#: src/features/theme/components/modals/ThemeAcceptModal.tsx
+msgid "echowire won't load {count, plural, one {# file} other {# files}} that this theme links to on other sites."
+msgstr ""
 
 #. Action label for opening the edit flow for the selected item.
 #. Button or menu action label in the linked accounts tab. Keep it concise.
@@ -18387,75 +18477,10 @@ msgstr "旗幟"
 msgid "Float"
 msgstr "浮動"
 
-#. Description of the shared usernames option in the setup wizard. Keep the example alex#4821 as it is.
-#: src/features/app/components/setup/SetupIdentitySteps.tsx
-msgid "Fluxer adds a random number to each username, like alex#4821, so many people can use the same name."
-msgstr "Fluxer 會在每個使用者名稱後加上一組隨機編號，例如 alex#4821，讓許多人可以使用相同名稱。"
-
-#. Problem shown in the quick CSS editor on a web address that the app is not allowed to load. Assets are files uploaded under "Assets".
-#: src/features/theme_settings/editor/CssLint.ts
-msgid "Fluxer blocked loading {url}. Upload it as an asset."
-msgstr "Fluxer 已封鎖載入 {url}。請將其上傳為素材。"
-
-#. Problem shown in the quick CSS editor on an image address on a site the person has not trusted. Assets are files uploaded under "Assets". Trusting a site lets quick CSS and themes load images from it.
-#: src/features/theme_settings/editor/CssLint.ts
-msgid "Fluxer blocked loading {url}. Upload the file as an asset, or trust the site it's on."
-msgstr "Fluxer 已封鎖載入 {url}。請將檔案上傳為素材，或信任檔案所在的網站。"
-
-#. Problem shown in the quick CSS editor on a reference to an uploaded theme asset that does not exist.
-#: src/features/theme_settings/editor/CssLint.ts
-msgid "Fluxer can't find the asset \"{name}\"."
-msgstr "Fluxer 找不到素材「{name}」。"
-
-#. Problem shown in the quick CSS editor on a reference to a file on the computer that Fluxer cannot read.
-#: src/features/theme_settings/editor/CssLint.ts
-msgid "Fluxer can't find the file \"{path}\"."
-msgstr "Fluxer 找不到檔案「{path}」。"
-
 #. Error when the folder for copies of favorites is gone, for example an unplugged drive.
 #: src/features/favorites/components/FavoritesCopiesStatus.ts
 msgid "Fluxer can't find the folder. Reconnect the drive or choose another folder."
 msgstr "Fluxer 找不到資料夾。請重新連接磁碟機或選擇其他資料夾。"
-
-#. Shown for a watched theme folder in Settings > Themes when the folder was moved, deleted or disconnected.
-#: src/features/theme_settings/components/YourThemesSection.tsx
-msgid "Fluxer can't find this folder. It will load the themes again when the folder is back."
-msgstr "Fluxer 找不到這個資料夾。資料夾恢復後，Fluxer 會重新載入主題。"
-
-#. Shown for a watched theme folder in Settings > Themes when the desktop app no longer has permission to read it.
-#: src/features/theme_settings/components/YourThemesSection.tsx
-msgid "Fluxer can't open this folder. Import it again to keep watching it."
-msgstr "Fluxer 無法開啟這個資料夾。請重新匯入以繼續監控。"
-
-#. Error toast in "Your themes" when the chosen theme folder cannot be opened.
-#: src/features/theme_settings/components/YourThemesSection.tsx
-msgid "Fluxer can't read this folder."
-msgstr "Fluxer 無法讀取這個資料夾。"
-
-#. Problem shown at the top of the quick CSS editor when the whole sheet was left out.
-#: src/features/theme_settings/editor/CssLint.ts
-msgid "Fluxer couldn't apply this CSS. Check it for a broken comment, string or bracket."
-msgstr "Fluxer 無法套用此 CSS。請檢查是否有損壞的註解、字串或括號。"
-
-#. Alert when the SMTP check fails and the mail server sent no reply. host is the mail server address.
-#: src/features/app/components/setup/SetupEmailSteps.tsx
-msgid "Fluxer couldn't connect to {host}."
-msgstr "Fluxer 無法連線到 {host}。"
-
-#. Alert when the SMTP check fails. host is the mail server address and error is its reply.
-#: src/features/app/components/setup/SetupEmailSteps.tsx
-msgid "Fluxer couldn't connect to {host}. The server said: \"{error}\""
-msgstr "Fluxer 無法連線到 {host}。伺服器回應：「{error}」"
-
-#. Status shown in the desktop app when it stopped checking the browser sign-in because the instance could not be reached. instanceName is the server name, such as Fluxer. "Try again" is the label of the button below and must match its translation.
-#: src/features/auth/flow/auth_login_core/AuthLoginBrowserStep.tsx
-msgid "Fluxer couldn't connect to {instanceName} to check whether your browser approved this sign-in. Check your connection, then select \"Try again\"."
-msgstr "Fluxer 無法連線到 {instanceName} 來檢查瀏覽器是否已核准此登入。請檢查網路連線，然後選取「再試一次」。"
-
-#. Error shown in the desktop app when a passkey prompt starts but no security key is connected to the computer.
-#: src/features/auth/utils/PasskeyErrorMessages.ts
-msgid "Fluxer couldn't find a security key on this computer. Connect your security key and try again, or open Fluxer in your web browser and use your passkey there."
-msgstr "Fluxer 在這台電腦上找不到安全金鑰。請連接您的安全金鑰後再試一次，或在網頁瀏覽器中開啟 Fluxer 並在那裡使用您的通行金鑰。"
 
 #. Instance selector error shown when the instance certificate failed verification and no details about it are available. Domain is interpolated.
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
@@ -18472,30 +18497,15 @@ msgstr "Fluxer 由 Fluxer Platform AB 開發，這是一家位於瑞典的小型
 msgid "Fluxer isn't allowed to write to this folder. Choose another folder or change its permissions."
 msgstr "Fluxer 沒有寫入此資料夾的權限。請選擇其他資料夾或變更其權限。"
 
-#. Name of the section in the Operator Pass settings tab about the Fluxer Labs community. Fluxer Labs is the name of a community, keep it as is.
-#: src/features/premium/utils/PremiumMessageDescriptors.ts
-msgid "Fluxer Labs"
-msgstr "Fluxer Labs"
-
 #. Description of the switch that keeps copies of favorites on this computer.
 #: src/features/favorites/components/FavoritesSettings.tsx
 msgid "Fluxer saves every favorite as a file in a folder you choose and updates the folder when you add or remove favorites. If the original file of a favorite is no longer available, you can restore it from this copy."
 msgstr "Fluxer 會將每個最愛以檔案形式儲存到你選擇的資料夾，並在你新增或移除最愛時更新該資料夾。如果某個最愛的原始檔案已無法使用，你可以從這份副本還原。"
 
-#. Status shown when browser sign-in status polling gives up after repeated failures.
-#: src/features/auth/flow/auth_login_core/AuthLoginBrowserStep.tsx
-msgid "Fluxer stopped checking whether the browser approved this sign-in. It didn't lose your code."
-msgstr "Fluxer 已停止檢查瀏覽器是否核准此登入。您的驗證碼並未遺失。"
-
 #. Instance selector message shown after the person trusted a replacement certificate that parts of the app already refused. Domain is interpolated.
 #: src/features/auth/flow/instance_selector/InstanceCertificateNotice.tsx
 msgid "Fluxer trusts the new certificate now. Restart Fluxer to finish connecting to {domain}."
 msgstr "Fluxer 現已信任新憑證。請重新啟動 Fluxer 以完成與 {domain} 的連線。"
-
-#. Shown in the modal that applies a shared theme when the theme points at files the app will not load.
-#: src/features/theme/components/modals/ThemeAcceptModal.tsx
-msgid "Fluxer won't load {count, plural, one {# file} other {# files}} that this theme links to on other sites."
-msgstr "Fluxer 不會載入此主題連結到其他網站上的 {count, plural, other {# 個檔案}}。"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/AccessibilitySections.ts
@@ -20261,10 +20271,6 @@ msgstr "說明中心"
 msgid "Help center button in the sidebar"
 msgstr "說明中心按鈕"
 
-#: src/features/user/components/modals/tabs/LanguageTab.tsx
-msgid "Help translate {PRODUCT_NAME} into your language on <0>{I18N_WEBLATE_DOMAIN}</0>."
-msgstr "協助將 {PRODUCT_NAME} 翻譯成您的語言，請前往 <0>{I18N_WEBLATE_DOMAIN}</0>。"
-
 #. Settings search synonym. Codec name; keep literal. Used to match this term in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/VoiceVideoIndex.ts
 msgid "HEVC"
@@ -20910,8 +20916,8 @@ msgstr "如果有人要求您將某些內容貼到這裡，那就是詐騙，可
 
 #. Hint in the desktop app while it waits for the browser, for people with more than one Fluxer app installed. "Signing in on another device?" is the label of the button below and must match its translation.
 #: src/features/auth/flow/auth_login_core/AuthLoginBrowserStep.tsx
-msgid "If the link opens a different Fluxer app, select \"Signing in on another device?\" and type the code in your browser instead."
-msgstr "如果連結開啟了另一個 Fluxer 應用程式，請選取「在其他裝置上登入？」，然後在瀏覽器中輸入驗證碼。"
+msgid "If the link opens a different app, select \"Signing in on another device?\" and type the code in your browser instead."
+msgstr ""
 
 #. Helper text under the Explain the problem field on the details step of the DSA report form.
 #: src/features/moderation/components/report/ReportStepDetails.tsx
@@ -20949,8 +20955,8 @@ msgstr "如果您的帳單地址在巴西或以巴西雷亞爾付款，您可於
 
 #. Help on the setup token screen, followed by a terminal command. rexctl is a name that must not be translated.
 #: src/features/app/components/setup/SetupTokenStep.tsx
-msgid "If you installed Fluxer with rexctl, it printed the token when it finished. Run this on your server to show it again."
-msgstr "如果您是使用 rexctl 安裝 Fluxer，安裝完成時它已顯示權杖。在您的伺服器上執行此指令即可再次顯示。"
+msgid "If you installed with rexctl, it printed the token when it finished. Run this on your server to show it again."
+msgstr ""
 
 #. What the app shows when no symbol is set, in the setup wizard.
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
@@ -20959,8 +20965,8 @@ msgstr "留空時，清單會使用您的應用程式圖示或 Logo，如果兩�
 
 #. What the app shows when no wordmark is set, in the setup wizard.
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
-msgid "If you leave it empty, the product name shows as plain text, or as the Fluxer wordmark while the product name is Fluxer."
-msgstr "留空時，產品名稱會以純文字顯示。產品名稱為 Fluxer 時，則顯示 Fluxer 文字標誌。"
+msgid "If you leave it empty, the product name shows as plain text, or as the default wordmark while the product name is unchanged."
+msgstr ""
 
 #. What the app shows when no sign-in background is set, in the setup wizard.
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
@@ -20969,8 +20975,8 @@ msgstr "留空時，登入頁面會使用深色星空背景。"
 
 #. What the app shows when no logo is set, in the setup wizard.
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
-msgid "If you leave it empty, the sign-in page uses your app icon or symbol. Without those, it shows the Fluxer logo while the product name is Fluxer, and no image for any other name."
-msgstr "留空時，登入頁面會使用您的應用程式圖示或符號。如果兩者都沒有，產品名稱為 Fluxer 時會顯示 Fluxer Logo，其他名稱則不顯示圖片。"
+msgid "If you leave it empty, the sign-in page uses your app icon or symbol. Without those, it shows the default logo while the product name is unchanged, and no image once you change the name."
+msgstr ""
 
 #. What the app shows when no dark mode favicon is set, in the setup wizard.
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
@@ -20979,23 +20985,23 @@ msgstr "留空時，分頁在淺色和深色主題下會顯示同一個網站圖
 
 #. What the app shows when no favicon is set, in the setup wizard.
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
-msgid "If you leave it empty, the tab uses your app icon, or the Fluxer icon if that is empty too."
-msgstr "留空時，分頁會使用您的應用程式圖示，如果應用程式圖示也是空的，則使用 Fluxer 圖示。"
+msgid "If you leave it empty, the tab uses your app icon, or the default icon if that is empty too."
+msgstr ""
 
 #. What the app shows when no app icon is set, in the setup wizard.
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
-msgid "If you leave it empty, those places show the Fluxer icon."
-msgstr "留空時，這些位置會顯示 Fluxer 圖示。"
+msgid "If you leave it empty, those places show the default icon."
+msgstr ""
 
 #. Line on the network blocked screen when the network is on a list of networks the instance does not accept. The link is the support email address.
 #: src/features/auth/flow/AccountRestrictionScreen.tsx
 msgid "If you need help, email <0>{email}</0>."
 msgstr "如需協助，請寄信至 <0>{email}</0>。"
 
-#. Help on the setup token screen for someone who installed Fluxer without rexctl. FLUXER_SETUP_TOKEN and rexctl must not be translated.
+#. Help on the setup token screen for someone who installed echowire without rexctl. FLUXER_SETUP_TOKEN and rexctl must not be translated.
 #: src/features/app/components/setup/SetupTokenStep.tsx
-msgid "If you run Fluxer without rexctl, set FLUXER_SETUP_TOKEN to a value of at least 32 characters that you choose, restart Fluxer, and enter that value here."
-msgstr "如果您不透過 rexctl 執行 Fluxer，請將 FLUXER_SETUP_TOKEN 設為您自訂且至少 32 個字元的值，重新啟動 Fluxer，然後在此輸入該值。"
+msgid "If you run without rexctl, set FLUXER_SETUP_TOKEN to a value of at least 32 characters that you choose, restart the server, and enter that value here."
+msgstr ""
 
 #: src/features/user/components/modals/FluxerTagChangeModal.tsx
 msgid "If you save this username, your tag will reroll randomly when your {PREMIUM_PRODUCT_NAME} expires on <0>{premiumExpiresAtLabel}</0>, unless it renews."
@@ -21187,7 +21193,7 @@ msgstr "上傳圖片"
 msgid "Images"
 msgstr "圖片"
 
-#. Label in the sensitive content settings, shown when the Fluxer app for iPhone, iPad or Android sent the age on the Apple or Google account and it says the person is an adult.
+#. Label in the sensitive content settings, shown when the echowire app for iPhone, iPad or Android sent the age on the Apple or Google account and it says the person is an adult.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
 msgid "Images and videos in 18+ channels show without the blur"
 msgstr "18+ 頻道中的圖片和影片不再模糊顯示"
@@ -21820,6 +21826,11 @@ msgstr "介面語言"
 #: src/features/user/components/settings_utils/section_registry/AppearanceSections.ts
 msgid "Interface size"
 msgstr "介面大小"
+
+#. Example forum post idea.
+#: src/features/forum/utils/ForumEchowireDescriptors.ts
+msgid "Introduce yourself"
+msgstr ""
 
 #. Error message in the use entrance sound.
 #: src/features/user/utils/UserMessageDescriptors.ts
@@ -22605,15 +22616,15 @@ msgstr "繼續收聽"
 msgid "Keep my current settings"
 msgstr "保留我的目前設定"
 
-#. Toggle label and settings search entry for stopping the Neko sprite from chasing the cursor.
-#: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
-msgid "Keep Neko still"
-msgstr "讓 Neko 保持不動"
-
 #. Button that closes the dialog that withdraws from one Operator Pass, without withdrawing.
 #: src/features/premium/components/operator_pass/OperatorPassWithdrawModal.tsx
 msgid "Keep pass"
 msgstr "保留通行證"
+
+#. Toggle label and settings search entry for stopping Pickles, the cat sprite, from chasing the cursor. Pickles is a proper name; do not translate it.
+#: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
+msgid "Keep Pickles still"
+msgstr ""
 
 #. Button that closes the withdrawal dialog without withdrawing. "Withdraw" means using the consumer right of withdrawal on an Operator Pass purchase for a full refund, before the certificate is delivered or, where the law keeps the right after delivery such as in Brazil, within the days it gives. Never a word for taking money out.
 #: src/features/premium/components/operator_pass/OperatorPassWithdrawModal.tsx
@@ -22782,6 +22793,11 @@ msgstr "Klipy API 金鑰"
 #: src/features/user/utils/LocaleUtils.ts
 msgid "Korean"
 msgstr "韓文"
+
+#. Name of the section in the Operator Pass settings tab about the Fluxer Labs community. Fluxer Labs is the name of a community, keep it as is.
+#: src/features/premium/utils/PremiumMessageDescriptors.ts
+msgid "Labs"
+msgstr ""
 
 #. Label for the language selector in the auth preferences step.
 #. Label for the language selector on the first setup wizard screen.
@@ -23158,8 +23174,8 @@ msgstr "讓「按住說話」和快速鍵能在其他應用程式中運作。"
 
 #. Helper text under the "Allow 18+ content on iPhone and iPad" switch. "Show" is the sensitive media option name and must match its translation.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/SensitiveContentTab.tsx
-msgid "Lets you open communities and channels marked 18+ in the Fluxer app for iPhone and iPad, and choose \"Show\" for sensitive media there. You can only change this on the web or on desktop."
-msgstr "讓您可以在 iPhone 和 iPad 版 Fluxer 應用程式中開啟標示為 18+ 的社群和頻道，並在那裡將敏感媒體設為「顯示」。此設定只能在網頁版或桌面版中變更。"
+msgid "Lets you open communities and channels marked 18+ in the echowire app for iPhone and iPad, and choose \"Show\" for sensitive media there. You can only change this on the web or on desktop."
+msgstr ""
 
 #: src/features/user/components/modals/tabs/account_security_tab/RecoveryKitSettings.tsx
 msgid "Lets you reset your password if you forget it."
@@ -25415,8 +25431,8 @@ msgstr "將所有裝置移至…"
 
 #. Button in the quick CSS editor window that moves the editor back into a panel inside the app.
 #: src/features/theme_settings/components/QuickCssWorkspace.tsx
-msgid "Move back into Fluxer"
-msgstr "移回 Fluxer"
+msgid "Move back into echowire"
+msgstr ""
 
 #. Label in the keybinds tab.
 #: src/features/user/components/modals/tabs/keybinds_tab/AssignableActionOptions.ts
@@ -26095,15 +26111,10 @@ msgstr "導覽快速鍵"
 msgid "Need an account?"
 msgstr "還沒有帳號嗎？"
 
-#. Settings search synonym. Proper name of the optional cat sprite that chases the cursor.
+#. Settings search synonym. Former name of the optional cat sprite that chases the cursor, kept so the old name still finds the setting.
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
 msgid "Neko"
 msgstr "貓咪"
-
-#. Settings search entry description. One-line summary of what the setting controls.
-#: src/features/user/components/settings_utils/search_index/AppearanceIndex.ts
-msgid "Neko cat that chases your cursor"
-msgstr "追逐您游標的貓咪"
 
 #. Short label in the markdown tab. Keep it concise.
 #: src/features/user/components/modals/tabs/component_gallery_tab/MarkdownTab.tsx
@@ -27277,13 +27288,11 @@ msgstr "未列出"
 #. Secondary button that closes the one-time Linux app menu prompt without creating the entry.
 #. Secondary button that closes the one-time recovery kit prompt.
 #. Secondary button that closes the passkey update modal after an attempt failed.
-#. Setup wizard option that leaves the push relay off.
 #. Short label in the Plutonium self serve refund section. Keep the tone plain and specific.
 #. Short label in the authentication new device monitoring. Keep the tone plain and specific.
 #: src/features/app/components/dialogs/components/plutonium/RefundsSection.tsx
 #: src/features/app/components/dialogs/components/plutonium/SubscriptionCard.tsx
 #: src/features/app/components/layout/app_layout/nagbars/VoiceSessionRestoreNagbar.tsx
-#: src/features/app/components/setup/SetupWizardSteps.tsx
 #: src/features/auth/components/modals/AuthenticatorOfferModal.tsx
 #: src/features/auth/passkey_migration/PasskeyUpdateModal.tsx
 #: src/features/auth/state/NewDeviceMonitoring.tsx
@@ -27947,8 +27956,8 @@ msgstr "僅限選取的社群"
 
 #. Warning in Settings > Themes and in the modal that applies a shared theme. Trusting a site lets quick CSS and themes load images from it, and CSS can make the browser load different images depending on what the app shows.
 #: src/features/theme_settings/utils/ThemeSettingsMessageDescriptors.ts
-msgid "Only trust sites you know. A site you trust can see your IP address, when you have Fluxer open and some of what's on your screen."
-msgstr "只信任您熟悉的網站。您信任的網站可以看到您的 IP 位址、您何時開啟 Fluxer，以及您螢幕上的部分內容。"
+msgid "Only trust sites you know. A site you trust can see your IP address, when you have echowire open and some of what's on your screen."
+msgstr ""
 
 #. Body of the error modal shown when a non-Visionary user tries to rejoin a gated Plutonium community.
 #: src/features/app/components/dialogs/components/plutonium/hooks/useCommunityActions.tsx
@@ -28663,8 +28672,8 @@ msgstr "Operator Pass 條款"
 
 #. Alternative text of the screenshot on a slide in the Operator Pass checkout dialog, read out by screen readers. The screenshot shows a short chat in the #operators channel. Operators are the people who have an Operator Pass, keep the word Operators in English. Fluxer Labs is the name of the official community, keep it unchanged. #operators is the channel's literal name, keep it unchanged. Talking means chatting with each other, never asking for or giving support. No trailing punctuation.
 #: src/features/premium/components/operator_pass/checkout/OperatorPassShowcaseSlides.ts
-msgid "Operators and the Fluxer Team talking about self-hosting in the #operators channel of Fluxer Labs"
-msgstr "Operators 和 Fluxer 團隊在 Fluxer Labs 的 #operators 頻道裡聊自架"
+msgid "Operators and the {productName} Team talking about self-hosting in the #operators channel of {labsName}"
+msgstr ""
 
 #. Heading of the Operators' wall section in the Operator Pass settings tab. Operators' wall is the name of a section of the homepage.
 #: src/features/premium/utils/PremiumMessageDescriptors.ts
@@ -29482,11 +29491,6 @@ msgstr "大家使用電子郵件地址登入"
 msgid "People sign up with their email address. To reset forgotten passwords by email, your instance needs an email service with SMTP details, which you can add in a few steps."
 msgstr "大家使用電子郵件地址註冊。若要透過電子郵件重設忘記的密碼，您的實例需要一個具有 SMTP 資訊的電子郵件服務，您可以在接下來幾個步驟中新增。"
 
-#. Description of leaving the push relay off in the setup wizard.
-#: src/features/app/components/setup/SetupPolicySteps.tsx
-msgid "People using the Fluxer mobile apps won't get notifications from your instance. You can turn this on later in the admin panel."
-msgstr "使用 Fluxer 行動應用程式的人將不會收到您的實例的通知。您之後可以在管理面板中開啟。"
-
 #. Description under the "Anyone in my communities" privacy setup option.
 #: src/features/user/components/modals/PrivacySetupModal.tsx
 msgid "People who share a community with you can message you directly."
@@ -29658,11 +29662,6 @@ msgstr "PgUp"
 msgid "Phone"
 msgstr "手機"
 
-#. Review row label for the push relay.
-#: src/features/app/components/setup/SetupWizardSteps.tsx
-msgid "Phone notifications"
-msgstr "手機通知"
-
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/MyProfileIndex.ts
 msgid "Photo"
@@ -29733,6 +29732,11 @@ msgstr "選擇一個"
 msgid "Pick one or more dictionaries. Words from any selected dictionary are accepted, which is useful for multilingual chats."
 msgstr "選擇一個或多個字典。系統會接受任何選定字典中的字詞，這對於多語言聊天很有幫助。"
 
+#. Introduction above the example post ideas.
+#: src/features/forum/utils/ForumEchowireDescriptors.ts
+msgid "Pick one to start a post, or write your own."
+msgstr ""
+
 #. Intro text at the top of the Roles page, where members give themselves self-assignable roles.
 #: src/features/guild/components/self_assignable_roles/SelfAssignableRolesView.tsx
 msgid "Pick roles for yourself. You can change them at any time."
@@ -29777,6 +29781,16 @@ msgstr "選擇要清理哪些類型的對話。"
 #: src/features/user/components/modals/tabs/DesktopSettingsTab.tsx
 msgid "Pick white or black from the color of your taskbar or panel."
 msgstr "依照工作列或面板的顏色選擇白色或黑色。"
+
+#. Settings search synonym. Proper name of the optional cat sprite that chases the cursor; do not translate it.
+#: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
+msgid "Pickles"
+msgstr ""
+
+#. Settings search entry description. One-line summary of what the setting controls.
+#: src/features/user/components/settings_utils/search_index/AppearanceIndex.ts
+msgid "Pickles, the cat that chases your cursor"
+msgstr ""
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/MyProfileIndex.ts
@@ -30152,6 +30166,11 @@ msgstr "發文"
 #: src/features/forum/utils/ForumMessageDescriptors.ts
 msgid "Post guidelines"
 msgstr "發文規範"
+
+#. Title of the sheet listing example first posts for an empty forum.
+#: src/features/forum/utils/ForumEchowireDescriptors.ts
+msgid "Post ideas"
+msgstr ""
 
 #. Button in the gift send dialog that posts the gift in the channel the dialog was opened from.
 #: src/features/gift/components/GiftSendModal.tsx
@@ -31161,7 +31180,7 @@ msgstr "結束"
 msgid "Quit {appName}"
 msgstr "結束 {appName}"
 
-#. Detail line in the native dialog shown when the desktop app cannot open its local data store. {appName} is the desktop app name (typically Fluxer).
+#. Detail line in the native dialog shown when the desktop app cannot open its local data store. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Quit {appName}, make sure no other copy is running, and open it again."
 msgstr "結束 {appName}，確認沒有其他副本正在執行，然後再重新開啟。"
@@ -31292,16 +31311,6 @@ msgstr "讀取成員開啟此頻道前就已傳送到這裡的訊息。沒有此
 msgid "Read the community's activity log of changes and moderation actions."
 msgstr "讀取社群的變更與管理操作活動紀錄。"
 
-#. Developer applications link label. domain is the documentation domain.
-#: src/features/user/components/modals/tabs/applications_tab/index.tsx
-msgid "Read the documentation ({domain})"
-msgstr "閱讀說明文件（{domain}）"
-
-#. Link to the push relay privacy notice in the setup wizard.
-#: src/features/app/components/setup/SetupPolicySteps.tsx
-msgid "Read the push relay privacy notice"
-msgstr "閱讀推播中繼隱私權聲明"
-
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/AccessibilitySections.ts
 msgid "Reading speed"
@@ -31389,6 +31398,11 @@ msgstr "最近加入的成員"
 #: src/features/messaging/components/popouts/inbox/OtherAccountsInboxSection.tsx
 msgid "Recent mentions"
 msgstr "最近被提及的訊息"
+
+#. Accessible label for the row of member avatars on a forum post card.
+#: src/features/forum/utils/ForumEchowireDescriptors.ts
+msgid "Recent participants"
+msgstr ""
 
 #. Section header in the message search popout listing previously-run searches.
 #: src/features/channel/components/message_search_bar/HistorySection.tsx
@@ -31754,7 +31768,7 @@ msgstr "放開後延遲"
 msgid "Reload"
 msgstr "重新載入"
 
-#. Tray menu item shown only while a downloaded update of the app files is waiting. Clicking it reloads the window to apply it. {appName} is the desktop app name (typically Fluxer).
+#. Tray menu item shown only while a downloaded update of the app files is waiting. Clicking it reloads the window to apply it. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Reload {appName} to update"
 msgstr "重新載入 {appName} 以更新"
@@ -31820,7 +31834,7 @@ msgstr "記住視窗大小和位置"
 #. Action label for removing the selected item from a list or relationship.
 #. Action label for removing the selected item from a list or relationship.
 #. Action label for removing the selected item from a list or relationship.
-#. Button in the sensitive content settings, and in its dialog, that removes the age the Fluxer app sent from the Apple or Google account.
+#. Button in the sensitive content settings, and in its dialog, that removes the age the echowire app sent from the Apple or Google account.
 #. Button label for removing the current webhook avatar image.
 #. Button or menu action label in the channel and chat message reactions sheet. Keep it concise. Keep the tone plain and specific.
 #. Button that clears the default reaction or deletes a tag in forum settings.
@@ -32093,7 +32107,7 @@ msgstr "移除貼圖"
 msgid "Remove tag {tag}"
 msgstr "移除標籤 {tag}"
 
-#. Title of the dialog shown before removing the age that the Fluxer app for iPhone, iPad or Android sent from the Apple or Google account.
+#. Title of the dialog shown before removing the age that the echowire app for iPhone, iPad or Android sent from the Apple or Google account.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
 msgid "Remove the age we got from Apple or Google?"
 msgstr "要移除我們從 Apple 或 Google 取得的年齡嗎？"
@@ -33133,7 +33147,7 @@ msgstr "已解析的預覽與豐富嵌入內容，而非上傳的檔案"
 msgid "Restart {appName}"
 msgstr "重新啟動 {appName}"
 
-#. Tray menu item shown only while a downloaded update of the desktop app itself is waiting. Clicking it restarts the app to apply it. {appName} is the desktop app name (typically Fluxer).
+#. Tray menu item shown only while a downloaded update of the desktop app itself is waiting. Clicking it restarts the app to apply it. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Restart {appName} to update"
 msgstr "重新啟動 {appName} 以更新"
@@ -33663,8 +33677,8 @@ msgstr "登入時執行"
 
 #. Help on the setup token screen of an instance in a container whose tool the app does not know, followed by a terminal command.
 #: src/features/app/components/setup/SetupTokenStep.tsx
-msgid "Run this in the Fluxer container to show the token."
-msgstr "在 Fluxer 容器中執行這個指令以顯示權杖。"
+msgid "Run this in the echowire container to show the token."
+msgstr ""
 
 #. Help on the setup token screen of an instance run with systemd, Docker or Podman, followed by a terminal command.
 #: src/features/app/components/setup/SetupTokenStep.tsx
@@ -34620,6 +34634,11 @@ msgstr "查看所有討論串"
 msgid "See channels by default. Channels that deny it stay hidden."
 msgstr "預設會看到頻道。禁止此權限的頻道將保持隱藏。"
 
+#. Button on an empty forum that lists example first posts.
+#: src/features/forum/utils/ForumEchowireDescriptors.ts
+msgid "See Examples"
+msgstr ""
+
 #: src/features/guild/components/modals/guild_tabs/guild_overview_tab/fields/GuildInviteSplashSettingsField.tsx
 msgid "See how your invite looks to visitors."
 msgstr "預覽訪客看到的邀請畫面。"
@@ -35128,11 +35147,6 @@ msgstr "在討論串中傳送訊息"
 msgid "Send messages, images, GIFs and emoji"
 msgstr "傳送訊息、圖片、GIF 和表情符號"
 
-#. Setup wizard title for the push relay consent.
-#: src/features/app/components/setup/SetupPolicySteps.tsx
-msgid "Send notifications to the Fluxer mobile apps?"
-msgstr "要傳送通知到 Fluxer 行動應用程式嗎？"
-
 #. Button that confirms offering an Operator Pass to someone. They can then accept or decline it.
 #: src/features/premium/components/operator_pass/OperatorPassPassItOnModal.tsx
 msgid "Send offer"
@@ -35571,8 +35585,8 @@ msgstr "可顯示訊息動作列的訊息會設定此屬性。"
 
 #. Describes a CSS attribute in the "Reference" tab of the quick CSS editor.
 #: src/features/theme_settings/editor/AppSelectors.ts
-msgid "Set on messages that Fluxer sends, such as when someone joins."
-msgstr "Fluxer 發送的訊息（如有人加入時）會設定此屬性。"
+msgid "Set on messages that echowire sends, such as when someone joins."
+msgstr ""
 
 #. Describes a CSS attribute in the "Reference" tab of the quick CSS editor.
 #: src/features/theme_settings/editor/AppSelectors.ts
@@ -35892,6 +35906,11 @@ msgstr "分享禮物"
 #: src/features/voice/components/modals/ScreenSharePickerModal.tsx
 msgid "Share screen"
 msgstr "分享螢幕"
+
+#. Example forum post idea.
+#: src/features/forum/utils/ForumEchowireDescriptors.ts
+msgid "Share something you made"
+msgstr ""
 
 #. Toggle label for sharing audio with an active stream.
 #: src/features/voice/components/StreamSettingsMenuContent.tsx
@@ -36449,11 +36468,6 @@ msgstr "顯示我的螢幕分享"
 msgid "Show myself typing"
 msgstr "顯示我正在輸入"
 
-#. Toggle label and settings search entry for showing the Neko sprite that chases the cursor.
-#: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
-msgid "Show Neko"
-msgstr "顯示 Neko"
-
 #. Settings search entry label. Names the settings search entry in the settings UI.
 #: src/features/user/utils/UserMessageDescriptors.ts
 msgid "Show new device alerts"
@@ -36500,6 +36514,11 @@ msgstr "顯示密碼"
 #: src/features/user/components/settings_utils/search_index/VoiceVideoIndex.ts
 msgid "Show per-device participant volume sliders in voice menus"
 msgstr "在語音選單中顯示個別裝置的參與者音量滑桿"
+
+#. Toggle label and settings search entry for showing Pickles, the cat sprite that chases the cursor. Pickles is a proper name; do not translate it.
+#: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
+msgid "Show Pickles"
+msgstr ""
 
 #. Row in the quick CSS editor shortcuts dialog.
 #: src/features/theme_settings/components/QuickCssShortcutsModal.tsx
@@ -37966,6 +37985,11 @@ msgstr "登入時自動啟動 {appName}。"
 msgid "Start a call in a DM or group"
 msgstr "在私訊或群組中發起通話"
 
+#. Example forum post idea.
+#: src/features/forum/utils/ForumEchowireDescriptors.ts
+msgid "Start a discussion"
+msgstr ""
+
 #. Keyboard shortcut action label shown in the shortcuts list and keybind editor. Keep short, sentence case.
 #: src/features/input/state/input_keybind/shared.ts
 msgid "Start a group DM"
@@ -38147,8 +38171,8 @@ msgstr "啟動"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/AppearanceIndex.ts
-msgid "Static Neko"
-msgstr "靜態 Neko"
+msgid "Static Pickles"
+msgstr ""
 
 #. Column heading in the downloaded spreadsheet of gift links. Whether each gift was claimed.
 #. Label of the copies status in Favorites settings.
@@ -38388,8 +38412,8 @@ msgstr "仍在建立索引中，請稍後再查看"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/AppearanceIndex.ts
-msgid "Still Neko"
-msgstr "靜止 Neko"
+msgid "Still Pickles"
+msgstr ""
 
 #. Heading in the screen-share picker after the user has opened macOS screen recording settings and the permission is not active yet.
 #: src/features/voice/components/modals/screen_share_picker_modal/ScreenSharePickerDisplayPermissionPrompt.tsx
@@ -38430,15 +38454,15 @@ msgstr ""
 msgid "Stop mic test"
 msgstr "停止麥克風測試"
 
-#. Settings search entry description. One-line summary of what the setting controls.
-#: src/features/user/components/settings_utils/search_index/AppearanceIndex.ts
-msgid "Stop Neko from chasing your cursor while keeping it draggable and interactive."
-msgstr "停止 Neko 追蹤您的游標，同時仍可拖曳和互動。"
-
 #. Developer / debug surface — keep terse and technical. Tooltip / description for the translation DOM guard kill switch.
 #: src/features/devtools/components/DeveloperOptionsToggleGroups.ts
 msgid "Stop patching Node.prototype insertBefore and removeChild. The app will crash again when a page translator re-parents text nodes React still holds."
 msgstr "停止修補 Node.prototype 的 insertBefore 和 removeChild。當頁面翻譯工具重新指派 React 仍持有的文字節點的父節點時，應用程式會再次當機。"
+
+#. Settings search entry description. One-line summary of what the setting controls.
+#: src/features/user/components/settings_utils/search_index/AppearanceIndex.ts
+msgid "Stop Pickles from chasing your cursor while keeping it draggable and interactive."
+msgstr ""
 
 #. Button or menu item that ends the preview of a community the person has not joined and leaves it.
 #: src/features/guild/components/visits/GuildPreviewNagbar.tsx
@@ -38753,6 +38777,11 @@ msgstr "小字"
 #: src/features/user/components/modals/tabs/component_gallery_tab/OverlaysTab.tsx
 msgid "Success"
 msgstr "成功"
+
+#. Example forum post idea.
+#: src/features/forum/utils/ForumEchowireDescriptors.ts
+msgid "Suggest an improvement"
+msgstr ""
 
 #. Accessible label for the row of suggested theme colors in the setup wizard branding step.
 #: src/features/app/components/setup/SetupBrandingFields.tsx
@@ -39664,8 +39693,8 @@ msgstr "API 的網域與此頁面不同，因此設定要求不會帶有您的�
 
 #. Text under the heading The Operator badge on a slide in the Operator Pass checkout dialog. The quoted example is the text on the badge, translate it the way the app shows it in your language. Operator badge is a name, keep Operator in English. Never add a word that says how long the badge lasts.
 #: src/features/premium/components/operator_pass/checkout/OperatorPassShowcaseSlides.ts
-msgid "The badge on your Fluxer profile shows when you got your pass, like \"Operator Pass since November 2026\". You can hide it, or just its date, in your settings at any time."
-msgstr "您 Fluxer 個人檔案上的徽章會顯示您取得通行證的時間，例如「自 2026 年 11 月起擁有 Operator Pass」。您可以隨時在設定中隱藏徽章，或只隱藏其日期。"
+msgid "The badge on your {productName} profile shows when you got your pass, like \"Operator Pass since November 2026\". You can hide it, or just its date, in your settings at any time."
+msgstr ""
 
 #. Activity log detail line under a lifted ban, for a temporary ban that had already ended on its own before it was lifted. A ban is the community ban, not the feature that blocks a user. {date} is when the ban ended, shown as a formatted date and time.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogMemberMessages.ts
@@ -39748,6 +39777,11 @@ msgstr "桌面應用程式可以在你選擇的資料夾中保留每個最愛的
 msgid "The desktop update could not be downloaded. Try again from the update button when your connection is stable."
 msgstr "無法下載桌面版更新。請在網路連線穩定後，從更新按鈕重試。"
 
+#. Helper text under "Images and videos in 18+ channels show without the blur" in the sensitive content settings.
+#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
+msgid "The echowire app sent us the age on your Apple or Google account, and it says you're an adult, so you don't have to click each image or video to show it. This doesn't change your date of birth."
+msgstr ""
+
 #. Activity log detail line under a deleted emoji, shown only when someone other than the person who deleted it had uploaded it. {user} is the user who uploaded the emoji, shown as a clickable user chip.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogExpressionMessageMessages.ts
 msgid "The emoji was uploaded by {user}"
@@ -39766,16 +39800,6 @@ msgstr "檔案已被移動或刪除。"
 #: src/features/messaging/components/alerts/FileSizeTooLargeModal.tsx
 msgid "The file you're trying to upload exceeds the maximum size limit of {maxSizeFormatted}."
 msgstr "您嘗試上傳的檔案大小超過 {maxSizeFormatted} 的上限。"
-
-#. Helper text under "Images and videos in 18+ channels show without the blur" in the sensitive content settings.
-#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "The Fluxer app sent us the age on your Apple or Google account, and it says you're an adult, so you don't have to click each image or video to show it. This doesn't change your date of birth."
-msgstr "Fluxer 應用程式已將你 Apple 或 Google 帳號上的年齡傳送給我們，顯示你已成年，因此你不必逐一點擊圖片或影片來顯示。這不會變更你的出生日期。"
-
-#. Setup wizard body explaining the push relay.
-#: src/features/app/components/setup/SetupPolicySteps.tsx
-msgid "The Fluxer apps for iOS and Android get notifications through a push relay that Fluxer runs, which passes them to Apple and Google. To use it, you accept the push relay privacy notice."
-msgstr "Fluxer 的 iOS 和 Android 應用程式透過 Fluxer 營運的推播中繼接收通知，中繼再將通知轉交給 Apple 和 Google。若要使用，您需要接受推播中繼隱私權聲明。"
 
 #: src/features/channel/components/modals/UnaddableRecipientsConfirmModal.tsx
 msgid "The following people can't be added to this group DM:"
@@ -39857,8 +39881,8 @@ msgstr "社群中最常用的語言。用於篩選探索中的結果。"
 
 #. Where the logo branding image appears and the recommended format, in the setup wizard. size is a file size such as 10 MB.
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
-msgid "The large image next to the sign-in form, which is always dark. On a phone it only shows next to the name, when there is no wordmark and the product name is not Fluxer. Use a square or wide PNG or SVG in light colors with a transparent background, at least 256 pixels tall and up to {size}."
-msgstr "顯示在一律為深色的登入表單旁邊的大圖。在手機上，只有在沒有文字標誌且產品名稱不是 Fluxer 時，才會顯示在名稱旁邊。請使用背景透明、顏色較淺的方形或橫向 PNG 或 SVG，高度至少 256 像素，最大 {size}。"
+msgid "The large image next to the sign-in form, which is always dark. On a phone it only shows next to the name, when there is no wordmark and the product name has been changed. Use a square or wide PNG or SVG in light colors with a transparent background, at least 256 pixels tall and up to {size}."
+msgstr ""
 
 #. Error modal body shown when revoking an invite fails; warns the user that the link may still be live.
 #. Error modal body shown when revoking an invite fails; warns the user that the link may still be live.
@@ -40026,8 +40050,8 @@ msgstr "電腦瀏覽器中的登入頁面。桌面應用程式顯示的也是同
 
 #. Caption under the phone preview in the setup wizard branding step.
 #: src/features/app/components/setup/SetupBrandingPreview.tsx
-msgid "The sign-in page on a phone, in a mobile browser or the Fluxer mobile app."
-msgstr "在手機的行動瀏覽器或 Fluxer 行動應用程式中顯示的登入頁面。"
+msgid "The sign-in page on a phone, in a mobile browser or the mobile app."
+msgstr ""
 
 #. Error shown in the desktop app when a browser sign-in request expires before it is approved in the browser.
 #: src/features/auth/flow/browser_handoff/BrowserHandoffDescriptors.ts
@@ -40341,8 +40365,8 @@ msgstr "這裡沒有可選擇的項目"
 
 #. Shown above the list of CSS attributes in the "Reference" tab of the quick CSS editor.
 #: src/features/theme_settings/components/QuickCssReference.tsx
-msgid "These attributes don't change between Fluxer updates."
-msgstr "這些屬性在 Fluxer 更新時不會改變。"
+msgid "These attributes don't change between echowire updates."
+msgstr ""
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/MyProfileIndex.ts
@@ -40380,10 +40404,10 @@ msgstr "第三個選項"
 msgid "Third party"
 msgstr "第三方"
 
-#. Error in the import-template form when the desktop app loaded the template from the third-party platform named by {theOtherPlatform} but its contents were not in the expected shape.
+#. Error in the import-template form when the desktop app loaded the template from the third-party platform named by {theOtherPlatform} but its contents were not in the expected shape. PRODUCT_NAME is the name of this app.
 #: src/features/guild/components/modals/add_guild_modal/shared.ts
-msgid "This {theOtherPlatform} template couldn't be read. It may use a format Fluxer doesn't support yet."
-msgstr "這個 {theOtherPlatform} 範本無法讀取。它可能使用了 Fluxer 尚未支援的格式。"
+msgid "This {theOtherPlatform} template couldn't be read. It may use a format {PRODUCT_NAME} doesn't support yet."
+msgstr ""
 
 #. Section title in Settings > Themes on the desktop app, for choosing whether the current account uses the theme shared by every account.
 #: src/features/user/components/settings_utils/section_registry/ThemesSections.ts
@@ -40497,8 +40521,8 @@ msgstr "這個瀏覽器無法裁切動態的 {avifFormatLabel} 檔案。請改�
 
 #. Notice shown when the browser refuses to store app data and the app keeps it in memory for this tab.
 #: src/features/platform/hooks/useAppStorageDegradedNotice.ts
-msgid "This browser can't save Fluxer's data. You'll need to sign in again after you close it."
-msgstr "此瀏覽器無法儲存 Fluxer 的資料。關閉瀏覽器後，您需要重新登入。"
+msgid "This browser can't save echowire's data. You'll need to sign in again after you close it."
+msgstr ""
 
 #. Console warning line explaining that the browser console is meant for developers.
 #: src/features/devtools/utils/SelfXssNotice.ts
@@ -40635,8 +40659,8 @@ msgstr "此頻道將與社群一樣為 18+。您可以在頻道設定中變更�
 
 #. Problem shown in the quick CSS editor on a generated class name. [data-flx] is CSS code and stays in English.
 #: src/features/theme_settings/editor/CssLint.ts
-msgid "This class name changes with every Fluxer update. Use a [data-flx] selector."
-msgstr "此類別名稱每次 Fluxer 更新都會變。請使用 [data-flx] 選擇器。"
+msgid "This class name changes with every echowire update. Use a [data-flx] selector."
+msgstr ""
 
 #. Developer tools debug menu label. Internal-only surface for developers; translators may keep this terse.
 #: src/features/channel/components/channel_header_components/developer_tools/ToolsMenu.tsx
@@ -40973,7 +40997,7 @@ msgstr "圖片未儲存。請按下「繼續」再試一次。"
 msgid "This install is managed by your system. Update {productName} from your software center or package manager."
 msgstr "這個安裝是由您的系統管理。請從您的軟體中心或套件管理器更新 {productName}。"
 
-#. Status line in the desktop update window when the installed desktop app is missing files it needs to start. {appName} is the desktop app name (typically Fluxer).
+#. Status line in the desktop update window when the installed desktop app is missing files it needs to start. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "This installation is incomplete. Reinstall {appName}"
 msgstr "安裝不完整。請重新安裝 {appName}"
@@ -41024,8 +41048,8 @@ msgstr "此實例要求您使用單一登入。"
 
 #. Setup wizard explanation of why the sign-in method is fixed: the instance is older than username sign-in.
 #: src/features/app/components/setup/SetupWizardSteps.tsx
-msgid "This instance was upgraded from a version of Fluxer that used email sign-in, so it stays on email."
-msgstr "此實例是從使用電子郵件登入的 Fluxer 版本升級而來，因此仍使用電子郵件。"
+msgid "This instance was upgraded from an earlier version that used email sign-in, so it stays on email."
+msgstr ""
 
 #. Helper text shown on an invite embed while streaming privacy is active.
 #: src/features/channel/components/InviteEmbed.tsx
@@ -41435,8 +41459,8 @@ msgstr "這個身分組在身分組頁面上，但只要它擁有審核權限，
 
 #. Body of the first setup wizard screen. An instance is one installation of Fluxer run by the person reading this.
 #: src/features/app/components/setup/SetupWizardSteps.tsx
-msgid "This sets up your instance, the copy of Fluxer you installed, and creates your account on it. It takes about five minutes. You can change most choices later in the admin panel, and a screen tells you when you can't."
-msgstr "這裡會設定您的實例，也就是您安裝的 Fluxer，並在其中建立您的帳號。大約需要五分鐘。大多數選項之後都可以在管理面板中變更，無法變更的會在對應頁面上說明。"
+msgid "This sets up your instance, the copy you installed, and creates your account on it. It takes about five minutes. You can change most choices later in the admin panel, and a screen tells you when you can't."
+msgstr ""
 
 #. Label in the accessibility tab. Preserve {linkPreviewExampleUrl}; it is inserted by code.
 #: src/features/user/components/modals/tabs/AccessibilityTab.tsx
@@ -41460,7 +41484,7 @@ msgstr "這會讓您在此裝置上登出並清除本機設定。您的帳號和
 
 #. Error shown when the gateway this session is connected to does not support stage channels yet, for example during an update.
 #: src/features/voice/engine/media_engine_facade/shared.ts
-msgid "This stage can't be joined from this connection yet. Reload Fluxer and try again."
+msgid "This stage can't be joined from this connection yet. Reload echowire and try again."
 msgstr ""
 
 #. Shown under the stage channel in the channel list for a few minutes after a live stage ended, and briefly in the voice panel spot when the end disconnected you.
@@ -43731,12 +43755,12 @@ msgstr "已是最新"
 msgid "Up to date, last copied {when}"
 msgstr "已是最新，上次複製：{when}"
 
-#. Native desktop dialog body under the headline announcing a new version, shown on a Flatpak install. {appName} is the desktop app name (typically Fluxer).
+#. Native desktop dialog body under the headline announcing a new version, shown on a Flatpak install. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Update {appName} from your software center."
 msgstr "從您的軟體中心更新 {appName}。"
 
-#. Native desktop dialog body under the headline announcing a new version, shown on a Linux install managed by a package manager such as a deb, rpm or AUR package. {appName} is the desktop app name (typically Fluxer).
+#. Native desktop dialog body under the headline announcing a new version, shown on a Linux install managed by a package manager such as a deb, rpm or AUR package. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Update {appName} with your package manager, or download the new version."
 msgstr "使用您的套件管理器更新 {appName}，或下載新版本。"
@@ -43837,7 +43861,7 @@ msgstr "更新即將送達！"
 msgid "Updates from this channel will stop arriving here. Messages already delivered stay. You can follow it again from the announcement channel."
 msgstr "此頻道的更新將不再傳送到這裡。已傳送的訊息會保留。您可以從公告頻道再次追蹤。"
 
-#. Status line in the desktop update window while a new version of the desktop app downloads. {appName} is the desktop app name (typically Fluxer).
+#. Status line in the desktop update window while a new version of the desktop app downloads. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Updating {appName}…"
 msgstr "正在更新 {appName}…"
@@ -44418,8 +44442,8 @@ msgstr "在此帳號使用桌面版應用程式的主題"
 
 #. Accessible label for the official Fluxer instance option.
 #: src/features/auth/flow/instance_selector/InstancePickerRows.tsx
-msgid "Use the official Fluxer instance"
-msgstr "使用官方 Fluxer 實例"
+msgid "Use the official echowire instance"
+msgstr ""
 
 #. Settings search entry description. One-line summary of what the settings search entry controls.
 #: src/features/user/components/settings_utils/search_index/DesktopSettingsIndex.ts
@@ -45760,13 +45784,13 @@ msgstr "在 Wayland 上，選取器由 xdg-desktop-portal 提供，並會同時�
 
 #. Hint under the checkbox "Welcome me in #operators" in the dialog where a Visionary turns on the Operator Pass that comes with Visionary. Turn on your pass means the button in that dialog that switches the pass on, nothing is bought. Fluxer Labs is the name of a community on Fluxer, keep it as is. #operators is a channel there, keep it as is. Left or were removed from Fluxer Labs before means the person left the Fluxer Labs community, or was removed from it, at any time in the past.
 #: src/features/premium/components/operator_pass/OperatorPassLabsGreetingField.tsx
-msgid "We add you to Fluxer Labs when you turn on your pass, unless you left or were removed from Fluxer Labs before. With this on, we welcome you by name in #operators soon after."
-msgstr "開啟通行證後，我們會將您加入 Fluxer Labs，除非您以前退出過或被移出過 Fluxer Labs。開啟此選項後，我們會隨後在 #operators 點名歡迎您。"
+msgid "We add you to {labsName} when you turn on your pass, unless you left or were removed from {labsName} before. With this on, we welcome you by name in #operators soon after."
+msgstr ""
 
 #. Hint under the checkbox or switch "Welcome me in #operators". Fluxer Labs is the name of a community on Fluxer, keep it as is. #operators is a channel there, keep it as is. Left or were removed from Fluxer Labs before means the person left the Fluxer Labs community, or was removed from it, at any time in the past.
 #: src/features/premium/components/operator_pass/OperatorPassLabsGreetingField.tsx
-msgid "We add you to Fluxer Labs when your pass is delivered, unless you left or were removed from Fluxer Labs before. With this on, we welcome you by name in #operators soon after."
-msgstr "通行證送達後，我們會將您加入 Fluxer Labs，除非您以前退出過或被移出過 Fluxer Labs。開啟此選項後，我們會隨後在 #operators 點名歡迎您。"
+msgid "We add you to {labsName} when your pass is delivered, unless you left or were removed from {labsName} before. With this on, we welcome you by name in #operators soon after."
+msgstr ""
 
 #. Error under the certificate name fields when the server turned a name down, for example because it looks like it comes from Fluxer or another brand, or because it has characters such as emoji that the certificate cannot print. Never say which rule matched.
 #: src/features/premium/components/operator_pass/OperatorPassCertificateNamesField.tsx
@@ -45882,10 +45906,10 @@ msgstr "無法移除我們從 Apple 或 Google 取得的年齡。請再試一次
 msgid "We couldn't save that theme."
 msgstr "我們無法儲存該主題。"
 
-#. Body of the dialog shown before removing the age that the Fluxer app for iPhone, iPad or Android sent from the Apple or Google account. App Attest is an Apple product name and stays in English.
+#. Body of the dialog shown before removing the age that the echowire app for iPhone, iPad or Android sent from the Apple or Google account. App Attest is an Apple product name and stays in English.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "We delete what your Apple or Google account shared, the time we got it and the App Attest keys for your Apple devices. Images and videos in 18+ channels may start blurred again, and you can still click one to show it. The Fluxer app may send the age again later if your Apple or Google account still shares it with Fluxer."
-msgstr "我們會刪除你的 Apple 或 Google 帳號分享的資訊、我們收到這些資訊的時間，以及你的 Apple 裝置的 App Attest 金鑰。18+ 頻道中的圖片和影片可能會再次模糊顯示，但你仍可點擊任一項來顯示。如果你的 Apple 或 Google 帳號仍與 Fluxer 分享這項資訊，Fluxer 應用程式之後可能會再次傳送年齡。"
+msgid "We delete what your Apple or Google account shared, the time we got it and the App Attest keys for your Apple devices. Images and videos in 18+ channels may start blurred again, and you can still click one to show it. The echowire app may send the age again later if your Apple or Google account still shares it with Fluxer."
+msgstr ""
 
 #. Modal body for existing-subscription block. Directs the user to the billing portal and addresses the just-paid race case. Keep plain and reassuring.
 #: src/features/app/components/dialogs/components/plutonium/hooks/useCheckoutActions.tsx
@@ -46179,7 +46203,7 @@ msgstr "Webhook"
 msgid "Webhooks updated"
 msgstr "Webhook 已更新"
 
-#. Native Help submenu item that opens the Fluxer marketing website.
+#. Native Help submenu item that opens the echowire marketing website.
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Website"
 msgstr "網站"
@@ -46884,11 +46908,6 @@ msgstr "是，與所有好友分享"
 msgid "Yes, stop sharing"
 msgstr "是，停止分享"
 
-#. Setup wizard option that accepts the push relay privacy notice.
-#: src/features/app/components/setup/SetupWizardSteps.tsx
-msgid "Yes, use the push relay"
-msgstr "是，使用推播中繼"
-
 #. Setup wizard option where usernames get a random number so several people can share a name.
 #: src/features/app/components/setup/SetupIdentitySteps.tsx
 msgid "Yes, with a number after it"
@@ -47044,9 +47063,9 @@ msgstr "您可以在 {date} 前申請全額退款。"
 msgid "You can get a full refund until {date}. This also ends your subscription right away."
 msgstr "您可以在 {date} 前申請全額退款。這也會立即結束您的訂閱。"
 
-#. Nagbar body shown on every device, telling people that the Fluxer app for phones and tablets can be installed from the App Store and Google Play. Two buttons with the store names follow it. {appStore} is the store brand name App Store and {googlePlay} is the store brand name Google Play, both must stay as is. Keep Fluxer, iPhone, iPad and Android untranslated. Keep the tone calm and plain.
+#. Nagbar body shown on every device, telling people that the echowire app for phones and tablets can be installed from the App Store and Google Play. Two buttons with the store names follow it. {appStore} is the store brand name App Store and {googlePlay} is the store brand name Google Play, both must stay as is. Keep echowire, iPhone, iPad and Android untranslated. Keep the tone calm and plain.
 #: src/features/app/components/layout/app_layout/nagbars/MobileAppNagbar.tsx
-msgid "You can get the Fluxer app for iPhone, iPad and Android on the {appStore} and {googlePlay}."
+msgid "You can get the echowire app for iPhone, iPad and Android on the {appStore} and {googlePlay}."
 msgstr ""
 
 #. Line under "Full refund" in the Payments settings. {amount} is the price paid, with currency, and {date} is the last day of the refund window, such as Nov 2, 2026. Both are filled in by code.
@@ -47084,8 +47103,8 @@ msgstr "您只能將通行證轉送給好友。請先將對方加為好友，再
 
 #. Error when you try to pass an Operator Pass on to someone you are not friends with.
 #: src/features/premium/components/operator_pass/OperatorPassPassItOnModal.tsx
-msgid "You can only pass this on to one of your friends on Fluxer."
-msgstr "您只能將通行證轉送給您在 Fluxer 上的好友。"
+msgid "You can only pass this on to one of your friends."
+msgstr ""
 
 #. Footnote on the Plutonium page about custom username tags. Keep Mina#4821 and mina#4821 unchanged.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts

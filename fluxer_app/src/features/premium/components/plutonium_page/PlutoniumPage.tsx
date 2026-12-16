@@ -12,13 +12,13 @@ import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
 import * as PlutoniumPageCommands from '@app/features/premium/commands/PlutoniumPageCommands';
 import * as PremiumCommands from '@app/features/premium/commands/PremiumCommands';
 import styles from '@app/features/premium/components/plutonium_page/PlutoniumPage.module.css';
+import {heroArtFor} from '@app/features/premium/components/plutonium_page/PlutoniumPageArt';
 import {PlutoniumPageAtom} from '@app/features/premium/components/plutonium_page/PlutoniumPageAtom';
 import {
 	PlutoniumPageBanner,
 	type PlutoniumPageBannerAction,
 } from '@app/features/premium/components/plutonium_page/PlutoniumPageBanner';
 import {PlutoniumPageButton} from '@app/features/premium/components/plutonium_page/PlutoniumPageButton';
-import {heroArtFor} from '@app/features/premium/components/plutonium_page/PlutoniumPageArt';
 import {
 	CLOSING_BODY_DESCRIPTOR,
 	CLOSING_GIFT_BODY_DESCRIPTOR,

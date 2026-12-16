@@ -2,12 +2,12 @@
 	"openapi": "3.0.3",
 	"security": [],
 	"info": {
-		"title": "Fluxer API",
+		"title": "echowire API",
 		"version": "1.0.0",
-		"description": "API for Fluxer, a free and open source instant messaging and VoIP chat app built for friends, groups, and communities.",
+		"description": "API for echowire, a free and open source instant messaging and VoIP chat app built for friends, groups, and communities.",
 		"license": {"name": "AGPL-3.0", "url": "https://www.gnu.org/licenses/agpl-3.0.html"}
 	},
-	"servers": [{"url": "https://api.fluxer.app/v1", "description": "Production API"}],
+	"servers": [{"url": "https://echowire.org/api/v1", "description": "Production API"}],
 	"paths": {
 		"/admin/acls": {
 			"get": {
@@ -24058,9 +24058,14 @@
 			},
 			"CaptchaProviderSchema": {
 				"description": "Captcha the instance asks for",
-				"x-enumNames": ["NONE", "ALTCHA"],
-				"x-enumDescriptions": ["No captcha is asked for", "An ALTCHA proof of work is asked for"],
-				"enum": ["none", "altcha"],
+				"x-enumNames": ["NONE", "ALTCHA", "HCAPTCHA", "TURNSTILE"],
+				"x-enumDescriptions": [
+					"No captcha is asked for",
+					"An ALTCHA proof of work is asked for",
+					"An hCaptcha challenge is asked for",
+					"A Cloudflare Turnstile challenge is asked for"
+				],
+				"enum": ["none", "altcha", "hcaptcha", "turnstile"],
 				"type": "string"
 			},
 			"IdentifierFirstModeSchema": {
@@ -26654,7 +26659,7 @@
 					"Remove the followed channels posting here before converting it to an announcement channel.",
 					"Channels with threads can't be converted to announcement channels.",
 					"Only text and announcement channels can be converted into each other.",
-					"This version of the Fluxer app is out of date. Download the latest version from fluxer.com/download",
+					"This version of the echowire app is out of date. Download the latest version from echowire.org/download",
 					"Communication is disabled.",
 					"A community you share with this person has turned off direct messages between members who aren't friends.",
 					"A connection of this type with this identifier already exists.",
@@ -26868,7 +26873,7 @@
 					"To buy a pass, confirm that you are 18 or older, or that you have permission from a parent or guardian.",
 					"This pass cannot be passed on to that account right now.",
 					"Another offer from your account is still being sent. Try again in a moment.",
-					"You can only pass this on to one of your friends on Fluxer.",
+					"You can only pass this on to one of your friends on echowire.",
 					"This pass cannot be passed on. A pass you received, or one that comes with Visionary, stays with you.",
 					"This is your only pass. Confirm that passing it on removes your badge and your name on the Operators' wall.",
 					"Unknown Operator Pass offer.",
@@ -26963,7 +26968,7 @@
 					"Validation failed.",
 					"Voice channel is full.",
 					"The voice server endpoint isn't allowed.",
-					"Fluxer couldn't connect to the voice server endpoint.",
+					"echowire couldn't connect to the voice server endpoint.",
 					"The voice server rejected its API key and secret.",
 					"Another voice server is joining with this token right now.",
 					"The voice join token is not valid.",

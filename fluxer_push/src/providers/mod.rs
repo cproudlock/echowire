@@ -6,6 +6,7 @@ pub mod own_relay;
 pub mod web_push;
 
 use crate::metrics::{DeliveryRoute, Provider, SendResult, elapsed_ms};
+use crate::payload;
 use crate::relay;
 use crate::server::AppState;
 use crate::subscription::{Platform, Subscription};
@@ -105,8 +106,10 @@ pub async fn send(state: &AppState, sub: &Subscription, envelope: &Value) -> Sen
                 None => web_push::send(state, sub, envelope).await,
             },
             (Route::WebPush, None) => web_push::send(state, sub, envelope).await,
-            (Route::LegacyApns, _) => apns::send(state, sub, envelope).await,
-            (Route::LegacyFcm, _) => fcm::send(state, sub, envelope).await,
+            (Route::LegacyApns, _) => {
+                apns::send(state, sub, &payload::content_free(envelope)).await
+            }
+            (Route::LegacyFcm, _) => fcm::send(state, sub, &payload::content_free(envelope)).await,
         }
     };
     state.metrics.record_send(
@@ -194,8 +197,14 @@ mod consent_tests {
             ("FLUXER_INTERNAL_API_ENDPOINT", "http://127.0.0.1:8080"),
             ("FLUXER_GATEWAY_RPC_AUTH_TOKEN", "rpc-token"),
             ("FLUXER_VAPID_EMAIL", "ops@fluxer.com"),
-            ("FLUXER_VAPID_PUBLIC_KEY", "BHIbdKs24FdPkOQS7hbeg3adceLS0IqlKsn71ywEe6kbeopeFFiG3lkvJac7BVqkuk7mxwEa555O2FXV3HLt56w"),
-            ("FLUXER_VAPID_PRIVATE_KEY", "cs24JvXSxHiqJQgkJNocJFAdzJpPmpfU9xD-fDpn3tw"),
+            (
+                "FLUXER_VAPID_PUBLIC_KEY",
+                "BHIbdKs24FdPkOQS7hbeg3adceLS0IqlKsn71ywEe6kbeopeFFiG3lkvJac7BVqkuk7mxwEa555O2FXV3HLt56w",
+            ),
+            (
+                "FLUXER_VAPID_PRIVATE_KEY",
+                "cs24JvXSxHiqJQgkJNocJFAdzJpPmpfU9xD-fDpn3tw",
+            ),
             (
                 "FLUXER_PUSH_SERVICE_RELAY_CONSENT_ACCEPTED",
                 if relay_consent_accepted {

@@ -5,6 +5,43 @@ import {NAMED_FLUXER_ENV_NAMES} from '@fluxer/config/src/config_loader/Environme
 import {describe, expect, test} from 'vitest';
 
 const API_SETTINGS_NOT_FORWARDED: Record<string, string> = {
+	// Echowire: added by upstream between 2026-12-04 and 2026-12-15, not passed by our compose. The
+	// loader default applies; the media proxy key rings fall back to FLUXER_MEDIA_PROXY_SECRET_KEY.
+	FLUXER_API_ADMIN_SESSION_TOKENS: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_API_ADMIN_KEY_MAX_DAYS: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_API_ADMIN_SERVICE_KEY_IDS: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_OPERATOR_SOCKET_ENABLED: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_MEDIA_PROXY_INTERNAL_KEYS: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_MEDIA_PROXY_URL_SIGNING_KEYS:
+		'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_ADMIN_SESSION_TTL_HOURS: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_ADMIN_SSO_SUBJECTS: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_ADMIN_SSO_MAX_AUTH_AGE_SECONDS:
+		'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_EMAIL_SENDGRID_WEBHOOK_PUBLIC_KEY:
+		'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_EMAIL_SMTP_HEADERS: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_STRIPE_DEFAULT_CURRENCY: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_STRIPE_COUNTRY_CURRENCIES: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_STRIPE_PAYMENT_METHODS: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_STRIPE_AUTOMATIC_TAX: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_STRIPE_TAX_ID_COLLECTION: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_STRIPE_TERMS_CONSENT_REQUIRED:
+		'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_STRIPE_ADAPTIVE_PRICING: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_STRIPE_CHECKOUT_NOTICES: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_BILLING_EMAILS: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_BILLING_SELLER_LINE: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_BILLING_SELLER_ADDRESS: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_BILLING_SELLER_DETAILS: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_BILLING_SELLER_EMAIL: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_PREMIUM_LIFETIME_GIFT_CODES: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_PREMIUM_PRODUCT_NAME: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_PREMIUM_INFO_URL: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_PREMIUM_UPI_MANDATE_DESCRIPTION:
+		'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_DISCOVERY_APPLICATIONS_PAUSED:
+		'upstream setting added after this stack was written; the loader default applies',
 	// Echowire: added by upstream fa41fdb62 (#setup seeding), not passed by our compose.
 	FLUXER_SSO_ENABLED: 'upstream fluxerd seeds SSO from settings; this stack configures SSO in the admin panel',
 	FLUXER_SSO_ENFORCED: 'upstream fluxerd seeds SSO from settings; this stack configures SSO in the admin panel',
@@ -54,8 +91,6 @@ const API_SETTINGS_NOT_FORWARDED: Record<string, string> = {
 	FLUXER_DISABLE_RATE_LIMITS: 'test and development only',
 	FLUXER_TEST_MODE_ENABLED: 'test and development only',
 	FLUXER_EMAIL_SUPPORT_ALERT_EMAIL: 'optional billing support alert address; the stack sells nothing',
-	FLUXER_LABS_VISIONARY_ROLE_ID: 'Operator Pass delivery, hosted Fluxer Labs only',
-	FLUXER_LABS_OPERATORS_CHANNEL_ID: 'Operator Pass delivery, hosted Fluxer Labs only',
 	FLUXER_AGE_POLICY_ENABLED: 'off for a self-hosted instance unless regions are set; the stack sets none',
 	FLUXER_AGE_POLICY_RESTRICTED_REGIONS: 'no age restricted regions are configured for this stack',
 	FLUXER_TEST_HARNESS_TOKEN: 'test and development only',
@@ -84,22 +119,12 @@ const API_SETTINGS_NOT_FORWARDED: Record<string, string> = {
 	FLUXER_API_DESKTOP_GITHUB_REDIRECT_COUNTRIES: 'set on this instance, not through the shipped stack',
 	FLUXER_API_AUTOMATED_MESSAGE_DELETION_DELAY_DAYS: 'automated account actions run only on the hosted service',
 	// Echowire: Operator Pass, the labs guild and payment dispute closure belong to the hosted service.
-	FLUXER_LABS_GUILD_ID: 'run only by the hosted service',
-	FLUXER_LABS_OPERATOR_ROLE_ID: 'run only by the hosted service',
 	FLUXER_PAYMENT_DISPUTE_CLOSURE_EFFECTIVE_AT: 'run only by the hosted service',
 	...Object.fromEntries(
 		NAMED_FLUXER_ENV_NAMES.filter((name) => name.startsWith('FLUXER_OPERATOR_PASS_')).map((name) => [
 			name,
 			'Operator Pass is sold only by the hosted service',
 		]),
-	),
-	...Object.fromEntries(
-		['MONTHLY', 'YEARLY', 'GIFT_1_MONTH', 'GIFT_1_YEAR'].flatMap((slot) =>
-			['USD', 'EUR', 'BRL', 'DKK', 'INR', 'ISK', 'NOK', 'PLN', 'SEK', 'TRY'].map((currency) => [
-				`FLUXER_STRIPE_PRICE_${slot}_${currency}`,
-				'FLUXER_STRIPE_PRICES or the dashboard sets prices',
-			]),
-		),
 	),
 	...Object.fromEntries(
 		NAMED_FLUXER_ENV_NAMES.filter((name) =>

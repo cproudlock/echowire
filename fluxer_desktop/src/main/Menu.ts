@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {DESKTOP_APP_NAME} from '@electron/common/DesktopIdentity';
+import {registeredDesktopInstanceOrigins} from '@electron/main/DesktopOutboundHTTP';
 import {quitFromTray} from '@electron/main/DesktopTray';
 import {canCheckForUpdatesFromShell, checkForUpdatesFromShell} from '@electron/main/DesktopUpdatePrompt';
 import {onLocaleChange, t} from '@electron/main/MainI18n';
@@ -12,7 +13,8 @@ import {
 	reloadWindowAfterBootStateFlush,
 	toggleWindowDevTools,
 } from '@electron/main/Window';
-import {type BaseWindow, BrowserWindow, Menu, type MenuItem, type MenuItemConstructorOptions} from 'electron';
+import {isOfficialInstanceHost, OFFICIAL_FEEDBACK_URL} from '@fluxer/instance_bootstrap/src/OfficialInstance';
+import {app, type BaseWindow, BrowserWindow, Menu, type MenuItem, type MenuItemConstructorOptions} from 'electron';
 
 const MACOS_HELP_MENU_TITLE_AUTODETECT_OPT_OUT = '\u200C';
 
@@ -262,15 +264,25 @@ function buildTemplate(): Array<MenuItemConstructorOptions> {
 	return template;
 }
 
+function usesOfficialInstance(): boolean {
+	return registeredDesktopInstanceOrigins().some(isOfficialInstanceHost);
+}
+
 let subscribed = false;
+let builtForOfficialInstance = false;
+
+function applyApplicationMenu(): void {
+	builtForOfficialInstance = usesOfficialInstance();
+	Menu.setApplicationMenu(Menu.buildFromTemplate(buildTemplate()));
+}
 
 export function createApplicationMenu(): void {
-	const menu = Menu.buildFromTemplate(buildTemplate());
-	Menu.setApplicationMenu(menu);
+	applyApplicationMenu();
 	if (!subscribed) {
 		subscribed = true;
-		onLocaleChange(() => {
-			Menu.setApplicationMenu(Menu.buildFromTemplate(buildTemplate()));
+		onLocaleChange(applyApplicationMenu);
+		app.on('browser-window-focus', () => {
+			if (usesOfficialInstance() !== builtForOfficialInstance) applyApplicationMenu();
 		});
 	}
 }

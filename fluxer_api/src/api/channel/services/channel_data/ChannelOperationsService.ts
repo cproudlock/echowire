@@ -48,7 +48,7 @@ import {resolveExperimentTargeting} from '@app/api/experiment/ExperimentTargetin
 import type {GuildAuditLogService} from '@app/api/guild/GuildAuditLogService';
 import {mapGuildToGuildResponse} from '@app/api/guild/GuildModel';
 import type {GuildRepository} from '@app/api/guild/repositories/GuildRepository';
-import {ChannelHelpers} from '@app/api/guild/services/channel/ChannelHelpers';
+import {assertCategoryCapacity, assertValidParentCategory} from '@app/api/guild/services/channel/ChannelHelpers';
 import {requireGuildPermission} from '@app/api/guild/services/GuildMfaEnforcement';
 import {hasThreadPermissionBits, resolveProtectedBitActor} from '@app/api/guild/services/ThreadPermissionBits';
 import {enqueueEndGuildVisitsForCode} from '@app/api/guild/visits/GuildVisitLifecycle';
@@ -89,6 +89,7 @@ import {
 	WebhookTypes,
 } from '@fluxer/constants/src/ChannelConstants';
 import {ContentWarningLevel, clampVoiceChannelBitrate, GuildFeatures} from '@fluxer/constants/src/GuildConstants';
+import {MODERATOR_VOTES_SETTING_CHANNEL_TYPES} from '@fluxer/constants/src/PollConstants';
 import {resolveStageChannelBitrate} from '@fluxer/constants/src/StageConstants';
 import {THREAD_ONLY_CHANNEL_TYPES} from '@fluxer/constants/src/ThreadConstants';
 import {withImplicitThreadBits} from '@fluxer/constants/src/ThreadPermissionUtils';
@@ -128,6 +129,7 @@ export interface ChannelUpdateData {
 	}> | null;
 	rtc_region?: string | null;
 	rtc_p2p?: boolean;
+	moderators_see_anonymous_votes?: boolean;
 	icon?: string | null;
 	owner_id?: bigint | null;
 	nicks?: Record<string, string | null> | null;
@@ -484,6 +486,10 @@ export class ChannelOperationsService {
 			content_warning_text: resolveContentWarningTextWrite(channel, data),
 			rtc_region: data.rtc_region !== undefined && voiceLike ? data.rtc_region : channel.rtcRegion,
 			rtc_p2p: data.rtc_p2p !== undefined && channel.type === ChannelTypes.GUILD_VOICE ? data.rtc_p2p : channel.rtcP2p,
+			moderators_see_anonymous_votes:
+				data.moderators_see_anonymous_votes !== undefined && MODERATOR_VOTES_SETTING_CHANNEL_TYPES.has(channel.type)
+					? data.moderators_see_anonymous_votes
+					: channel.moderatorsSeeAnonymousVotes,
 			permission_overwrites:
 				permissionOverwrites.size > 0
 					? new Map(
@@ -875,9 +881,9 @@ export class ChannelOperationsService {
 			throw InputValidationError.fromCode('parent_id', ValidationErrorCodes.CATEGORIES_CANNOT_HAVE_PARENTS);
 		}
 		const guildChannels = await this.channelRepository.channelData.listGuildChannels(params.guildId, 'enrolled');
-		ChannelHelpers.assertValidParentCategory(params.parentId, params.channel.type, guildChannels);
+		assertValidParentCategory(params.parentId, params.channel.type, guildChannels);
 		if (params.validateCapacity) {
-			await ChannelHelpers.assertCategoryCapacity({
+			await assertCategoryCapacity({
 				gatewayService: this.gatewayService,
 				guildRepository: this.guildRepository,
 				limitConfigService: this.limitConfigService,

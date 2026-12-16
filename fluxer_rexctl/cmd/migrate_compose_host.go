@@ -19,6 +19,7 @@ import (
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/instance"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/migrate"
 	rt "github.com/fluxerapp/fluxer/fluxer_rexctl/internal/runtime"
+	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/secrets"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/settings"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/stack"
 	"github.com/fluxerapp/fluxer/fluxer_rexctl/internal/ui"
@@ -44,6 +45,7 @@ type composeHost struct {
 
 func (h *composeHost) Runtime() migrate.Runtime                             { return migrate.Compose }
 func (h *composeHost) Dir() string                                          { return h.inst.Dir }
+func (h *composeHost) HandRun() bool                                        { return h.inst.State.HandRun != nil }
 func (h *composeHost) Settings() map[string]string                          { return maps.Clone(h.inst.State.Settings) }
 func (h *composeHost) AppProxyURL() string                                  { return composeAppProxyURL }
 func (h *composeHost) ObjectsRoot() string                                  { return stack.ObjectsRoot }
@@ -52,9 +54,23 @@ func (h *composeHost) RetireValkey(context.Context, string) (string, error) { re
 func (h *composeHost) ReviveValkey(context.Context, string) error           { return nil }
 
 func (h *composeHost) Backup(ctx context.Context) (string, error) {
-	info, err := backup.Create(ctx, h.inst, h.p, backup.CreateOptions{Reason: "migrate"})
+	return h.backup(ctx, backup.ScopeFull)
+}
+
+func (h *composeHost) BackupWithoutUploads(ctx context.Context) (string, error) {
+	return h.backup(ctx, backup.ScopeWithoutUploads)
+}
+
+func (h *composeHost) backup(ctx context.Context, scope string) (string, error) {
+	info, err := backup.Create(ctx, h.inst, h.p, backup.CreateOptions{Reason: "migrate", Scope: scope})
 	if err != nil {
 		return "", err
+	}
+	if info.WithoutUploads() {
+		if _, err := backup.Verify(info.Path); err != nil {
+			os.Remove(info.Path)
+			return "", err
+		}
 	}
 	return info.Path, nil
 }
@@ -198,8 +214,25 @@ func (h *composeHost) CheckObjects(ctx context.Context) error {
 			}
 		}
 	}
-	_, err = h.importerImage(ctx)
-	return err
+	if _, err := h.importerImage(ctx); err != nil {
+		return err
+	}
+	return h.checkImport(ctx)
+}
+
+func (h *composeHost) checkImport(ctx context.Context) error {
+	if h.dataFolder(stack.ObjectsVolume) != "" {
+		return nil
+	}
+	had, err := h.dataVolume(ctx, stack.ObjectsVolume)
+	if err != nil || had != "" {
+		return err
+	}
+	err = h.PrepareObjects(ctx)
+	if err == nil {
+		err = migrate.CheckImport(ctx, h.Importer(), h.ObjectsRoot(), migrateOutput(h.app))
+	}
+	return errors.Join(err, h.DropData(context.WithoutCancel(ctx), stack.ObjectsVolume))
 }
 
 func (h *composeHost) importerImage(ctx context.Context) (string, error) {
@@ -364,7 +397,17 @@ func (c composeImporter) Run(ctx context.Context, j migrate.Job) error {
 		if err != nil {
 			return err
 		}
-		imp.Image, imp.Root = image, rt.ImageRoot
+		imp.Image, imp.Root, imp.Env = image, rt.ImageRoot, c.h.secretEnv()
 	}
 	return imp.Run(ctx, j)
+}
+
+func (h *composeHost) secretEnv() []string {
+	var out []string
+	for _, s := range secrets.Required {
+		if v := h.inst.State.Secrets[s.Key]; !secrets.IsUnset(v) {
+			out = append(out, s.Key+"="+v)
+		}
+	}
+	return out
 }

@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Routes} from '@app/app/Routes';
+import {MobileChatPane} from '@app/features/app/components/layout/MobileChatPager';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {DMChannelView} from '@app/features/channel/components/channel_view/DMChannelView';
 import styles from '@app/features/channel/components/direct_message/DirectMessageLayout.module.css';
 import {DMList} from '@app/features/channel/components/direct_message/DirectMessageList';
 import {DMFriendsView} from '@app/features/channel/components/direct_message/DMFriendsView';
 import {EmptyStateView} from '@app/features/channel/components/friends/EmptyStateView';
+import FavoritesRollout from '@app/features/favorites/state/FavoritesRollout';
 import {DIRECT_MESSAGES_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {RecentMentionsPage} from '@app/features/messaging/components/pages/RecentMentionsPage';
 import {SavedMessagesPage} from '@app/features/messaging/components/pages/SavedMessagesPage';
@@ -43,6 +45,8 @@ export const DMLayout = observer(({children}: DMLayoutProps) => {
 	const directMessagesDisabled = RuntimeConfig.directMessagesDisabled;
 	const isVoiceCallFullscreenActive = VoiceCallFullscreen.isActive;
 	const viewAccountKey = Users.viewAccountKey;
+	const isInboxPage =
+		FavoritesRollout.enabled && (location.pathname === Routes.BOOKMARKS || location.pathname === Routes.MENTIONS);
 	const renderContent = () => {
 		if (location.pathname === Routes.BOOKMARKS) {
 			return <SavedMessagesPage data-flx="channel.direct-message.dm-layout.render-content.saved-messages-page" />;
@@ -96,16 +100,27 @@ export const DMLayout = observer(({children}: DMLayoutProps) => {
 		);
 	}
 	if (mobileLayout.enabled) {
-		if (!channelId && !children) {
+		if (!isInboxPage && (channelId || !children)) {
 			return (
-				<nav
-					className={styles.dmListColumn}
-					aria-label={i18n._(DIRECT_MESSAGES_DESCRIPTOR)}
-					data-jump-section="channels"
-					data-flx="channel.direct-message.dm-layout.dm-list-column"
-				>
-					<DMList data-flx="channel.direct-message.dm-layout.dm-list" />
-				</nav>
+				<>
+					<nav
+						className={styles.dmListColumn}
+						aria-label={i18n._(DIRECT_MESSAGES_DESCRIPTOR)}
+						data-jump-section="channels"
+						data-flx="channel.direct-message.dm-layout.dm-list-column"
+					>
+						<DMList data-flx="channel.direct-message.dm-layout.dm-list" />
+					</nav>
+					{channelId && (
+						<MobileChatPane data-flx="channel.direct-message.dm-layout.chat-pane">
+							<div className={styles.contentColumn} data-flx="channel.direct-message.dm-layout.content-column--chat">
+								<main className={styles.contentInner} data-flx="channel.direct-message.dm-layout.content-inner--chat">
+									{renderContent()}
+								</main>
+							</div>
+						</MobileChatPane>
+					)}
+				</>
 			);
 		}
 		return (

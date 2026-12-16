@@ -5,12 +5,16 @@ use crate::templates::pages::instance_config::ConfigForm;
 use crate::{
     api::types::{
         DOMAIN_MIGRATION_DEFAULT_SALT, DomainMigrationConfigResponse,
-        EXPERIMENT_MAX_TARGETED_USERS, STAGE_CHANNELS_LIMITS, StageChannelsConfigResponse,
+        EXPERIMENT_MAX_TARGETED_USERS, FAVORITES_DEFAULT_SALT, FAVORITES_PHASES,
+        FavoritesConfigResponse, STAGE_CHANNELS_LIMITS, StageChannelsConfigResponse,
         VOICE_P2P_DEFAULT_SALT, VOICE_P2P_MAX_PARTICIPANTS_RANGE, VoiceP2pConfigResponse,
     },
     templates::components::{
         badge::{BadgeVariant, badge},
-        form::{Checkbox, NumberField, form_actions, submit_button, text_input, textarea_input},
+        form::{
+            Checkbox, NumberField, form_actions, select_input, submit_button, text_input,
+            textarea_input,
+        },
         section_card::section_card_with_description,
     },
 };
@@ -40,9 +44,9 @@ pub(super) fn domain_migration_section(
     let excluded_user_ids = domain_migration.excluded_user_ids.join("\n");
     section_card_with_description(
         "Domain Migration",
-        "Moves web clients of the official instance from the legacy web app origin to the new \
-         one. Selected accounts copy their local data across and continue on the new origin. \
-         Clients of other instances read this configuration and ignore it.",
+        "Moves web clients from the old web app origins in FLUXER_LEGACY_WEB_ORIGINS to their \
+         new origins. Selected accounts copy their local data across and continue on the new \
+         origin. Nothing happens while that setting is empty.",
         html! {
             form method="post" action={(base) "/instance-config?action=update_domain_migration"} {
                 (config_form.fields())
@@ -340,11 +344,6 @@ pub(super) fn stage_channels_section(
     config_form: ConfigForm<'_>,
     stage_channels: &StageChannelsConfigResponse,
 ) -> Markup {
-    let status = match (stage_channels.enabled, stage_channels.everyone) {
-        (false, _) => ("Off", BadgeVariant::Default),
-        (true, false) => ("Communities with STAGE_CHANNELS", BadgeVariant::Info),
-        (true, true) => ("Every community", BadgeVariant::Success),
-    };
     let values: Vec<String> = STAGE_CHANNELS_LIMITS
         .iter()
         .map(|limit| stage_channels.limit(limit).to_string())
@@ -355,38 +354,12 @@ pub(super) fn stage_channels_section(
         .collect();
     section_card_with_description(
         "Stage channels",
-        "Who can create and run stages, and the limits that keep large stages cheap. \
-         A community with STAGE_CHANNELS_DISABLED never has stages.",
+        "Limits that keep large stages cheap. Every community has stages unless it has \
+         STAGE_CHANNELS_DISABLED. Large audiences spread over audience rooms when the relay is healthy.",
         html! {
             form method="post" action={(base) "/instance-config?action=update_stage_channels"} {
                 (config_form.fields())
                 div class="space-y-6" {
-                    div class="flex flex-wrap items-center gap-2" {
-                        (badge(status.0, status.1))
-                    }
-                    div class="flex flex-col gap-3" {
-                        (Checkbox {
-                            name: "stage_channels_enabled",
-                            value: "true",
-                            label: "Allow stage channels on this instance",
-                            checked: stage_channels.enabled,
-                            enabled: true,
-                        }.render())
-                        (Checkbox {
-                            name: "stage_channels_everyone",
-                            value: "true",
-                            label: "Every community, not only those with STAGE_CHANNELS",
-                            checked: stage_channels.everyone,
-                            enabled: true,
-                        }.render())
-                        (Checkbox {
-                            name: "stage_channels_shards_enabled",
-                            value: "true",
-                            label: "Spread large audiences over audience rooms through the relay",
-                            checked: stage_channels.shards_enabled,
-                            enabled: true,
-                        }.render())
-                    }
                     div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
                         @for (index, limit) in STAGE_CHANNELS_LIMITS.iter().enumerate() {
                             (NumberField {
@@ -401,6 +374,102 @@ pub(super) fn stage_channels_section(
                             }.render())
                         }
                     }
+                    (form_actions(html! {
+                        (submit_button("Save"))
+                    }))
+                }
+            }
+        },
+    )
+}
+
+pub(super) fn favorites_section(
+    base: &str,
+    config_form: ConfigForm<'_>,
+    favorites: &FavoritesConfigResponse,
+) -> Markup {
+    let status = if favorites.enabled {
+        ("On", BadgeVariant::Success)
+    } else {
+        ("Off", BadgeVariant::Default)
+    };
+    let phases = FAVORITES_PHASES.map(|phase| (phase, phase));
+    section_card_with_description(
+        "Favorites",
+        "The phase applies to the whole instance. In legacy nothing is written to Favorites. In \
+         shadow saved media stays the source and every change is copied into Favorites. In \
+         primary Favorites is the source and changes are written back to saved media. In final \
+         only Favorites is written. Leaving legacy starts a backfill of every account, and after \
+         primary the phase can't go back to legacy. Clients show Favorites only in primary or \
+         final, only while this is on and only to assigned people.",
+        html! {
+            form method="post" action={(base) "/instance-config?action=update_favorites"} {
+                (config_form.fields())
+                div class="space-y-6" {
+                    div class="flex flex-wrap items-center gap-2" {
+                        (badge(status.0, status.1))
+                        (badge(&favorites.phase, BadgeVariant::Info))
+                    }
+                    (select_input("favorites_phase", "Phase", &phases, &favorites.phase))
+                    (Checkbox {
+                        name: "favorites_enabled",
+                        value: "true",
+                        label: "Allow Favorites",
+                        checked: favorites.enabled,
+                        enabled: true,
+                    }.render())
+                    (NumberField {
+                        name: "favorites_user_basis_points",
+                        label: "Rollout (basis points)",
+                        value: &favorites.user_basis_points.to_string(),
+                        min: Some(0),
+                        max: Some(10000),
+                        step: "1",
+                        helper: Some("Share of people assigned in primary: 0 is nobody, 100 is 1%, 10000 is everybody. In final everyone who isn't on the never-on list is assigned."),
+                        placeholder: None,
+                    }.render())
+                    (text_input(
+                        "favorites_user_salt",
+                        "Rollout Salt",
+                        &favorites.user_salt,
+                        FAVORITES_DEFAULT_SALT,
+                    ))
+                    (targeted_ids_field(
+                        textarea_input(
+                            "favorites_included_user_ids",
+                            "Always-on User IDs",
+                            "1500000000000000001\n1500000000000000002",
+                            &favorites.included_user_ids.join("\n"),
+                            4,
+                            false,
+                        ),
+                        favorites.included_user_ids.len(),
+                        "Assigned in primary whatever the rollout.",
+                    ))
+                    (targeted_ids_field(
+                        textarea_input(
+                            "favorites_included_guild_ids",
+                            "Always-on Guild IDs",
+                            "1500000000000000005\n1500000000000000006",
+                            &favorites.included_guild_ids.join("\n"),
+                            4,
+                            false,
+                        ),
+                        favorites.included_guild_ids.len(),
+                        "Every member of a listed community is assigned in primary, unless they are on the never-on list.",
+                    ))
+                    (targeted_ids_field(
+                        textarea_input(
+                            "favorites_excluded_user_ids",
+                            "Never-on User IDs",
+                            "1500000000000000003",
+                            &favorites.excluded_user_ids.join("\n"),
+                            4,
+                            false,
+                        ),
+                        favorites.excluded_user_ids.len(),
+                        "Never assigned, in primary or final.",
+                    ))
                     (form_actions(html! {
                         (submit_button("Save"))
                     }))

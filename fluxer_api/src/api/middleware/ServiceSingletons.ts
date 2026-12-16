@@ -12,7 +12,6 @@ import {AttachmentUploadTraceRepository} from '@app/api/channel/repositories/mes
 import {StreamPreviewService} from '@app/api/channel/services/StreamPreviewService';
 import type {APIConfig} from '@app/api/config/APIConfig';
 import {ConnectionRepository} from '@app/api/connection/ConnectionRepository';
-import {DonationRepository} from '@app/api/donation/DonationRepository';
 import {DownloadService} from '@app/api/download/DownloadService';
 import {EmailOutbox, resolveOutboxTemplates} from '@app/api/email/EmailOutbox';
 import {createEmailProvider} from '@app/api/email/EmailProviderFactory';
@@ -71,14 +70,6 @@ import {BotAuthService} from '@app/api/oauth/BotAuthService';
 import {BotMfaMirrorService} from '@app/api/oauth/BotMfaMirrorService';
 import {ApplicationRepository} from '@app/api/oauth/repositories/ApplicationRepository';
 import {OAuth2TokenRepository} from '@app/api/oauth/repositories/OAuth2TokenRepository';
-import {OperatorPassEntitlementService} from '@app/api/operator_pass/OperatorPassEntitlementService';
-import {OperatorPassRepository} from '@app/api/operator_pass/OperatorPassRepository';
-import {OperatorPassWallAvatarStore} from '@app/api/operator_pass/OperatorPassWallAvatarStore';
-import {
-	type IOperatorPassWallPublisher,
-	NatsOperatorPassWallPublisher,
-} from '@app/api/operator_pass/OperatorPassWallPublisher';
-import {OperatorPassWallService} from '@app/api/operator_pass/OperatorPassWallService';
 import {PaymentDisputeRepository} from '@app/api/payment_disputes/PaymentDisputeRepository';
 import {isFailClosedRateLimitKey} from '@app/api/rate_limit_configs/FailClosedRateLimitKeys';
 import {ReadStateRepository} from '@app/api/read_state/ReadStateRepository';
@@ -86,11 +77,6 @@ import {ReadStateRequestService} from '@app/api/read_state/ReadStateRequestServi
 import {ReadStateService} from '@app/api/read_state/ReadStateService';
 import {ReportRepository} from '@app/api/report/ReportRepository';
 import {getGuildSearchService} from '@app/api/SearchFactory';
-import {AppStoreServerApiClient} from '@app/api/store_billing/app_store/AppStoreServerApiClient';
-import {GooglePlayAccessTokenProvider} from '@app/api/store_billing/google_play/GooglePlayAccessTokenProvider';
-import {GooglePlayDeveloperApiClient} from '@app/api/store_billing/google_play/GooglePlayDeveloperApiClient';
-import {GooglePlayPushVerifier} from '@app/api/store_billing/google_play/GooglePlayPushVerifier';
-import {StoreBillingRepository} from '@app/api/store_billing/StoreBillingRepository';
 import {ThemeService} from '@app/api/theme/ThemeService';
 import {EntranceSoundPlayService} from '@app/api/user/entrance_sound/EntranceSoundPlayService';
 import {EntranceSoundRepository} from '@app/api/user/entrance_sound/EntranceSoundRepository';
@@ -99,14 +85,13 @@ import {EmailChangeRepository} from '@app/api/user/repositories/auth/EmailChange
 import {PasswordChangeRepository} from '@app/api/user/repositories/auth/PasswordChangeRepository';
 import {UserContactChangeLogRepository} from '@app/api/user/repositories/UserContactChangeLogRepository';
 import {UserRepository} from '@app/api/user/repositories/UserRepository';
-import {VisionarySlotRepository} from '@app/api/user/repositories/VisionarySlotRepository';
 import {UserActivityBuffer} from '@app/api/user/services/UserActivityBuffer';
 import {UserContactChangeLogService} from '@app/api/user/services/UserContactChangeLogService';
 import {awaitAll} from '@app/api/utils/ConcurrencyUtils';
 import {StoredSecretVerifier} from '@app/api/utils/StoredSecret';
 import {UserPermissionUtils} from '@app/api/utils/UserPermissionUtils';
-import {VoiceP2pConnectionReportRepository} from '@app/api/voice/VoiceP2pConnectionReportRepository';
 import {VoiceRepository} from '@app/api/voice/VoiceRepository';
+import {SendGridWebhookService} from '@app/api/webhook/SendGridWebhookService';
 import {SweegoWebhookService} from '@app/api/webhook/SweegoWebhookService';
 import {WebhookRepository} from '@app/api/webhook/WebhookRepository';
 import {Counter, registerMetricsSection} from '@fluxer/hono/src/middleware/Metrics';
@@ -131,7 +116,6 @@ export const getFavoriteMemeRepository = singleton(() => new FavoriteMemeReposit
 export const getConnectionRepository = singleton(() => new ConnectionRepository());
 export const getReportRepository = singleton(() => new ReportRepository());
 export const getEnforcementDecisionRepository = singleton(() => new EnforcementDecisionRepository());
-export const getVoiceP2pConnectionReportRepository = singleton(() => new VoiceP2pConnectionReportRepository());
 export const getAdminRepository = singleton(() => new AdminRepository());
 export const getAdminArchiveRepository = singleton(() => new AdminArchiveRepository());
 export const getVoiceRepository = singleton(() => new VoiceRepository());
@@ -141,16 +125,7 @@ export const getGuildDiscoveryRepository = singleton(() => new GuildDiscoveryRep
 export const getEmailChangeRepository = singleton(() => new EmailChangeRepository());
 export const getPasswordChangeRepository = singleton(() => new PasswordChangeRepository());
 const getUserContactChangeLogRepository = singleton(() => new UserContactChangeLogRepository());
-export const getDonationRepository = singleton(() => new DonationRepository());
-export const getOperatorPassRepository = singleton(() => new OperatorPassRepository());
 export const getPaymentDisputeRepository = singleton(() => new PaymentDisputeRepository());
-export const getStoreBillingRepository = singleton(() => new StoreBillingRepository());
-export const getAppStoreServerApiClient = singleton(() => new AppStoreServerApiClient());
-const getGooglePlayAccessTokenProvider = singleton(() => new GooglePlayAccessTokenProvider());
-export const getGooglePlayDeveloperApiClient = singleton(
-	() => new GooglePlayDeveloperApiClient({accessTokenProvider: getGooglePlayAccessTokenProvider()}),
-);
-export const getGooglePlayPushVerifier = singleton(() => new GooglePlayPushVerifier());
 const getAdminApiKeyRepository = singleton(() => new AdminApiKeyRepository());
 let instanceConfigRepositoryInstance: InstanceConfigRepository | null = null;
 export const getInstanceConfigRepository = singleton(
@@ -182,7 +157,6 @@ export const getNatsConfigPublisher = singleton(
 		),
 );
 
-export const getVisionarySlotRepository = singleton(() => new VisionarySlotRepository());
 export const getCacheService: () => ICacheService = singleton(() => new KVCacheProvider({client: getKVClient()}));
 export const getStoredSecretVerifier = singleton(() => new StoredSecretVerifier(getCacheService()));
 export const getCustomBadgeCatalog = singleton(
@@ -219,33 +193,6 @@ export const getRateLimitService = singleton(() => {
 	);
 });
 export const getEmailDnsValidationService = singleton(() => new EmailDnsValidationService());
-export const getOperatorPassEntitlementService = singleton(
-	() => new OperatorPassEntitlementService(getOperatorPassRepository()),
-);
-export const getOperatorPassWallService = singleton(
-	() => new OperatorPassWallService(getOperatorPassRepository(), getUserRepository(), getCacheService()),
-);
-
-interface OperatorPassWallInfrastructure {
-	avatarStore: OperatorPassWallAvatarStore;
-	publisher: IOperatorPassWallPublisher;
-	nextId: () => Promise<bigint>;
-}
-
-export const getOperatorPassWallInfrastructure = singleton<OperatorPassWallInfrastructure>(() => ({
-	avatarStore: new OperatorPassWallAvatarStore(getStorageService(), getPurgeQueue()),
-	publisher:
-		serviceSingletonInitializationOwner?.operatorPassWallPublisher ??
-		new NatsOperatorPassWallPublisher(
-			new NatsConnectionManager({
-				url: Config.nats.coreUrl,
-				token: Config.nats.authToken || undefined,
-				name: 'fluxer-api-operator-wall',
-			}),
-		),
-	nextId: () => getSnowflakeService().generate(),
-}));
-
 function createEmailServiceForConfig(
 	emailConfigSource: APIConfig['email'],
 	contactEmails: ContactEmails,
@@ -438,6 +385,9 @@ export const getContactChangeLogService = singleton(
 export const getSweegoWebhookService = singleton(
 	() => new SweegoWebhookService(getUserRepository(), getGatewayService()),
 );
+export const getSendGridWebhookService = singleton(
+	() => new SendGridWebhookService(getUserRepository(), getGatewayService()),
+);
 export const getStreamPreviewService = singleton(
 	() => new StreamPreviewService(getStorageService(), getCacheService()),
 );
@@ -489,11 +439,7 @@ export function createUserCacheService(): UserCacheService {
 	return new UserCacheService(createUsersServiceClient());
 }
 
-export interface ServiceSingletonDependencies {
-	operatorPassWallPublisher?: IOperatorPassWallPublisher;
-}
-
-interface ServiceSingletonInitializationOwner extends ServiceSingletonDependencies {
+interface ServiceSingletonInitializationOwner {
 	stopping: boolean;
 	snowflake: SnowflakeServiceHandle;
 	limitConfigService: LimitConfigService | null;
@@ -509,13 +455,12 @@ function assertServiceSingletonInitializationActive(owner: ServiceSingletonIniti
 	}
 }
 
-export async function initializeServiceSingletons(dependencies: ServiceSingletonDependencies = {}): Promise<void> {
+export async function initializeServiceSingletons(): Promise<void> {
 	if (serviceSingletonShutdownPromise) {
 		throw new Error('Service singletons are shutting down');
 	}
 	if (!serviceSingletonInitializationPromise) {
 		const owner: ServiceSingletonInitializationOwner = {
-			operatorPassWallPublisher: dependencies.operatorPassWallPublisher,
 			stopping: false,
 			snowflake: acquireSnowflakeService(),
 			limitConfigService: null,

@@ -36,8 +36,11 @@ The full runtime configuration. A setting that was never saved uses the default 
 | billing | [instance billing](#instance-billing-object) object | Premium billing settings |
 | distribution_pricing | [distribution pricing](#distribution-pricing-object) object | Channel prices for app builds sold through a store |
 | auth | [auth configuration](#auth-configuration-object) object | Email-first sign-in and instant accounts |
-| accounts | [accounts configuration](#accounts-configuration-object) object | Date of birth step, account tiers and cleanup |
+| accounts | [accounts configuration](#accounts-configuration-object) object | Date of birth step, minimum age, account tiers and cleanup |
 | guild_visits | [guild visits configuration](#guild-visits-configuration-object) object | Rollout of visiting communities before joining |
+| self_assignable_roles | [self-assignable roles configuration](#self-assignable-roles-configuration-object) object | Rollout of setting up self-assignable roles |
+| polls | [polls configuration](#polls-configuration-object) object | Rollout of polls |
+| favorites | [favorites configuration](#favorites-configuration-object) object | Stage and rollout of Favorites |
 | notice | ?[instance notice](/http-api/instance/#instance-notice-object) object | Notice shown to everyone, or null |
 | warnings | array[string] | Problems that didn't stop the last save. Empty except in the response to [update instance configuration](#update-instance-configuration) |
 
@@ -192,24 +195,27 @@ What accounts have to do before they can interact with other people, and which a
 | Field | Type | Description |
 | --- | --- | --- |
 | date_of_birth<sup>1</sup> | string | `off`, `ask`, `require_new_accounts` or `require_all` |
-| interaction_tier<sup>2</sup> | string | `legacy` or `enforced` |
-| verification_basis<sup>3</sup> | string | `auto`, `confirmed_email` or `local_credential` (default `auto`) |
-| guild_join_gate<sup>4</sup> | string | `off`, `visits_capable` or `always` (default `always`) |
-| unclaimed_account_cleanup<sup>5</sup> | [unclaimed account cleanup](#unclaimed-account-cleanup-object) object | Deleting accounts nobody can sign in to again |
+| minimum_age<sup>2</sup> | integer | Lowest age to have an account in any region (13-99, default 13) |
+| interaction_tier<sup>3</sup> | string | `legacy` or `enforced` |
+| verification_basis<sup>4</sup> | string | `auto`, `confirmed_email` or `local_credential` (default `auto`) |
+| guild_join_gate<sup>5</sup> | string | `off`, `visits_capable` or `always` (default `always`) |
+| unclaimed_account_cleanup<sup>6</sup> | [unclaimed account cleanup](#unclaimed-account-cleanup-object) object | Deleting accounts nobody can sign in to again |
 | dob_missing_cleanup | [date of birth cleanup](#date-of-birth-cleanup-object) object | Deleting accounts created without a date of birth, while `date_of_birth` isn't `off` |
-| inactivity_deletion<sup>6</sup> | [inactivity deletion](#inactivity-deletion-object) object | Deleting accounts nobody has used for a long time |
+| inactivity_deletion<sup>7</sup> | [inactivity deletion](#inactivity-deletion-object) object | Deleting accounts nobody has used for a long time |
 
-<sup>1</sup> `ask` asks accounts without one and refuses nothing. `require_new_accounts` refuses most operations to new accounts until they [set one](/http-api/users/current-user/#set-date-of-birth), and `require_all` does the same for every account without one
+<sup>1</sup> `ask` asks accounts without one, lets them [skip it](/http-api/users/current-user/#skip-date-of-birth) and refuses nothing. An account that skips is treated as an adult. `require_new_accounts` refuses most operations to new accounts until they [set one](/http-api/users/current-user/#set-date-of-birth), and `require_all` does the same for every account without one
 
-<sup>2</sup> How the [account tiers](/http-api/users/#account-tiers) apply. `enforced` lets an account that hasn't finished setting up do only things that don't involve other people
+<sup>2</sup> Regions with a higher minimum, such as 16 in some countries, keep theirs. It applies at sign-up and when an account [sets its date of birth](/http-api/users/current-user/#set-date-of-birth) later, so it needs `date_of_birth` other than `off`. Dates of birth already saved aren't checked again
 
-<sup>3</sup> `confirmed_email` needs a confirmed email and `local_credential` needs a password or a passkey. `auto` uses `confirmed_email` while the instance sends email, and a `username` instance always uses `local_credential`
+<sup>3</sup> How the [account tiers](/http-api/users/#account-tiers) apply. `enforced` lets an account that hasn't finished setting up do only things that don't involve other people
 
-<sup>4</sup> Whether joining a community needs a verified account. It applies to people assigned [guild visits](#guild-visits-configuration-object) while `interaction_tier` is `enforced`, and `visits_capable` checks only clients that send `X-Fluxer-Capabilities: guild_visits`
+<sup>4</sup> `confirmed_email` needs a confirmed email and `local_credential` needs a password or a passkey. `auto` uses `confirmed_email` while the instance sends email, and a `username` instance always uses `local_credential`
 
-<sup>5</sup> Bot, system and single sign-on accounts are never deleted this way. `on_last_session_end` set to `after_grace` also schedules the deletion when the account signs out of its last session. Each deletion is scheduled 24 hours ahead, and signing in cancels it
+<sup>5</sup> Whether joining a community needs a verified account. It applies to people assigned [guild visits](#guild-visits-configuration-object) while `interaction_tier` is `enforced`, and `visits_capable` checks only clients that send `X-Fluxer-Capabilities: guild_visits`
 
-<sup>6</sup> Fluxer emails a warning first and deletes the account `warning_lead_days` later unless it is used. This never deletes an account that didn't get the warning, such as one with no email address
+<sup>6</sup> Bot, system and single sign-on accounts are never deleted this way. `on_last_session_end` set to `after_grace` also schedules the deletion when the account signs out of its last session. Each deletion is scheduled 24 hours ahead, and signing in cancels it
+
+<sup>7</sup> Fluxer emails a warning first and deletes the account `warning_lead_days` later unless it is used. This never deletes an account that didn't get the warning, such as one with no email address
 
 #### Unclaimed account cleanup object
 
@@ -254,6 +260,62 @@ The rollout of [visiting](/http-api/guilds/#visiting-guilds) a community before 
 | included_user_ids | array[snowflake] | People always assigned (up to 1000 entries) |
 | excluded_user_ids | array[snowflake] | People never assigned, which wins over every other rule (up to 1000 entries) |
 
+## Self-assignable roles configuration object
+
+The rollout of [self-assignable roles](/http-api/guilds/#self-assignable-role-section-object). While `enabled` is false nobody can turn on `SELF_ASSIGNABLE_ROLES_ENABLED` or change the sections, not even in guilds with the `SELF_ASSIGNABLE_ROLES` [feature](/http-api/guilds/#guild-features). While it's true, an assigned person with `MANAGE_GUILD` and `MANAGE_ROLES` can turn on `SELF_ASSIGNABLE_ROLES_ENABLED` and change the sections in any guild, and so can everyone with those permissions in a guild with `SELF_ASSIGNABLE_ROLES`. [Get experiment assignments](/http-api/experiments/#get-experiment-assignments) reports the assignment as `self_assignable_roles`. Members can pick roles in every guild that has `SELF_ASSIGNABLE_ROLES_ENABLED`, assigned or not and even while `enabled` is false, and anyone who can manage the guild can turn it off. A bot is assigned only when it is in `included_user_ids`, or when `user_basis_points` is 10000 and `excluded_user_ids` is empty. Turning the rollout down deletes nothing.
+
+### Structure
+
+| Field | Type | Description |
+| --- | --- | --- |
+| enabled | boolean | Whether anyone can set up self-assignable roles, including in guilds with `SELF_ASSIGNABLE_ROLES` (default false) |
+| user_basis_points | integer | Share of people assigned, in basis points (0-10000, default 0) |
+| user_salt | string | Salt of the assignment hash (1-64 printable ASCII characters, default `self-assignable-roles-v1`) |
+| included_user_ids | array[snowflake] | People always assigned (up to 1000 entries) |
+| included_guild_ids | array[snowflake] | Guilds whose members are always assigned, unless they are excluded (up to 1000 entries) |
+| excluded_user_ids | array[snowflake] | People never assigned, which wins over every other rule (up to 1000 entries) |
+
+## Polls configuration object
+
+The rollout of [polls](/http-api/polls/). While `enabled` is false nobody can create a poll, not even in guilds with the `POLLS` [feature](/http-api/guilds/#guild-features). While it's true, assigned people can create polls anywhere and everyone can in guilds with `POLLS`. [Get experiment assignments](/http-api/experiments/#get-experiment-assignments) returns the assignment as `polls`. Anyone can vote on a poll that was already sent, end their own and see who voted. A webhook sends polls if the account that made it is assigned, and a webhook that no account made sends polls only when the rollout is on for everyone with no exclusions. Polls that were already sent still show for everyone, and they still end and post their results when they expire. Turning the rollout down deletes nothing.
+
+### Structure
+
+| Field | Type | Description |
+| --- | --- | --- |
+| enabled | boolean | Whether anyone can create polls, including in guilds with `POLLS` (default false) |
+| user_basis_points | integer | Share of people assigned, in basis points (0-10000, default 0) |
+| user_salt | string | Salt of the assignment hash (1-64 printable ASCII characters, default `polls-v1`) |
+| included_user_ids | array[snowflake] | People always assigned (up to 1000 entries) |
+| included_guild_ids | array[snowflake] | Guilds whose members are always assigned, apart from bots (up to 1000 entries) |
+| excluded_user_ids | array[snowflake] | People never assigned, which wins over every other rule (up to 1000 entries) |
+
+## Favorites configuration object
+
+The stage and rollout of [Favorites](/http-api/favorites/). `phase` applies to the whole instance. In `legacy` the API and every client work with saved media and favourite GIFs and nothing is written to Favorites. In `shadow` saved media stays the source and every change is copied into Favorites. In `primary` Favorites is the source and changes are written back to saved media for clients that still use it. In `final` only Favorites is written. The phase can only leave `legacy` for `shadow`, and once it has been `primary` or `final` it can't go back to `legacy`. Leaving `legacy` starts a background backfill of every account.
+
+The client shows Favorites only in `primary` or `final`, only while `enabled` is true, and only to assigned people. In `final` everyone who isn't excluded is assigned. [Get experiment assignments](/http-api/experiments/#get-experiment-assignments) returns the assignment as `favorites`, and the Favorites routes return `FAVORITES_UNAVAILABLE` to people who aren't assigned.
+
+### Structure
+
+| Field | Type | Description |
+| --- | --- | --- |
+| phase | string | `legacy`, `shadow`, `primary` or `final` (default `legacy`) |
+| enabled | boolean | Whether anyone can use Favorites (default false) |
+| user_basis_points | integer | Share of people assigned, in basis points (0-10000, default 0) |
+| user_salt | string | Salt of the assignment hash (1-64 printable ASCII characters, default `favorites-client-v1`) |
+| included_user_ids | array[snowflake] | People always assigned (up to 1000 entries) |
+| included_guild_ids | array[snowflake] | Guilds whose members are always assigned (up to 1000 entries) |
+| excluded_user_ids | array[snowflake] | People never assigned, which wins over every other rule (up to 1000 entries) |
+| ram_limit | integer | Items a client keeps in memory before it switches to server mode (100-100000, default 5000) |
+| ram_hysteresis | integer | How far below `ram_limit` a collection returns to local mode (0-10000, default 250) |
+| legacy_view_limit | integer | Newest saved media items shown to clients that use saved media (50-100000, default 1000) |
+| inline_backfill_limit | integer | Accounts with at most this many saved items are brought into Favorites during the request (0-5000, default 300) |
+| backfill_users_per_second | integer | Rate of the background backfill (1-1000, default 20) |
+| search_scan_limit | integer | Items scanned when search is off or unavailable (100-200000, default 5000) |
+| backfill_epoch | integer | Read-only. Raised each time the phase leaves `legacy` |
+| primary_reached | boolean | Read-only. Whether the phase has been `primary` or `final` |
+
 ## Experiment delivery configuration object
 
 How often clients poll [get experiment assignments](/http-api/experiments/#get-experiment-assignments). It applies to every experiment.
@@ -275,7 +337,7 @@ The registration policy and every issued registration URL. [List pending registr
 | --- | --- | --- |
 | mode | string | [Registration mode](#registration-modes) |
 | admin_registration_urls_enabled | boolean | Whether issued registration URLs work |
-| allowed_email_domains | array[string] | Email domains that new accounts and email changes must use, or empty for any. While set, an email mode instance turns down public sign-ups without an email. Registration URLs aren't checked |
+| allowed_email_domains | array[string] | Email domains that new accounts and email changes must use, or empty for any (up to 1000 entries). While set, an email mode instance turns down public sign-ups without an email. Registration URLs aren't checked |
 | urls | array[[registration URL](#registration-url-object) object] | Every issued registration URL, newest first, including revoked and used-up ones |
 
 ## Registration modes
@@ -504,11 +566,11 @@ Stripe billing for premium. Each `effective_` field gives the value in use.
 
 <sup>2</sup> True when billing is on, a Stripe secret key is set, the premium mode is `mirror` and at least one currency has a monthly and a yearly price
 
-<sup>3</sup> With billing emails on, the instance emails receipts, refund notices, credit notes, failed or unconfirmed payment notices, renewal reminders, expiring card notices and cancellation confirmations for premium and donations. It also emails gift notices for premium and refund notices for Operator Pass purchases. [Turn off the matching Stripe emails](#billing-emails) so buyers don't get two of each
+<sup>3</sup> With billing emails on, the instance emails receipts, refund notices, credit notes, failed or unconfirmed payment notices, renewal reminders, expiring card notices, cancellation confirmations and gift notices for premium. [Turn off the matching Stripe emails](#billing-emails) so buyers don't get two of each
 
 ### Billing emails
 
-When `billing_emails` is on, turn off the matching Stripe customer emails below, or buyers get two of each.
+When `billing_emails` is on, turn off the matching Stripe customer emails below, or buyers get two of each:
 
 - **Successful payments** and **Refunds**, under Settings > Business > Customer emails > Payments in Stripe
 - **Send emails when card payments fail** and **Send a Stripe-hosted link for customers to confirm their payments when required**, with **Send reminders if payment confirmation isn't completed**, under Revenue recovery > Emails in Stripe
@@ -519,14 +581,14 @@ Gifts redeemed on a paying subscription are Stripe trials, and the instance send
 
 ### Webhook events
 
-The webhook endpoint at `webhook_url` must receive these events for the emails.
+The webhook endpoint at `webhook_url` must receive these events for the emails:
 
 - `invoice.paid`, `invoice.payment_succeeded`, `invoice.payment_failed` and `invoice.payment_action_required`
 - `refund.created`, `refund.updated` and `charge.refunded`
 - `credit_note.created`
 - `customer.subscription.updated` and `customer.subscription.deleted`
 
-Billing itself also needs these events.
+Billing itself also needs these events:
 
 - `checkout.session.*`
 - `customer.subscription.*`
@@ -770,6 +832,9 @@ Merges the body into the saved configuration and returns the [instance configura
 | auth? | object | `identifier_first` and any `instant_accounts` fields from the [auth configuration](#auth-configuration-object) |
 | accounts? | object | Any [accounts configuration](#accounts-configuration-object) fields |
 | guild_visits? | object | Any [guild visits configuration](#guild-visits-configuration-object) fields |
+| self_assignable_roles? | object | Any [self-assignable roles configuration](#self-assignable-roles-configuration-object) fields |
+| polls? | object | Any [polls configuration](#polls-configuration-object) fields |
+| favorites? | object | Any [favorites configuration](#favorites-configuration-object) fields apart from `backfill_epoch` and `primary_reached` |
 | notice? | object | `message`, `url`, `starts_at` and `ends_at` of the [instance notice](/http-api/instance/#instance-notice-object) |
 
 ### Single sign-on rules
@@ -782,7 +847,7 @@ Merges the body into the saved configuration and returns the [instance configura
 
 #### Changing the issuer
 
-A save that changes the provider ID while accounts are linked to the old one moves those links itself in two cases.
+A save that changes the provider ID while accounts are linked to the old one moves those links itself in two cases:
 
 - Only a trailing `/` changed.
 - It adds an `issuer` whose authorisation endpoint is the one already in use.

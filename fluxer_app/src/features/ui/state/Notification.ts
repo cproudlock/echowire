@@ -19,6 +19,7 @@ import * as MessageUtils from '@app/features/messaging/utils/MessageUtils';
 import Navigation from '@app/features/navigation/state/Navigation';
 import SelectedChannel from '@app/features/navigation/state/SelectedChannel';
 import {startAccountEngineNotifications} from '@app/features/notification/utils/AccountEngineNotifications';
+import {shouldNotifyAtLevel} from '@app/features/notification/utils/MessageNotificationLevel';
 import {buildMessageNotificationBody} from '@app/features/notification/utils/MessageNotificationPreview';
 import {getNotificationIconURL} from '@app/features/notification/utils/NotificationIconURL';
 import {clearChannelNotifications, trackNotification} from '@app/features/notification/utils/NotificationTracker';
@@ -29,6 +30,7 @@ import {Logger} from '@app/features/platform/utils/AppLogger';
 import {makePersistent, stopPersistent} from '@app/features/platform/utils/MobXPersistence';
 import {initializeStore} from '@app/features/platform/utils/StoreInitialization';
 import LocalPresence from '@app/features/presence/state/LocalPresence';
+import {isQuietStageMessage} from '@app/features/read_state/utils/QuietStageMessage';
 import type {RelationshipWire} from '@app/features/relationship/models/Relationship';
 import FriendsTab from '@app/features/relationship/state/FriendsTab';
 import Relationships from '@app/features/relationship/state/Relationships';
@@ -43,7 +45,12 @@ import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import Users from '@app/features/user/state/Users';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {FAVORITES_GUILD_ID as ME} from '@fluxer/constants/src/AppConstants';
-import {ChannelTypes, isGuildVoiceLikeChannelType, MessageFlags} from '@fluxer/constants/src/ChannelConstants';
+import {
+	ChannelTypes,
+	isGuildVoiceLikeChannelType,
+	MessageFlags,
+	MessageTypes,
+} from '@fluxer/constants/src/ChannelConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import {StatusTypes} from '@fluxer/constants/src/StatusConstants';
 import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
@@ -198,26 +205,24 @@ class NotificationState {
 	private shouldNotifyBasedOnSettings(channel: Channel, messageRecord: Message, currentUser: User): boolean {
 		if (channel.isThread()) {
 			const isMember = ThreadMemberships.isMember(channel.id);
-			const threadLevel = isMember
-				? resolveThreadNotificationLevel(channel)
-				: (resolveNewPostNotificationLevel(channel, messageRecord.id) ?? MessageNotifications.ONLY_MENTIONS);
-			if (threadLevel === MessageNotifications.NO_MESSAGES) return false;
-			if (threadLevel === MessageNotifications.ALL_MESSAGES) return true;
-			return this.isMessageMentionLike(channel, messageRecord, currentUser, !isMember);
+			return shouldNotifyAtLevel({
+				level: isMember
+					? resolveThreadNotificationLevel(channel)
+					: (resolveNewPostNotificationLevel(channel, messageRecord.id) ?? MessageNotifications.ONLY_MENTIONS),
+				muted: isThreadMuted(channel),
+				mentioned: this.isMessageMentionLike(channel, messageRecord, currentUser, !isMember),
+			});
 		}
-		const level = UserGuildSettings.resolveEffectiveMessageNotifications({
-			id: channel.id,
-			guildId: channel.guildId,
-			parentId: channel.parentId ?? undefined,
-			type: channel.type,
+		return shouldNotifyAtLevel({
+			level: UserGuildSettings.resolveEffectiveMessageNotifications({
+				id: channel.id,
+				guildId: channel.guildId,
+				parentId: channel.parentId ?? undefined,
+				type: channel.type,
+			}),
+			muted: UserGuildSettings.isGuildOrChannelMuted(channel.guildId ?? null, channel.id),
+			mentioned: this.isMessageMentionLike(channel, messageRecord, currentUser),
 		});
-		if (level === MessageNotifications.NO_MESSAGES) {
-			return false;
-		}
-		if (level === MessageNotifications.ALL_MESSAGES) {
-			return true;
-		}
-		return this.isMessageMentionLike(channel, messageRecord, currentUser);
 	}
 
 	private isFocusedForNotifications(): boolean {
@@ -237,22 +242,10 @@ class NotificationState {
 		const channel = Channels.getChannel(message.channel_id);
 		if (!channel) return null;
 		if (channel.isPrivate() && RuntimeConfig.directMessagesDisabled) return null;
-		if (message.author.id === Authentication.currentUserId) return null;
+		if (message.author.id === Authentication.currentUserId && message.type !== MessageTypes.POLL_RESULT) return null;
 		if (Relationships.isBlocked(message.author.id)) return null;
 		if (LocalPresence.getStatus() === StatusTypes.DND) return null;
 		if ((message.flags & MessageFlags.SUPPRESS_NOTIFICATIONS) === MessageFlags.SUPPRESS_NOTIFICATIONS) {
-			return null;
-		}
-		if (channel.isThread()) {
-			if (isThreadMuted(channel)) return null;
-		} else if (
-			UserGuildSettings.resolvesToNoMessages({
-				id: channel.id,
-				guildId: channel.guildId,
-				parentId: channel.parentId ?? undefined,
-				type: channel.type,
-			})
-		) {
 			return null;
 		}
 		if (this.notifiedMessageIds.has(message.id)) {
@@ -385,7 +378,7 @@ class NotificationState {
 	}
 
 	handleMessageCreate({message}: {message: WireMessage}): boolean {
-		if (StreamerMode.shouldDisableNotifications) {
+		if (StreamerMode.shouldDisableNotifications || isQuietStageMessage(message.type, message.mention_everyone)) {
 			return false;
 		}
 		const isFocusedViewingChannel =

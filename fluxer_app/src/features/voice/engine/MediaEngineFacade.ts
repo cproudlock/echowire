@@ -17,7 +17,6 @@ import Keybind from '@app/features/input/state/InputKeybind';
 import GuildMembers from '@app/features/member/state/GuildMembers';
 import * as NavigationCommands from '@app/features/navigation/commands/NavigationCommands';
 import {SoundType} from '@app/features/notification/utils/SoundUtils';
-import MediaPermission from '@app/features/permissions/system/state/MediaPermission';
 import NativePermission from '@app/features/permissions/system/state/NativePermission';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {isInsecureBrowserContext} from '@app/features/platform/utils/SecureContext';
@@ -74,6 +73,7 @@ import ScreenShareCodecNegotiation from '@app/features/voice/engine/ScreenShareC
 import ScreenSharePublicationMigration from '@app/features/voice/engine/ScreenSharePublicationMigration';
 import {Store, useStoreVersion} from '@app/features/voice/engine/Store';
 import {shouldMoveToAfkOnTick} from '@app/features/voice/engine/VoiceAfkTracking';
+import {getVoiceAudioControlsFromAppState} from '@app/features/voice/engine/VoiceAudioControls';
 import {
 	checkChannelLimit,
 	checkMultipleConnections,
@@ -85,7 +85,6 @@ import {
 	syncVoiceStateToServer,
 } from '@app/features/voice/engine/VoiceChannelConnector';
 import type {VoiceConnectionLocalDisconnectReason} from '@app/features/voice/engine/VoiceConnectionStateMachine';
-import VoiceDevicePermissionState from '@app/features/voice/engine/VoiceDevicePermissionState';
 import {getEffectiveAudioState} from '@app/features/voice/engine/VoiceEffectiveAudioState';
 import type {NormalizedVoiceState} from '@app/features/voice/engine/VoiceGatewayStateMachine';
 import {
@@ -94,7 +93,6 @@ import {
 } from '@app/features/voice/engine/VoiceIdleActivityBridge';
 import {
 	createVoiceLocalAudioReconcileCoalescerSnapshot,
-	selectVoiceLocalAudioEffectiveSelfMute,
 	selectVoiceLocalAudioReconcileCoalescedCount,
 	selectVoiceLocalAudioReconcileRunReasons,
 	shouldStartVoiceLocalAudioReconcileRun,
@@ -111,7 +109,9 @@ import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import type {VoiceStateSyncPartial, VoiceStateSyncPayload} from '@app/features/voice/engine/VoiceStateSyncTypes';
 import {
 	deferStopWatchingStreamKey,
+	getWatchedStreamKeys,
 	normalizeStreamGuildId,
+	reconcileWatchedStreamSubscriptions,
 	replaceWatchedStreamKeys,
 	stopWatchingStreamKey,
 } from '@app/features/voice/engine/VoiceStreamWatchState';
@@ -160,6 +160,7 @@ import ActiveScreenShareSource from '@app/features/voice/state/ActiveScreenShare
 import CallMediaPrefs from '@app/features/voice/state/CallMediaPrefs';
 import {type ChannelE2EEStatus, computeChannelE2EEStatus} from '@app/features/voice/state/ChannelE2EEStatus';
 import LocalVoiceState from '@app/features/voice/state/LocalVoiceState';
+import StageStartDraft from '@app/features/voice/state/StageStartDraft';
 import VoiceCallLayout from '@app/features/voice/state/VoiceCallLayout';
 import VoiceP2pConsent from '@app/features/voice/state/VoiceP2pConsent';
 import VoiceRegionTeleport from '@app/features/voice/state/VoiceRegionTeleport';
@@ -168,7 +169,11 @@ import VoiceSettings from '@app/features/voice/state/VoiceSettings';
 import {setNativeAudioCaptureBridgeLifecycleBridge} from '@app/features/voice/utils/NativeAudioCaptureBridge';
 import {resolveDisplayShareEnvironment} from '@app/features/voice/utils/ScreenShareEnvironment';
 import {executeScreenShareOperation} from '@app/features/voice/utils/ScreenShareUtils';
-import {isStageSpeakerState, toStoredStageVoiceState} from '@app/features/voice/utils/StageUtils';
+import {
+	isStageSpeakerState,
+	serverKeepsViewerStreamKeys,
+	toStoredStageVoiceState,
+} from '@app/features/voice/utils/StageUtils';
 import {areOrderedStringArraysEqual} from '@app/features/voice/utils/StringArrayUtils';
 import {
 	VOICE_P2P_CONSENT_REQUIRED_DESCRIPTOR,
@@ -194,12 +199,10 @@ import {shouldApplyGatewayVoiceStateEcho} from '@fluxer/voice_engine_v2/src/core
 import type {VoiceEngineV2Snapshot} from '@fluxer/voice_engine_v2/src/core/state';
 import type {VoiceEngineV2Command} from '@fluxer/voice_engine_v2/src/protocol/commands';
 import type {
-	VoiceEngineV2AudioMode,
 	VoiceEngineV2CameraOptions,
 	VoiceEngineV2DisconnectReason,
 	VoiceEngineV2GatewayVoiceState,
 	VoiceEngineV2LatencyDataPoint,
-	VoiceEngineV2MicrophoneOptions,
 	VoiceEngineV2Model,
 	VoiceEngineV2PerTrackStats,
 	VoiceEngineV2StatsSample,
@@ -1305,8 +1308,6 @@ class MediaEngineFacade extends Store {
 				channelId,
 				selfMute: LocalVoiceState.getSelfMute(),
 				selfDeaf: LocalVoiceState.getSelfDeaf(),
-				hasUserSetMute: LocalVoiceState.getHasUserSetMute(),
-				mutedByPermission: LocalVoiceState.getMutedByPermission(),
 			})
 		) {
 			void voiceEngineV2AppMediaExecutionAdapter.prepareMicrophonePermissionForConnect().catch((error) => {
@@ -1442,7 +1443,7 @@ class MediaEngineFacade extends Store {
 		if (reason !== 'server' && connectionId) {
 			sendVoiceStateDisconnect(guildId, connectionId);
 		}
-		SoundCommands.playSound(SoundType.VoiceDisconnect);
+		if (!StageStartDraft.silencesVoice) SoundCommands.playSound(SoundType.VoiceDisconnect);
 		VoiceCallLayout.reset();
 		voiceEngineV2AppMediaStateAdapter.resetLocalMediaState('disconnect');
 		voiceEngineV2AppMediaExecutionAdapter.resetMicrophoneFailureLatch();
@@ -1530,30 +1531,8 @@ class MediaEngineFacade extends Store {
 		return Keybind.isPushToMuteEffective();
 	}
 
-	private getVoiceEngineV2AudioMode(): VoiceEngineV2AudioMode {
-		if (this.isPushToTalkActive()) return 'pushToTalk';
-		if (this.isPushToMuteActive()) return 'pushToMute';
-		return 'voiceActivity';
-	}
-
 	private syncVoiceEngineV2AudioControlsFromAppState(): void {
-		this.voiceEngineV2Controller.setAudioControls({
-			mode: this.getVoiceEngineV2AudioMode(),
-			locallyMuted: selectVoiceLocalAudioEffectiveSelfMute({
-				localSelfMute: LocalVoiceState.getSelfMute(),
-				microphoneFailureLatched: voiceEngineV2AppMediaExecutionAdapter.isMicrophoneFailureLatched(),
-			}),
-			preferredLocallyMuted: LocalVoiceState.getSelfMute(),
-			locallyDeafened: LocalVoiceState.getSelfDeaf(),
-			mutedByPermission: LocalVoiceState.getMutedByPermission(),
-			hasUserSetMute: LocalVoiceState.getHasUserSetMute(),
-			hasUserSetDeaf: LocalVoiceState.getHasUserSetDeaf(),
-			shouldUnmuteOnUndeafen: LocalVoiceState.shouldUnmuteOnUndeafen,
-			pushToTalkActive: this.isPushToTalkActive() && Keybind.pushToTalkHeld,
-			pushToMuteActive: this.isPushToMuteActive() && Keybind.pushToMuteHeld,
-			inputVolume: VoiceSettings.inputVolume,
-			outputVolume: VoiceSettings.outputVolume,
-		});
+		this.voiceEngineV2Controller.setAudioControls(getVoiceAudioControlsFromAppState());
 	}
 
 	private getEffectiveSelfMuteForVoiceStatePayload(): boolean {
@@ -1580,9 +1559,8 @@ class MediaEngineFacade extends Store {
 		const resolvedGuildId = raw.guild_id ?? voiceEngineV2AppConnectionHostAdapter.guildId ?? null;
 		const resolvedChannelId = raw.channel_id ?? voiceEngineV2AppConnectionHostAdapter.channelId ?? null;
 		if (!raw.connection_id) return;
-		const viewerStreamKeys = currentVoiceState?.viewer_stream_keys ?? LocalVoiceState.getViewerStreamKeys();
 		const seededViewerStreamKeys = this.replaceViewerStreamConnectionId(
-			viewerStreamKeys,
+			getWatchedStreamKeys(),
 			resolvedGuildId,
 			resolvedChannelId,
 			previousConnectionId,
@@ -1851,17 +1829,23 @@ class MediaEngineFacade extends Store {
 						this.voiceEngineV2Snapshot,
 						this.toEngineGatewayVoiceState(voiceState, guildId),
 					);
-		const projectedVoiceState =
-			isLocalConnection && !shouldApplyIncomingLocalState
-				? {
-						...voiceState,
-						self_mute: LocalVoiceState.getSelfMute(),
-						self_deaf: LocalVoiceState.getSelfDeaf(),
-						self_video: LocalVoiceState.getSelfVideo(),
-						self_stream: LocalVoiceState.getSelfStream(),
-						viewer_stream_keys: LocalVoiceState.getViewerStreamKeys(),
-					}
-				: voiceState;
+		const serverKeepsViewerKeys = serverKeepsViewerStreamKeys(voiceState);
+		const serverKeptViewerKeys =
+			previousConnectionState === null || serverKeepsViewerStreamKeys(previousConnectionState);
+		const adoptServerViewerKeys = shouldApplyIncomingLocalState && serverKeepsViewerKeys && serverKeptViewerKeys;
+		let projectedVoiceState = voiceState;
+		if (isLocalConnection && !shouldApplyIncomingLocalState) {
+			projectedVoiceState = {
+				...voiceState,
+				self_mute: LocalVoiceState.getSelfMute(),
+				self_deaf: LocalVoiceState.getSelfDeaf(),
+				self_video: LocalVoiceState.getSelfVideo(),
+				self_stream: LocalVoiceState.getSelfStream(),
+				viewer_stream_keys: LocalVoiceState.getViewerStreamKeys(),
+			};
+		} else if (isLocalConnection && !adoptServerViewerKeys) {
+			projectedVoiceState = {...voiceState, viewer_stream_keys: LocalVoiceState.getViewerStreamKeys()};
+		}
 		voiceEngineV2AppVoiceStateAdapter.handleGatewayVoiceStateUpdate(guildId, projectedVoiceState);
 		if (!isLocalConnection && voiceEngineV2AppConnectionHostAdapter.connected && voiceState.channel_id) {
 			if (!areOrderedStringArraysEqual(previousViewerStreamKeys, incomingViewerStreamKeys)) {
@@ -1914,13 +1898,20 @@ class MediaEngineFacade extends Store {
 						selfDeaf: applyServerState ? voiceState.self_deaf : undefined,
 						selfVideo: applyServerState ? voiceState.self_video : undefined,
 						selfStream: applyServerState ? voiceState.self_stream : undefined,
-						viewerStreamKeys: applyServerState ? incomingViewerStreamKeys : undefined,
+						viewerStreamKeys: adoptServerViewerKeys ? incomingViewerStreamKeys : undefined,
 					});
 				} finally {
 					this.applyingGatewayVoiceStateEcho = false;
 				}
-				if (applyServerState) {
+				const localViewerStreamKeys = LocalVoiceState.getViewerStreamKeys();
+				if (adoptServerViewerKeys) {
 					replaceWatchedStreamKeys([...incomingViewerStreamKeys], {sync: false});
+				} else if (
+					serverKeepsViewerKeys &&
+					!serverKeptViewerKeys &&
+					!areOrderedStringArraysEqual(localViewerStreamKeys, incomingViewerStreamKeys)
+				) {
+					this.syncLocalVoiceStateWithServer({viewer_stream_keys: localViewerStreamKeys});
 				}
 			}
 			this.applyEngineGatewayEcho(serverPayload ? this.toEngineGatewayVoiceState(voiceState, guildId) : null);
@@ -2070,17 +2061,11 @@ class MediaEngineFacade extends Store {
 	}
 
 	syncLocalVoiceStateWithServer(partial?: VoiceStateSyncPartial): void {
-		const devicePermission = VoiceDevicePermissionState.getState().permissionStatus;
-		const micGranted = MediaPermission.isMicrophoneGranted() || devicePermission.audio === 'granted';
-		if (!micGranted || LocalVoiceState.getMutedByPermission()) {
-			LocalVoiceState.ensurePermissionMute();
-		}
 		const {guildId, channelId, connectionId} = voiceEngineV2AppConnectionHostAdapter.connectionState;
 		if (!channelId || !connectionId) return;
 		const selfMute = resolveVoiceStateSelfMute({
 			guildId,
 			channelId,
-			microphoneGranted: micGranted,
 			requestedSelfMute: partial?.self_mute,
 			effectiveSelfMute: this.getEffectiveSelfMuteForVoiceStatePayload(),
 		});
@@ -2094,9 +2079,6 @@ class MediaEngineFacade extends Store {
 			self_stream: partial?.self_stream ?? LocalVoiceState.getSelfStream(),
 			viewer_stream_keys: partial?.viewer_stream_keys ?? LocalVoiceState.getViewerStreamKeys(),
 		};
-		if (!micGranted && !LocalVoiceState.getSelfMute()) {
-			LocalVoiceState.updateSelfMute(true);
-		}
 		this.voiceEngineV2Controller.setDesiredGatewayVoiceState({
 			guildId,
 			channelId,
@@ -2184,14 +2166,6 @@ class MediaEngineFacade extends Store {
 			}
 			throw error;
 		}
-	}
-
-	async enableMicrophone(
-		room: Room,
-		channelId: string | null,
-		options: VoiceEngineV2MicrophoneOptions = {},
-	): Promise<void> {
-		await voiceEngineV2AppMediaExecutionAdapter.enableMicrophone(room, channelId, options);
 	}
 
 	async refreshMicrophonePublishSettingsForChannel(channelId: string): Promise<void> {
@@ -2370,17 +2344,6 @@ class MediaEngineFacade extends Store {
 		this.syncVoiceEngineV2AudioControlsFromAppState();
 	}
 
-	isMicrophoneFailureLatched(): boolean {
-		return voiceEngineV2AppMediaExecutionAdapter.isMicrophoneFailureLatched();
-	}
-
-	clearMicrophoneFailureLatch(): void {
-		if (!voiceEngineV2AppMediaExecutionAdapter.isMicrophoneFailureLatched()) return;
-		voiceEngineV2AppMediaExecutionAdapter.noteUserMuteIntentChanged();
-		this.syncVoiceEngineV2AudioControlsFromAppState();
-		this.reconcileLocalAudioStateInBackground('microphone failure latch cleared');
-	}
-
 	async toggleCameraFromKeybind(): Promise<void> {
 		const current = LocalVoiceState.getSelfVideo();
 		await this.setCameraEnabled(!current, {deviceId: VoiceSettings.getVideoDeviceId()});
@@ -2397,6 +2360,7 @@ class MediaEngineFacade extends Store {
 		this.statsHostAdapter.startLatencyTracking();
 		this.statsHostAdapter.startStatsTracking();
 		VoiceEngineV2AppSubscriptionAdapter.setRoom(room);
+		reconcileWatchedStreamSubscriptions();
 		VoiceEngineV2AppPermissionAdapter.initializeSubscriptions(room);
 		this.outputDeviceSyncDisposer?.();
 		this.outputDeviceSyncDisposer = bindOutputDeviceSync(room);
@@ -2447,6 +2411,10 @@ class MediaEngineFacade extends Store {
 						this.getCurrentUserVoiceState(),
 					),
 				applyAllLocalAudioPreferences: () => voiceEngineV2AppMediaExecutionAdapter.applyAllLocalAudioPreferences(room),
+				handleMicrophoneAvailable: () => {
+					voiceEngineV2AppMediaExecutionAdapter.resetMicrophoneFailureLatch();
+					this.reconcileLocalAudioStateInBackground('microphone became available');
+				},
 			},
 			logger,
 		);

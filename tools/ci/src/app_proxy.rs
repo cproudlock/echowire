@@ -8,6 +8,7 @@ use crate::common::{
 use crate::functions::sha256_file;
 #[cfg(feature = "s3")]
 use crate::s3::{S3UploadPlanItem, s3_client, upload_s3_plan_append_only};
+use crate::source_maps::upload_sourcemaps;
 use anyhow::{Context, Result, anyhow, ensure};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
@@ -53,6 +54,7 @@ enum AppProxyStep {
     UploadAssets,
     VerifyPublishedAssets,
     VerifyAssetParity,
+    UploadSourcemaps,
 }
 
 pub async fn run(args: BuildAppProxyArgs) -> Result<()> {
@@ -66,6 +68,13 @@ pub async fn run(args: BuildAppProxyArgs) -> Result<()> {
         AppProxyStep::UploadAssets => upload_assets_step().await,
         AppProxyStep::VerifyPublishedAssets => verify_published_assets_step().await,
         AppProxyStep::VerifyAssetParity => verify_asset_parity_step(),
+        AppProxyStep::UploadSourcemaps => {
+            upload_sourcemaps(
+                &app_dist_dir().join("assets"),
+                &require_env("BUILD_VERSION")?,
+            )
+            .await
+        }
     }
 }
 
@@ -568,7 +577,7 @@ mod tests {
     fn dockerfile_guards_the_trim_on_an_absolute_asset_base_url() {
         let dockerfile = include_str!("../../../fluxer_app_proxy/Dockerfile");
         let trim = dockerfile
-            .split("FROM alpine:3.24 AS app-assets")
+            .split("FROM alpine:3.25 AS app-assets")
             .nth(1)
             .expect("app-assets stage");
         assert!(

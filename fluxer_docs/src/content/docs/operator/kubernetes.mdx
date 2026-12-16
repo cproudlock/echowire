@@ -29,7 +29,7 @@ This uses cert-manager with a ClusterIssuer called `letsencrypt`. On an IP addre
 - An Ingress, in the default proxy mode.
 - Host ports 7881 on TCP and 7882 on UDP on the node that runs the pod, for voice.
 
-## Before you start
+## <span id="what-you-need"></span>Before you start
 
 | Need | Version or kind |
 | --- | --- |
@@ -163,6 +163,7 @@ The `helm upgrade` commands that change a value on this page first put the chart
 | `voice.mode` | `bundled` | `bundled` in the pod, `external` for [voice servers](/operator/voice-servers/) only, or `off` |
 | `voice.expose` | `hostPort` | `hostPort`, `loadBalancer` or `nodePort` |
 | `voice.publicIP` | | The public address clients send media to. Empty uses `voice.service.loadBalancerIP` with `voice.expose=loadBalancer`, then `domain` when it is an IP address and the edge and voice both use `hostPort`, then STUN. |
+| `voice.advertisedPorts.tcp` and `voice.advertisedPorts.udp` | `0` | The ports clients send media to behind a tunnel or port forward. The pod listens on them too. `0` keeps 7881 and 7882, or `voice.nodePorts` with `nodePort`. |
 | `persistence.size` | `20Gi` | Size of the data volume |
 | `persistence.storageClass` | | StorageClass of the data volume. Empty uses the default. |
 | `config` | `{}` | Any [setting](/operator/settings/), spelled as in `fluxer.env` |
@@ -200,7 +201,7 @@ existingSecret: fluxer-mail
 
 A change to `config` restarts the pod. After a change to the Secret, restart it with `kubectl -n fluxer rollout restart statefulset/fluxer`.
 
-## Your own PostgreSQL
+## <span id="external-services"></span>Your own PostgreSQL
 
 `postgres.externalSecret` is a Secret with the URL of a database on PostgreSQL 14 or later, under the key `uri` unless you change it.
 
@@ -304,6 +305,20 @@ A namespace that enforces Pod Security `baseline` or `restricted` refuses host p
 
 Use `loadBalancer` in namespaces that enforce Pod Security. It needs a load balancer that takes TCP and UDP on one Service. Set `voice.publicIP` to its address.
 
+### Behind a tunnel or port forward
+
+With a tunnel such as playit.gg or ngrok, or a router that forwards ports, clients send media to the address and ports the tunnel gives you. Set `voice.publicIP` to that address and `voice.advertisedPorts` to its ports.
+
+```yaml
+voice:
+  publicIP: 203.0.113.25
+  advertisedPorts:
+    tcp: 41881
+    udp: 41882
+```
+
+The pod listens on these ports too, as LiveKit only tells clients the ports it listens on. With `hostPort` and `loadBalancer`, point the tunnel at the same ports. With `nodePort`, point it at `voice.nodePorts`.
+
 ### UDP buffers
 
 The voice server logs `UDP receive buffer is too small` when the node's `net.core.rmem_max` is below 5 MB. Calls still work, and on busy calls setting `net.core.rmem_max=5000000` on the node helps.
@@ -363,7 +378,7 @@ kubectl -n fluxer exec fluxer-0 -- fluxerd users create alex --admin
 
 On an instance with email sign-in, add `--email alex@example.com` to `users create`.
 
-## Backups
+## <span id="back-up-and-restore"></span>Backups
 
 Take a backup to your own machine.
 
@@ -373,7 +388,7 @@ kubectl -n fluxer exec fluxer-0 -- fluxerd backup --out - > fluxer-backup.tar.zs
 
 A VolumeSnapshot of `data-fluxer-0` also works. `backup.schedule` turns on backups inside Fluxer, kept in `/var/lib/fluxer/backups`, and `backup.persistence.enabled` keeps them on a second volume that stays after an uninstall.
 
-To restore, start the pod in maintenance, where it runs without Fluxer, restore, and start Fluxer again. This works with an archive from this chart, from Docker or from systemd. On a new cluster, install with `--set maintenance=true` and the same `domain` first. The restore replaces everything, and anything posted since that backup is gone. To keep what is there now, take a fresh backup first.
+To restore, start the pod in maintenance, where it runs without Fluxer, restore, and start Fluxer again. This works with an archive from this chart, from Docker or from systemd. On a new cluster, install with `--set maintenance=true` and the same `domain` first. The restore replaces everything, and anything posted since that backup is gone. To keep what is there now, take a fresh backup first. Then follow these steps:
 
 <Steps>
 

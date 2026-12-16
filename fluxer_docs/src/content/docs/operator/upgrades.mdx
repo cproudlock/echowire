@@ -18,7 +18,7 @@ When Fluxer starts a newer release on older data, it first backs up the database
 
 ## Knowing when a release is out
 
-Fluxer doesn't look for new releases by itself. When you [turn the check on](#turning-the-check-on), it looks once a day and tells you in these places when one is out.
+Fluxer doesn't look for new releases by itself. When you [turn the check on](#turning-the-check-on), it looks once a day and tells you in these places when one is out:
 
 - The admin panel shows a line at the top of the Users page. Its Updates page, under Configuration, has the version, the day it came out and the upgrade command for this instance with the new version already filled in.
 - The log shows the upgrade command once.
@@ -103,7 +103,9 @@ The image tag follows the chart version, so a newer chart upgrades Fluxer. It ta
 rexctl upgrade
 ```
 
-rexctl upgrades itself and Fluxer, takes a full backup first, and goes back to the release you had if the new one doesn't start. On Linux, `rexctl auto-upgrade on` upgrades every day or once a week, at about 04:00 unless you pass `--at`, and sends a notice after each upgrade when you set an address with `--notify`.
+rexctl upgrades itself and Fluxer, takes a full backup first, and goes back to the release you had if the new one doesn't start. `rexctl upgrade --check` shows whether the next release changes the database and what the backup before it holds.
+
+With many uploads, `rexctl upgrade --backup without-uploads` or `rexctl auto-upgrade on --backup without-uploads` leaves them out of that backup, so it is smaller and quicker. An upgrade doesn't change uploads, so the backup still takes you back. Uploads stay where they are when you go back, and files deleted after the backup stay deleted. When a release changes how uploads are stored, the backup holds them anyway. On Linux, `rexctl auto-upgrade on` upgrades every day or once a week, at about 04:00 unless you pass `--at`, and sends a notice after each upgrade when you set an address with `--notify`.
 
 </TabItem>
 </Tabs>
@@ -187,7 +189,7 @@ Each run asks `fluxer.dev` for the newest release itself. It doesn't need `FLUXE
 
 We don't recommend tools that pull a new image by themselves, such as Watchtower or Podman's auto-update. Fluxer still backs up first, but going back needs a manual restore.
 
-## Turning the check on
+## <span id="turning-the-check-off"></span>Turning the check on
 
 The release check is off unless you turn it on. Once it's on, Fluxer asks https://fluxer.dev/releases.json for the list of releases once a day and compares it with its own version on your machine. Every instance that asks gets exactly the same list back.
 

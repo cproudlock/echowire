@@ -14,6 +14,7 @@ mod image_set;
 mod linux_repo;
 mod release;
 mod schema;
+mod source_maps;
 
 #[cfg(feature = "s3")]
 mod s3;

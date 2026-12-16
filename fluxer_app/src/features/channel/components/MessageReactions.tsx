@@ -344,6 +344,7 @@ export const MessageReactions = observer(
 								isOpen={emojiPickerOpen}
 								onClose={handleEmojiPickerClose}
 								channelId={message.channelId}
+								usageHistory="reaction"
 								onEmojiSelect={handlers.handleEmojiSelect}
 								visibleTabs={['emojis']}
 								data-flx="channel.message-reactions.expression-picker-sheet"
@@ -354,6 +355,7 @@ export const MessageReactions = observer(
 							render={({onClose}) => (
 								<EmojiPickerPopout
 									channelId={message.channelId}
+									usageHistory="reaction"
 									handleSelect={handlers.handleEmojiSelect}
 									onClose={onClose}
 									data-flx="channel.message-reactions.emoji-picker-popout"
@@ -363,7 +365,6 @@ export const MessageReactions = observer(
 							uniqueId={`emoji_picker-reactions-${message.id}`}
 							returnFocusRef={reactionPickerReturnFocusRef}
 							shouldAutoUpdate={false}
-							animationType="none"
 							onOpen={handleEmojiPickerOpen}
 							onClose={handleEmojiPickerClose}
 							data-flx="channel.message-reactions.popout"

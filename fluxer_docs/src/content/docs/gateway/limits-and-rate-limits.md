@@ -20,6 +20,7 @@ These limits don't apply to the media connection a client opens to LiveKit or to
 | Resume window | 60,000 ms after a disconnect | A Resume restores the status the session had before |
 | Offline presence | 5,000 ms after a disconnect | The presence shows as `offline` |
 | Live sessions per user | 100 | A further Identify closes with `4008` |
+| Session starts per bot shard | 6 in a rolling 60 seconds | A further Identify gets a [Rate Limited](/gateway/events/#rate-limited) event with `retry_after`, then a close with `4008`. An Identify refused this way doesn't count |
 | Shard count | 1 to 16,384 | A `shard` that is not a valid `[shard_id, shard_count]` pair closes with `4010` |
 | Guilds per bot shard | 2,500 | A bot shard with more guilds closes with `4011` |
 
@@ -77,4 +78,4 @@ A refused voice join does not close the connection. It sends a [Gateway Error](/
 
 A [guild voice channel](/voice/#capacity) admits at most `user_limit` users, where `0` means no limit. Once anyone has a camera on, it admits at most 25 users, and a 26th camera is refused with `VOICE_CAMERA_USER_LIMIT`. A peer-to-peer call has at most [`max_participants`](/admin-api/instance/#peer-to-peer-voice-configuration-object) participants, 2 by default and never more than 4, and refuses more with `VOICE_CHANNEL_FULL`. One user has at most `voice_connection_limit` connections in one guild voice channel (default 5, range 1-100).
 
-A [stage channel](/voice/#stage-capacity) admits at most `user_limit` participants, or the instance limit (10,000 by default) when it is `0`. A member with `MOVE_MEMBERS` can join past `user_limit` but not past the instance limit. A stage admits at most 400 audience joins a second, and a join over that rate gets [Voice Join Queued](/gateway/events/#voice-join-queued) and no Gateway Error.
+A [stage channel](/voice/#stage-capacity) admits at most `user_limit` participants, or the instance limit (10,000 by default) when it is `0`. A member with `MOVE_MEMBERS` and a stage moderator can join past `user_limit` but not past the instance limit. A stage admits at most 400 audience joins a second, and a join over that rate gets [Voice Join Queued](/gateway/events/#voice-join-queued) and no Gateway Error.

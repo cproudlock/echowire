@@ -17,8 +17,7 @@ import {
 	createUserID,
 } from '@app/api/BrandedTypes';
 import {getContentMessage} from '@app/api/content_i18n/ContentI18n';
-import {emitActivity} from '@app/api/infrastructure/activity/ActivityEvents';
-import type {LoginMethod} from '@app/api/infrastructure/activity/Contract.generated';
+import {emitProductEvent} from '@app/api/infrastructure/events/ProductEvents';
 import {
 	REGISTRATION_PENDING_APPROVAL_TRAIT,
 	REGISTRATION_REJECTED_TRAIT,
@@ -54,6 +53,8 @@ import {EmailType} from '@fluxer/schema/src/primitives/UserValidators';
 import {formatGeoipLocation} from '@pkgs/geoip/src/GeoipLookup';
 import type {AuthenticationResponseJSON} from '@simplewebauthn/server';
 import {ms, seconds} from 'itty-time';
+
+type LoginMethod = 'password' | 'email_code' | 'passkey' | 'other';
 
 const DUMMY_ARGON2_HASH =
 	'$argon2id$v=19$m=65536,t=3,p=4$fT6tGpAyxFiz+n1RbkRqWQ$v05UT17QGeqhsgRjcVjIWcGw6gUDYeCcAA8FiZ63MtA';
@@ -184,14 +185,20 @@ export function emitLogin(
 	ok: boolean,
 	details: {failure?: string; mfa?: boolean; newIp?: boolean; method?: LoginMethod} = {},
 ): void {
-	void emitActivity('login', user.id.toString(), {
+	emitProductEvent('auth.sign_in', {
 		user_id: user.id.toString(),
 		ok,
 		method: details.method ?? 'password',
 		failure: details.failure ?? null,
 		mfa: details.mfa ?? false,
-		new_ip: details.newIp ?? false,
+		new_location: details.newIp ?? false,
 	});
+}
+
+export async function assertIpAuthorizationNetworkAllowed(ctx: ApiContext, userId: string): Promise<void> {
+	if (!ctx.request.blockedNetworkSignIn) return;
+	const user = await ctx.services.users.findUnique(createUserID(BigInt(userId)));
+	AuthUtility.assertNetworkAllowed(ctx, user);
 }
 
 export async function resendIpAuthorization(
@@ -206,6 +213,7 @@ export async function resendIpAuthorization(
 	if (!payload) {
 		throw InputValidationError.fromCode('ticket', ValidationErrorCodes.INVALID_OR_EXPIRED_AUTHORIZATION_TICKET);
 	}
+	await assertIpAuthorizationNetworkAllowed(ctx, payload.userId);
 	const now = Date.now();
 	const secondsSinceCreation = Math.floor((now - payload.createdAt) / 1000);
 	if (payload.resendUsed) {
@@ -254,6 +262,7 @@ export async function completeIpAuthorization(
 		throw InputValidationError.fromCode('token', ValidationErrorCodes.INVALID_OR_EXPIRED_AUTHORIZATION_TOKEN);
 	}
 	const user = await users.findUniqueAssert(createUserID(BigInt(payload.userId)));
+	AuthUtility.assertNetworkAllowed(ctx, user);
 	if (user.passwordLastChangedAt !== null && payload.createdAt < user.passwordLastChangedAt.getTime()) {
 		await cache.delete(cacheKey);
 		await cache.delete(getTokenCacheKey(token));

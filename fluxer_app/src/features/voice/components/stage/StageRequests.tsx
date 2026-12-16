@@ -2,6 +2,7 @@
 
 import * as ChannelCommands from '@app/features/channel/commands/ChannelCommands';
 import type {Channel} from '@app/features/channel/models/Channel';
+import Channels from '@app/features/channel/state/Channels';
 import Guilds from '@app/features/guild/state/Guilds';
 import {CLOSE_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import GuildMembers from '@app/features/member/state/GuildMembers';
@@ -19,9 +20,11 @@ import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import * as StageCommands from '@app/features/voice/commands/StageCommands';
 import styles from '@app/features/voice/components/stage/StageRequests.module.css';
 import VoiceRuntime, {useVoiceRuntimeVersion} from '@app/features/voice/engine/VoiceRuntime';
+import StageOptimisticRoles from '@app/features/voice/state/StageOptimisticRoles';
 import StagePanel from '@app/features/voice/state/StagePanel';
 import {
 	ALLOW_REQUESTS_DESCRIPTOR,
+	CANCEL_REQUEST_DESCRIPTOR,
 	DISMISS_REQUEST_DESCRIPTOR,
 	HIDE_REQUESTS_DESCRIPTOR,
 	INVITE_SENT_DESCRIPTOR,
@@ -30,12 +33,13 @@ import {
 	NO_REQUESTS_DESCRIPTOR,
 	REQUESTS_TO_SPEAK_DESCRIPTOR,
 	SHOW_REQUESTS_DESCRIPTOR,
+	SPEAK_ON_STAGE_DESCRIPTOR,
 } from '@app/features/voice/utils/StageMessageDescriptors';
-import {resolveStageRole} from '@app/features/voice/utils/StageUtils';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {useLingui} from '@lingui/react/macro';
-import {ArrowUpRightIcon, HandPalmIcon, MicrophoneIcon, XIcon} from '@phosphor-icons/react';
+import {HandPalmIcon, MicrophoneIcon, XIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
+import {action, observable, runInAction, when} from 'mobx';
 import {observer} from 'mobx-react-lite';
 import {useEffect, useState} from 'react';
 
@@ -53,7 +57,7 @@ export function useStageRequests(channel: Channel): Array<StageRequest> {
 	const seen = new Set<string>();
 	for (const voiceState of Object.values(VoiceRuntime.getAllVoiceStatesInChannel(channel.guildId ?? '', channel.id))) {
 		if (!voiceState.user_id || seen.has(voiceState.user_id)) continue;
-		const role = resolveStageRole(voiceState);
+		const role = StageOptimisticRoles.roleOf(voiceState);
 		if (role !== 'requesting' && role !== 'invited') continue;
 		const user = Users.getUser(voiceState.user_id);
 		if (!user) continue;
@@ -86,7 +90,7 @@ function canEditRequestSetting(channel: Channel): boolean {
 	return Permission.can(Permissions.MANAGE_CHANNELS, channel) && Permission.can(Permissions.MANAGE_ROLES, channel);
 }
 
-async function setEveryoneCanRequest(channel: Channel, allowed: boolean): Promise<void> {
+function requestSettingOverwrites(channel: Channel, allowed: boolean) {
 	const guildId = channel.guildId ?? '';
 	const overwrites = Object.values(channel.permissionOverwrites).map((overwrite) => overwrite.toJSON());
 	const current = overwrites.find((overwrite) => overwrite.id === guildId);
@@ -108,25 +112,91 @@ async function setEveryoneCanRequest(channel: Channel, allowed: boolean): Promis
 			allow: String(overwrite.allow),
 			deny: String(overwrite.deny),
 		}));
-	try {
-		await ChannelCommands.updatePermissionOverwrites(channel.id, [...rest, next]);
-	} catch (error) {
-		StageCommands.showStageActionError(error);
+	return [...rest, next];
+}
+
+interface RequestSettingIntent {
+	readonly allowed: boolean;
+	readonly generation: number;
+}
+
+const requestSettingIntents = observable.map<string, RequestSettingIntent>();
+const requestSettingEchoWaiters = new Map<string, () => void>();
+const requestSettingSenders = new Set<string>();
+let requestSettingGeneration = 0;
+
+function shownEveryoneCanRequest(channel: Channel): boolean {
+	const intent = requestSettingIntents.get(channel.id);
+	return intent ? intent.allowed : everyoneCanRequest(channel);
+}
+
+const dropRequestSettingIntent = action(function dropRequestSettingIntent(channelId: string, generation: number) {
+	if (requestSettingIntents.get(channelId)?.generation !== generation) return;
+	requestSettingIntents.delete(channelId);
+});
+
+function stopRequestSettingEchoWait(channelId: string): void {
+	requestSettingEchoWaiters.get(channelId)?.();
+	requestSettingEchoWaiters.delete(channelId);
+}
+
+function awaitRequestSettingEcho(channelId: string, intent: RequestSettingIntent): void {
+	const dispose = when(
+		() => {
+			const channel = Channels.getChannel(channelId);
+			return channel == null || everyoneCanRequest(channel) === intent.allowed;
+		},
+		() => {
+			requestSettingEchoWaiters.delete(channelId);
+			dropRequestSettingIntent(channelId, intent.generation);
+		},
+	);
+	if (requestSettingIntents.get(channelId)?.generation === intent.generation) {
+		requestSettingEchoWaiters.set(channelId, dispose);
 	}
 }
 
-function InviteToSpeakIcon() {
-	return (
-		<span className={styles.inviteIcon} aria-hidden={true} data-flx="voice.stage.stage-requests.invite-to-speak-icon">
-			<MicrophoneIcon size={remFromPx(18)} weight="fill" data-flx="voice.stage.stage-requests.invite-microphone-icon" />
-			<ArrowUpRightIcon
-				size={remFromPx(10)}
-				weight="bold"
-				className={styles.inviteArrow}
-				data-flx="voice.stage.stage-requests.invite-arrow-icon"
-			/>
-		</span>
-	);
+async function sendRequestSetting(channelId: string): Promise<void> {
+	requestSettingSenders.add(channelId);
+	try {
+		for (;;) {
+			const intent = requestSettingIntents.get(channelId);
+			const channel = Channels.getChannel(channelId);
+			if (!intent) return;
+			if (!channel) {
+				dropRequestSettingIntent(channelId, intent.generation);
+				return;
+			}
+			let failure: {error: unknown} | null = null;
+			try {
+				await ChannelCommands.updatePermissionOverwrites(channelId, requestSettingOverwrites(channel, intent.allowed));
+			} catch (error) {
+				failure = {error};
+			}
+			const latest = requestSettingIntents.get(channelId);
+			if (latest && latest.generation !== intent.generation) {
+				if (failure || latest.allowed !== intent.allowed) continue;
+				awaitRequestSettingEcho(channelId, latest);
+				return;
+			}
+			if (failure) {
+				dropRequestSettingIntent(channelId, intent.generation);
+				StageCommands.showStageActionError(failure.error);
+				return;
+			}
+			awaitRequestSettingEcho(channelId, intent);
+			return;
+		}
+	} finally {
+		requestSettingSenders.delete(channelId);
+	}
+}
+
+function setEveryoneCanRequest(channel: Channel, allowed: boolean): void {
+	stopRequestSettingEchoWait(channel.id);
+	const generation = ++requestSettingGeneration;
+	runInAction(() => requestSettingIntents.set(channel.id, {allowed, generation}));
+	if (!requestSettingSenders.has(channel.id)) void sendRequestSetting(channel.id);
 }
 
 const RequestRow = observer(function RequestRow({channel, request}: {channel: Channel; request: StageRequest}) {
@@ -144,14 +214,24 @@ const RequestRow = observer(function RequestRow({channel, request}: {channel: Ch
 	};
 	const member = GuildMembers.getMember(guildId, request.user.id);
 	const topRole = member?.getDisplayRoles()[0] ?? null;
-	const inviteLabel = i18n._(request.invited ? INVITE_SENT_DESCRIPTOR : INVITE_TO_SPEAK_DESCRIPTOR);
-	const dismissLabel = i18n._(DISMISS_REQUEST_DESCRIPTOR);
+	const own = request.user.id === Users.getCurrentUser()?.id;
+	let inviteLabel = i18n._(request.invited ? INVITE_SENT_DESCRIPTOR : INVITE_TO_SPEAK_DESCRIPTOR);
+	if (own && !request.invited) inviteLabel = i18n._(SPEAK_ON_STAGE_DESCRIPTOR);
+	const dismissLabel = i18n._(own && !request.invited ? CANCEL_REQUEST_DESCRIPTOR : DISMISS_REQUEST_DESCRIPTOR);
+	const invite = () =>
+		own
+			? StageCommands.speakOnStage(guildId, channel.id)
+			: StageCommands.bringToStage(guildId, channel.id, request.user.id);
+	const dismiss = () =>
+		own
+			? StageCommands.lowerHand(guildId, channel.id)
+			: StageCommands.moveToAudience(guildId, channel.id, request.user.id);
 	const locked = pending || !armed;
 	return (
 		<li className={styles.row} data-flx="voice.stage.stage-requests.request-row.row">
 			<Avatar
 				user={request.user}
-				size={40}
+				size={32}
 				guildId={guildId || undefined}
 				data-flx="voice.stage.stage-requests.request-row.avatar"
 			/>
@@ -163,10 +243,16 @@ const RequestRow = observer(function RequestRow({channel, request}: {channel: Ch
 				>
 					{NicknameUtils.getNickname(request.user, guildId || undefined, channel.id)}
 				</span>
-				{topRole && (
-					<span className={styles.role} data-flx="voice.stage.stage-requests.request-row.role">
-						{topRole.name}
+				{request.invited ? (
+					<span className={styles.role} data-flx="voice.stage.stage-requests.request-row.invite-sent">
+						{inviteLabel}
 					</span>
+				) : (
+					topRole && (
+						<span className={styles.role} data-flx="voice.stage.stage-requests.request-row.role">
+							{topRole.name}
+						</span>
+					)
 				)}
 			</span>
 			<Tooltip text={inviteLabel} data-flx="voice.stage.stage-requests.request-row.tooltip">
@@ -175,22 +261,26 @@ const RequestRow = observer(function RequestRow({channel, request}: {channel: Ch
 					className={clsx(styles.action, styles.invite)}
 					disabled={locked || request.invited}
 					aria-label={inviteLabel}
-					onClick={() => run(() => StageCommands.bringToStage(guildId, channel.id, request.user.id))}
+					onClick={() => run(invite)}
 					data-flx="voice.stage.stage-requests.request-row.invite.run"
 				>
-					<InviteToSpeakIcon data-flx="voice.stage.stage-requests.request-row.invite-to-speak-icon" />
+					<MicrophoneIcon
+						size={remFromPx(16)}
+						weight="fill"
+						data-flx="voice.stage.stage-requests.request-row.invite-microphone-icon"
+					/>
 				</button>
 			</Tooltip>
 			<Tooltip text={dismissLabel} data-flx="voice.stage.stage-requests.request-row.tooltip--2">
 				<button
 					type="button"
-					className={styles.action}
+					className={clsx(styles.action, styles.dismiss)}
 					disabled={locked}
 					aria-label={dismissLabel}
-					onClick={() => run(() => StageCommands.moveToAudience(guildId, channel.id, request.user.id))}
+					onClick={() => run(dismiss)}
 					data-flx="voice.stage.stage-requests.request-row.dismiss.run"
 				>
-					<XIcon size={remFromPx(18)} weight="bold" data-flx="voice.stage.stage-requests.request-row.x-icon" />
+					<XIcon size={remFromPx(16)} weight="bold" data-flx="voice.stage.stage-requests.request-row.x-icon" />
 				</button>
 			</Tooltip>
 		</li>
@@ -208,29 +298,28 @@ const StageRequestsBody = observer(function StageRequestsBody({channel}: {channe
 						<Switch
 							compact
 							label={i18n._(ALLOW_REQUESTS_DESCRIPTOR)}
-							value={everyoneCanRequest(channel)}
-							onChange={(value) => void setEveryoneCanRequest(channel, value)}
+							value={shownEveryoneCanRequest(channel)}
+							onChange={(value) => setEveryoneCanRequest(channel, value)}
 							data-flx="voice.stage.stage-requests.stage-requests-body.switch"
 						/>
 					</div>
 					<hr className={styles.rule} data-flx="voice.stage.stage-requests.stage-requests-body.rule" />
 				</>
 			)}
-			<h3 className={styles.sectionTitle} data-flx="voice.stage.stage-requests.stage-requests-body.section-title">
-				{i18n._(REQUESTS_TO_SPEAK_DESCRIPTOR)}
-				<span className={styles.count} data-flx="voice.stage.stage-requests.stage-requests-body.count">
-					{requests.length}
-				</span>
-			</h3>
 			{requests.length === 0 ? (
 				<div className={styles.empty} data-flx="voice.stage.stage-requests.stage-requests-body.empty">
-					<HandPalmIcon
-						size={remFromPx(32)}
-						weight="fill"
-						className={styles.emptyIcon}
+					<span
+						className={styles.emptyDisc}
 						aria-hidden={true}
-						data-flx="voice.stage.stage-requests.stage-requests-body.empty-icon"
-					/>
+						data-flx="voice.stage.stage-requests.stage-requests-body.empty-disc"
+					>
+						<HandPalmIcon
+							size={remFromPx(32)}
+							weight="fill"
+							className={styles.emptyIcon}
+							data-flx="voice.stage.stage-requests.stage-requests-body.empty-icon"
+						/>
+					</span>
 					<p className={styles.emptyTitle} data-flx="voice.stage.stage-requests.stage-requests-body.empty-title">
 						{i18n._(NO_REQUESTS_DESCRIPTOR)}
 					</p>
@@ -256,6 +345,7 @@ const StageRequestsBody = observer(function StageRequestsBody({channel}: {channe
 
 export const StageRequestsPanel = observer(function StageRequestsPanel({channel}: {channel: Channel}) {
 	const {i18n} = useLingui();
+	const count = useStageRequests(channel).length;
 	const closeLabel = i18n._(CLOSE_DESCRIPTOR);
 	return (
 		<section
@@ -265,9 +355,21 @@ export const StageRequestsPanel = observer(function StageRequestsPanel({channel}
 		>
 			<header className={styles.panelHeader} data-flx="voice.stage.stage-requests.stage-requests-panel.panel-header">
 				<h2 className={styles.title} data-flx="voice.stage.stage-requests.stage-requests-panel.title">
-					{i18n._(REQUESTS_TO_SPEAK_DESCRIPTOR)}
+					<HandPalmIcon
+						size={remFromPx(20)}
+						weight="fill"
+						className={styles.titleIcon}
+						aria-hidden={true}
+						data-flx="voice.stage.stage-requests.stage-requests-panel.title-icon"
+					/>
+					<span className={styles.titleText} data-flx="voice.stage.stage-requests.stage-requests-panel.title-text">
+						{i18n._(REQUESTS_TO_SPEAK_DESCRIPTOR)}
+					</span>
+					<span className={styles.count} data-flx="voice.stage.stage-requests.stage-requests-panel.count">
+						{count}
+					</span>
 				</h2>
-				<Tooltip text={closeLabel} data-flx="voice.stage.stage-requests.stage-requests-panel.tooltip">
+				<Tooltip text={closeLabel} position="bottom" data-flx="voice.stage.stage-requests.stage-requests-panel.tooltip">
 					<button
 						type="button"
 						className={styles.close}
@@ -306,7 +408,7 @@ export const StageRequestsButton = observer(function StageRequestsButton({
 	const tooltip = mobile ? label : i18n._(open ? HIDE_REQUESTS_DESCRIPTOR : SHOW_REQUESTS_DESCRIPTOR);
 	return (
 		<>
-			<Tooltip text={tooltip} data-flx="voice.stage.stage-requests.stage-requests-button.tooltip">
+			<Tooltip text={tooltip} position="bottom" data-flx="voice.stage.stage-requests.stage-requests-button.tooltip">
 				<button
 					type="button"
 					className={className}

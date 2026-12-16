@@ -3,7 +3,9 @@
 export enum HelpCenterArticleSlug {
 	AttachmentExpiry = 'attachment-expiry',
 	ChangeDateOfBirth = 'change-date-of-birth',
+	Favorites = 'favorites',
+	MatureContent = 'mature-content',
 	TranslateFluxer = 'translate-fluxer',
-	UnlockMatureContent = 'unlock-mature-content',
+	VerificationAndExplore = 'verification-and-explore',
 	WhyDateOfBirth = 'why-date-of-birth',
 }

@@ -327,6 +327,9 @@ describe('runtimeSnapshotFromDiscovery', () => {
 			anonymous_rollout_basis_points: 2500,
 			rollout_salt: 'domain-migration-v1',
 			standalone_forwarding: true,
+			moved_web_origins: [{source: 'https://old.example', target: 'https://new.example'}],
+			passkey_migration_rp_id: 'new.example',
+			passkey_legacy_rp_id: 'old.example',
 		};
 		const snapshot = runtimeSnapshotFromDiscovery(
 			parseInstanceDiscoveryDocument(discoveryDocument('m.test', {domain_migration: domainMigration})),

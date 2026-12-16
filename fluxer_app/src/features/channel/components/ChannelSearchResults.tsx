@@ -76,7 +76,6 @@ import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {MessagePreviewContext} from '@fluxer/constants/src/ChannelConstants';
 import {MAX_MESSAGES_PER_CHANNEL} from '@fluxer/constants/src/LimitConstants';
-import type {MessageId} from '@fluxer/schema/src/branded/WireIds';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
@@ -105,7 +104,6 @@ export const ChannelSearchResults = observer(
 		const currentSearchSegments = useRef(searchSegments);
 		const channelId = useRef(channel.id);
 		const channelGuildId = useRef(channel.guildId ?? null);
-		const channelIsMatureContent = useRef(channel.isMature());
 		const lastSearchAttempt = useRef<{
 			query: string;
 			segments: Array<SearchSegment>;
@@ -140,7 +138,7 @@ export const ChannelSearchResults = observer(
 		const successResults = successMachineState?.results ?? EMPTY_SEARCH_MESSAGES;
 		const successChannels = successMachineState?.channels ?? EMPTY_SEARCH_CHANNELS;
 		const {
-			spammerOverrideVersion,
+			collapsedGroupVersion,
 			searchChannelsById,
 			resultGroups,
 			collapsedMessageVisibility,
@@ -479,14 +477,12 @@ export const ChannelSearchResults = observer(
 					const ensuredResult = await ensureSearchChannelReady(targetChannel);
 					ensuredChannel = ensuredResult.channel;
 					insertedTemporarily = ensuredResult.insertedTemporarily;
-					await MessageCommands.fetchMessages(
-						ensuredChannel.id,
-						null,
-						null,
-						MAX_MESSAGES_PER_CHANNEL,
-						{messageId: message.id as MessageId, flash: true},
-						{throwOnError: true},
-					);
+					await MessageCommands.jumpToMessage({
+						channelId: ensuredChannel.id,
+						messageId: message.id,
+						flash: true,
+						throwOnError: true,
+					});
 					navigateToSearchMessage(ensuredChannel, message.id);
 					focusMessageAfterJump(ensuredChannel.id, message.id);
 				} catch {
@@ -646,7 +642,7 @@ export const ChannelSearchResults = observer(
 														messageActionsClassName={styles.actionButtons}
 														renderMessageActions={renderMessageActions}
 														renderMessageWrapper={renderMessageWrapper}
-														spammerOverrideVersion={spammerOverrideVersion}
+														collapsedGroupVersion={collapsedGroupVersion}
 														renderMessage={(message) => (
 															<div
 																className={styles.messageItem}
@@ -726,7 +722,7 @@ export const ChannelSearchResults = observer(
 			searchChannelsById,
 			revealedGroupKeys,
 			handleCollapsedGroupRevealChange,
-			spammerOverrideVersion,
+			collapsedGroupVersion,
 			i18n,
 		]);
 		useEffect(() => {
@@ -788,9 +784,8 @@ export const ChannelSearchResults = observer(
 				currentChannelId.current = channel.id;
 				channelId.current = channel.id;
 				channelGuildId.current = channel.guildId ?? null;
-				channelIsMatureContent.current = channel.isMature();
 			}
-		}, [channel.id, channel.guildId, channel.isMature, stopPolling]);
+		}, [channel.id, channel.guildId, stopPolling]);
 		useEffect(() => {
 			if (machineState.status !== 'indexing') {
 				stopPolling();

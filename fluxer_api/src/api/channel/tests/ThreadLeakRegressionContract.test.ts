@@ -2,7 +2,7 @@
 
 // echowire: port of the September thread visibility contract test. The api and the gateway each decide
 // who may see a thread, in TypeScript and in Erlang. Upstream now runs both through one shared table,
-// packages/constants/src/ThreadPermissionCases.json (guild_thread_permissions.erl reads it directly), so the
+// fluxer_common/js/fluxer-constants/src/ThreadPermissionCases.json (guild_thread_permissions.erl reads it directly), so the
 // old byte-identical-copies check is gone. This test keeps the other half: the cases that stop a private
 // thread from leaking must exist in that table.
 
@@ -11,7 +11,7 @@ import {join} from 'node:path';
 import {describe, expect, it} from 'vitest';
 
 const REPO_ROOT = join(import.meta.dirname, '../../../../..');
-const API_SIDE = join(REPO_ROOT, 'packages/constants/src/ThreadPermissionCases.json');
+const API_SIDE = join(REPO_ROOT, 'fluxer_common/js/fluxer-constants/src/ThreadPermissionCases.json');
 
 interface Case {
 	name: string;

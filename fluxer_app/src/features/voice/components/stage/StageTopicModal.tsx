@@ -4,20 +4,23 @@ import * as Modal from '@app/features/app/components/dialogs/Modal';
 import {useFormSubmit} from '@app/features/app/hooks/useFormSubmit';
 import Authentication from '@app/features/auth/state/Authentication';
 import type {Channel} from '@app/features/channel/models/Channel';
-import Guilds from '@app/features/guild/state/Guilds';
 import {CANCEL_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import * as PermissionUtils from '@app/features/permissions/utils/PermissionUtils';
-import AppStorage from '@app/features/platform/state/PersistentStorage';
+import AppStorage, {subscribeAppStorageScope} from '@app/features/platform/state/PersistentStorage';
 import {Button} from '@app/features/ui/button/Button';
+import {Checkbox} from '@app/features/ui/checkbox/Checkbox';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import {Form} from '@app/features/ui/components/form/Form';
 import {Input} from '@app/features/ui/components/form/FormInput';
-import {Switch} from '@app/features/ui/components/form/FormSwitch';
+import ModalState from '@app/features/ui/state/Modal';
 import * as StageCommands from '@app/features/voice/commands/StageCommands';
+import {StageBadgeArt} from '@app/features/voice/components/stage/StageBadgeArt';
+import tokens from '@app/features/voice/components/stage/StageTokens.module.css';
 import styles from '@app/features/voice/components/stage/StageTopicModal.module.css';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import StageChannels from '@app/features/voice/state/StageChannels';
+import StageStartDraft from '@app/features/voice/state/StageStartDraft';
 import {
 	DISCONNECT_AND_END_DESCRIPTOR,
 	EDIT_TOPIC_DESCRIPTOR,
@@ -37,15 +40,15 @@ import {
 	STAGE_TOPIC_REQUIRED_DESCRIPTOR,
 	STAGE_TOPIC_TOO_LONG_DESCRIPTOR,
 	START_STAGE_DESCRIPTOR,
+	START_STAGE_SUBTITLE_DESCRIPTOR,
+	START_STAGE_TITLE_DESCRIPTOR,
 } from '@app/features/voice/utils/StageMessageDescriptors';
-import {
-	canEndStageForEveryone,
-	canMentionEveryoneInStage,
-	canModerateStage,
-	isStageSpeakerState,
-} from '@app/features/voice/utils/StageUtils';
+import {canMentionEveryoneInStage, canModerateStage, isStageSpeakerState} from '@app/features/voice/utils/StageUtils';
 import {isStageModerator, STAGE_LIMITS} from '@fluxer/constants/src/StageConstants';
 import {useLingui} from '@lingui/react/macro';
+import {BroadcastIcon} from '@phosphor-icons/react';
+import {clsx} from 'clsx';
+import {reaction} from 'mobx';
 import {observer} from 'mobx-react-lite';
 import {useState} from 'react';
 import {Controller, useForm} from 'react-hook-form';
@@ -55,30 +58,16 @@ interface StageTopicFormInputs {
 	notifyEveryone: boolean;
 }
 
-function topicFromChannel(text: string | null | undefined): string {
-	let topic = '';
-	for (const character of (text ?? '').replace(/\s+/g, ' ').trim()) {
-		if (topic.length + character.length > STAGE_LIMITS.TOPIC_MAX) break;
-		topic += character;
+const RETIRED_KEY_PREFIXES = ['StageLastTopic:', 'StageNotifyEveryone:'];
+
+function forgetRetiredKeys(): void {
+	for (const key of AppStorage.keys()) {
+		if (RETIRED_KEY_PREFIXES.some((prefix) => key.startsWith(prefix))) AppStorage.removeItem(key);
 	}
-	return topic.trim();
 }
 
-const NOTIFY_DEFAULT_MAX_MEMBERS = 50_000;
-
-function defaultNotifyEveryone(channel: Channel): boolean {
-	const saved = AppStorage.getItem(notifyKey(channel.id));
-	if (saved !== null) return saved === 'true';
-	return (Guilds.getGuild(channel.guildId ?? '')?.memberCount ?? 0) <= NOTIFY_DEFAULT_MAX_MEMBERS;
-}
-
-function notifyKey(channelId: string): string {
-	return `StageNotifyEveryone:${channelId}`;
-}
-
-function lastTopicKey(channelId: string): string {
-	return `StageLastTopic:${channelId}`;
-}
+forgetRetiredKeys();
+subscribeAppStorageScope(forgetRetiredKeys);
 
 interface StageTopicModalProps {
 	channel: Channel;
@@ -90,36 +79,55 @@ const StageTopicModal = observer(function StageTopicModal({channel, mode}: Stage
 	const currentTopic = StageChannels.getInstance(channel.id)?.topic ?? '';
 	const form = useForm<StageTopicFormInputs>({
 		defaultValues: {
-			topic:
-				mode === 'edit'
-					? currentTopic
-					: topicFromChannel(AppStorage.getItem(lastTopicKey(channel.id)) ?? channel.topic),
-			notifyEveryone: defaultNotifyEveryone(channel),
+			topic: mode === 'edit' ? currentTopic : '',
+			notifyEveryone: false,
 		},
 	});
 	const canNotify = mode === 'start' && canMentionEveryoneInStage(channel);
 	const onSubmit = async (data: StageTopicFormInputs) => {
 		const topic = data.topic.trim();
-		AppStorage.setItem(lastTopicKey(channel.id), topic);
 		if (mode === 'start') {
-			if (canNotify) AppStorage.setItem(notifyKey(channel.id), String(data.notifyEveryone));
-			await StageCommands.startStage(channel.id, {
-				topic,
-				sendStartNotification: canNotify && data.notifyEveryone,
-			});
+			const options = {topic, sendStartNotification: canNotify && data.notifyEveryone};
+			if (StageStartDraft.isDrafting(channel.id) && channel.guildId) {
+				await StageCommands.startStageFromDraft(channel.guildId, channel.id, options);
+			} else {
+				await StageCommands.startStage(channel.id, options);
+			}
 		} else {
 			await StageCommands.updateStageTopic(channel.id, topic);
 		}
 		ModalCommands.pop();
 	};
 	const {handleSubmit} = useFormSubmit({form, onSubmit, defaultErrorField: 'topic'});
-	const title = i18n._(mode === 'start' ? START_STAGE_DESCRIPTOR : EDIT_TOPIC_DESCRIPTOR);
-	const topicLength = form.watch('topic').length;
+	const starting = mode === 'start';
+	const topic = form.watch('topic');
+	const topicLength = topic.trim().length;
+	const hasTopic = topic.trim().length >= STAGE_LIMITS.TOPIC_MIN;
+	const title = i18n._(starting ? START_STAGE_TITLE_DESCRIPTOR : EDIT_TOPIC_DESCRIPTOR);
 	return (
 		<Modal.Root size="small" centered data-flx="voice.stage-topic-modal.modal-root">
 			<Form form={form} onSubmit={handleSubmit} data-flx="voice.stage-topic-modal.form.submit">
-				<Modal.Header title={title} data-flx="voice.stage-topic-modal.modal-header" />
-				<Modal.Content contentClassName={styles.content} data-flx="voice.stage-topic-modal.modal-content">
+				{starting ? (
+					<>
+						<Modal.ScreenReaderLabel text={title} data-flx="voice.stage-topic-modal.screen-reader-label" />
+						<Modal.InsetCloseButton onClick={ModalCommands.pop} data-flx="voice.stage-topic-modal.close" />
+						<StageBadgeArt icon={BroadcastIcon} data-flx="voice.stage-topic-modal.badge-art" />
+						<div className={styles.intro} data-flx="voice.stage-topic-modal.intro">
+							<h2 className={styles.title} data-flx="voice.stage-topic-modal.title">
+								{title}
+							</h2>
+							<p className={styles.subtitle} data-flx="voice.stage-topic-modal.subtitle">
+								{i18n._(START_STAGE_SUBTITLE_DESCRIPTOR)}
+							</p>
+						</div>
+					</>
+				) : (
+					<Modal.Header title={title} data-flx="voice.stage-topic-modal.modal-header" />
+				)}
+				<Modal.Content
+					contentClassName={clsx(styles.content, starting && styles.contentStart)}
+					data-flx="voice.stage-topic-modal.modal-content"
+				>
 					<Input
 						data-flx="voice.stage-topic-modal.input.topic"
 						{...form.register('topic', {
@@ -152,13 +160,20 @@ const StageTopicModal = observer(function StageTopicModal({channel, mode}: Stage
 							name="notifyEveryone"
 							control={form.control}
 							render={({field}) => (
-								<Switch
-									label={i18n._(NOTIFY_EVERYONE_DESCRIPTOR)}
-									description={i18n._(NOTIFY_EVERYONE_DESCRIPTION_DESCRIPTOR)}
-									value={field.value}
+								<Checkbox
+									checked={field.value}
 									onChange={field.onChange}
-									data-flx="voice.stage-topic-modal.switch.notify-everyone"
-								/>
+									data-flx="voice.stage-topic-modal.checkbox.notify-everyone"
+								>
+									<span className={styles.notify} data-flx="voice.stage-topic-modal.notify">
+										<span className={styles.notifyLabel} data-flx="voice.stage-topic-modal.notify-label">
+											{i18n._(NOTIFY_EVERYONE_DESCRIPTOR)}
+										</span>
+										<span className={styles.notifyDescription} data-flx="voice.stage-topic-modal.notify-description">
+											{i18n._(NOTIFY_EVERYONE_DESCRIPTION_DESCRIPTOR)}
+										</span>
+									</span>
+								</Checkbox>
 							)}
 							data-flx="voice.stage.stage-topic-modal.controller"
 						/>
@@ -170,10 +185,12 @@ const StageTopicModal = observer(function StageTopicModal({channel, mode}: Stage
 					</Button>
 					<Button
 						type="submit"
+						className={tokens.liveAction}
+						disabled={!hasTopic}
 						submitting={form.formState.isSubmitting}
 						data-flx="voice.stage-topic-modal.button.submit"
 					>
-						{i18n._(mode === 'start' ? START_STAGE_DESCRIPTOR : SAVE_TOPIC_DESCRIPTOR)}
+						{i18n._(starting ? START_STAGE_DESCRIPTOR : SAVE_TOPIC_DESCRIPTOR)}
 					</Button>
 				</Modal.Footer>
 			</Form>
@@ -190,6 +207,31 @@ export function openStageTopicModal(channel: Channel, mode: 'start' | 'edit'): v
 				data-flx="voice.stage.stage-topic-modal.open-stage-topic-modal.stage-topic-modal"
 			/>
 		)),
+	);
+}
+
+export function openStartStageDraft(channel: Channel): void {
+	const guildId = channel.guildId;
+	if (!guildId || StageStartDraft.isDrafting(channel.id)) return;
+	const key = `stage-start-draft:${channel.id}`;
+	StageCommands.beginStartDraft(guildId, channel.id);
+	ModalCommands.pushWithKey(
+		modal(() => (
+			<StageTopicModal
+				channel={channel}
+				mode="start"
+				data-flx="voice.stage.stage-topic-modal.open-start-stage-draft.stage-topic-modal"
+			/>
+		)),
+		key,
+	);
+	const dispose = reaction(
+		() => ModalState.hasModal(key),
+		(open) => {
+			if (open) return;
+			dispose();
+			void StageCommands.cancelStartDraft(channel.id);
+		},
 	);
 }
 
@@ -210,7 +252,7 @@ const EndStageConfirm = observer(function EndStageConfirm({channel}: {channel: C
 	const end = async () => {
 		setSubmitting(true);
 		try {
-			await StageCommands.endStage(channel.id, {disconnectAll: canEndStageForEveryone(channel)});
+			await StageCommands.endStage(channel.id, {disconnectAll: canModerateStage(channel)});
 			ModalCommands.pop();
 		} catch (error) {
 			StageCommands.showStageActionError(error);
@@ -232,9 +274,7 @@ const EndStageConfirm = observer(function EndStageConfirm({channel}: {channel: C
 				<Modal.ContentLayout data-flx="voice.stage.stage-topic-modal.end-stage-confirm.modal-content-layout">
 					<Modal.Description data-flx="voice.stage.stage-topic-modal.end-stage-confirm.modal-description">
 						{i18n._(
-							canEndStageForEveryone(channel)
-								? END_STAGE_CONFIRM_DISCONNECT_DESCRIPTOR
-								: END_STAGE_CONFIRM_STAY_DESCRIPTOR,
+							canModerateStage(channel) ? END_STAGE_CONFIRM_DISCONNECT_DESCRIPTOR : END_STAGE_CONFIRM_STAY_DESCRIPTOR,
 						)}
 					</Modal.Description>
 				</Modal.ContentLayout>
@@ -308,7 +348,7 @@ const LastModeratorLeaveConfirm = observer(function LastModeratorLeaveConfirm({
 	const leaveAndEnd = async () => {
 		setSubmitting(true);
 		try {
-			await StageCommands.endStage(channel.id, {disconnectAll: canEndStageForEveryone(channel)});
+			await StageCommands.endStage(channel.id, {disconnectAll: canModerateStage(channel)});
 			ModalCommands.pop();
 			await leave();
 		} catch (error) {

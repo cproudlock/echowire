@@ -6,6 +6,7 @@ import Channels from '@app/features/channel/state/Channels';
 import type {Guild} from '@app/features/guild/models/Guild';
 import Guilds from '@app/features/guild/state/Guilds';
 import * as CodeLinkUtils from '@app/features/messaging/utils/CodeLinkUtils';
+import type {MarkdownLinkRef} from '@app/features/messaging/utils/markdown/MarkdownRefs';
 import SelectedChannel from '@app/features/navigation/state/SelectedChannel';
 import Permission from '@app/features/permissions/state/Permission';
 import {isSyncExcludedChannelId} from '@app/features/threads/utils/SyncedPreferenceGuard';
@@ -15,25 +16,16 @@ import {
 	isGuildVoiceLikeChannelType,
 	Permissions,
 } from '@fluxer/constants/src/ChannelConstants';
+import {OFFICIAL_LINK_ALIASES} from '@fluxer/instance_bootstrap/src/OfficialInstance';
 import {compareChannelOrdering} from '@fluxer/schema/src/domains/channel/GuildChannelOrdering';
 
-const OFFICIAL_INVITE_URL_BASES = Object.freeze([
-	'https://fluxer.app/invite',
-	'https://canary.fluxer.app/invite',
-	'https://web.fluxer.app/invite',
-	'https://web.canary.fluxer.app/invite',
-	'https://fluxer.com/invite',
-	'https://canary.fluxer.com/invite',
-	'https://fluxer.gg',
-	'https://fluxer.gg/invite',
-]);
 const INVITE_CONFIG: CodeLinkUtils.CodeLinkConfig = {
 	path: 'invite',
 	get urlBases() {
 		if (RuntimeConfig.isSelfHosted()) {
-			return [RuntimeConfig.inviteUrlBase];
+			return [RuntimeConfig.inviteUrlBase, ...RuntimeConfig.movedWebAppHosts.map((host) => `${host}/invite`)];
 		}
-		return [RuntimeConfig.inviteUrlBase, ...OFFICIAL_INVITE_URL_BASES];
+		return [RuntimeConfig.inviteUrlBase, ...OFFICIAL_LINK_ALIASES.invite];
 	},
 };
 const isLayoutTextChannel = (channel: Channel): boolean =>
@@ -46,8 +38,12 @@ function getChannelsInChannelListGroupOrder(channels: ReadonlyArray<Channel>): A
 	return [...channels.filter(isLayoutTextChannel), ...channels.filter(isLayoutVoiceChannel)];
 }
 
-export function findInvites(content: string | null): Array<string> {
-	return CodeLinkUtils.findCodes(content, INVITE_CONFIG);
+export function inviteLinkBases(): ReadonlyArray<string> {
+	return CodeLinkUtils.codeLinkBases(INVITE_CONFIG);
+}
+
+export function findInvites(links: ReadonlyArray<MarkdownLinkRef>): Array<string> {
+	return CodeLinkUtils.findCodes(links, INVITE_CONFIG);
 }
 
 export function findInvite(content: string | null): string | null {
@@ -58,8 +54,8 @@ export function findInviteUrl(url: string | null): string | null {
 	return CodeLinkUtils.findCodeAtUrlStart(url, INVITE_CONFIG);
 }
 
-export function findSpoileredInvites(content: string | null): Array<CodeLinkUtils.CodeLinkMatch> {
-	return CodeLinkUtils.findSpoileredCodeMatches(content, INVITE_CONFIG);
+export function findSpoileredInvites(links: ReadonlyArray<MarkdownLinkRef>): Array<CodeLinkUtils.CodeLinkMatch> {
+	return CodeLinkUtils.findSpoileredCodeMatches(links, INVITE_CONFIG);
 }
 
 function getChannelsInChannelListOrder(channels: ReadonlyArray<Channel>): Array<Channel> {

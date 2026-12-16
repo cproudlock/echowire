@@ -35,6 +35,8 @@ import upload1600Webp from '@app/media/images/plutonium/feature-perk-upload-1600
 import crownAvif from '@app/media/images/plutonium/plutonium-crown.avif';
 import crownWebp from '@app/media/images/plutonium/plutonium-crown.webp';
 import stickerFeelThat from '@app/media/images/plutonium/sticker-feel-that.webp';
+import founderAvatar1x from '@app/media/images/premium/founder-hampus-kraft-48w.webp';
+import founderAvatar2x from '@app/media/images/premium/founder-hampus-kraft-96w.webp';
 import plutoniumAtomAvif from '@app/media/images/premium/plutonium-atom.avif';
 import plutoniumAtomWebp from '@app/media/images/premium/plutonium-atom.webp';
 import plutoniumAtomAvif2x from '@app/media/images/premium/plutonium-atom-960w.avif';
@@ -71,6 +73,12 @@ const PREMIUM_CROWN_ART: HeroArt = {
 export function heroArtFor(selfHosted: boolean): HeroArt {
 	return selfHosted ? PREMIUM_CROWN_ART : PLUTONIUM_ATOM_ART;
 }
+
+export const FOUNDER_AVATAR = {
+	src: founderAvatar1x,
+	srcSet: densitySrcSet(founderAvatar1x, founderAvatar2x),
+	size: 48,
+};
 
 export const AVATAR_LSF = avatarLsf;
 export const BANNER_LSF = bannerLsf;

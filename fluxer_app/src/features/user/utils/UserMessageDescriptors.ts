@@ -309,11 +309,6 @@ export const SHOW_FOCUS_RING_ON_CHAT_TEXTAREA_DESCRIPTOR = msg({
 	comment: 'Settings search entry label. Names the settings search entry in the settings UI.',
 });
 
-export const ESCAPE_KEY_EXITS_KEYBOARD_MODE_DESCRIPTOR = msg({
-	message: 'Escape key exits keyboard mode',
-	comment: 'Settings search entry label. Names the settings search entry in the settings UI.',
-});
-
 export const SHOW_CONTEXT_MENU_SHORTCUTS_DESCRIPTOR = msg({
 	message: 'Show context menu keybinds',
 	comment: 'Settings search entry label. Names the settings search entry in the settings UI.',
@@ -375,7 +370,7 @@ export const CONFIRM_BEFORE_JOINING_VOICE_CHANNELS_DESCRIPTOR = msg({
 });
 
 export const AUTOMATICALLY_SEND_GIFS_WHEN_SELECTED_DESCRIPTOR = msg({
-	message: 'Automatically send GIFs when selected',
+	message: 'Automatically send GIFs and favorites when selected',
 	comment: 'Settings search entry label. Names the settings search entry in the settings UI.',
 });
 

@@ -13,8 +13,10 @@ import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
 import {createNamedLoadableComponent} from '@app/features/platform/components/loadable/LoadableComponent';
 import {useLocation} from '@app/features/platform/components/router/RouterReact';
 import {StatusAwareAvatar} from '@app/features/ui/components/StatusAwareAvatar';
+import {useClearedOnInput} from '@app/features/ui/hooks/useLayoutHeldUntilInput';
 import type {User} from '@app/features/user/models/User';
 import {useConnectedVoiceSession} from '@app/features/voice/hooks/useConnectedVoiceSession';
+import StageChannels from '@app/features/voice/state/StageChannels';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {BellIcon, HouseIcon} from '@phosphor-icons/react';
@@ -35,9 +37,10 @@ const DirectCallLobbyBottomSheet = createNamedLoadableComponent<Record<string, u
 
 interface MobileBottomNavProps {
 	currentUser: User;
+	inert: boolean;
 }
 
-export const MobileBottomNav = observer(({currentUser}: MobileBottomNavProps) => {
+export const MobileBottomNav = observer(({currentUser, inert}: MobileBottomNavProps) => {
 	const {i18n} = useLingui();
 	const location = useLocation();
 	const lastChannelRef = useRef<{guildId: string | null; channelId: string | null} | null>(null);
@@ -47,6 +50,18 @@ export const MobileBottomNav = observer(({currentUser}: MobileBottomNavProps) =>
 	const isNotificationsActive = location.pathname === Routes.NOTIFICATIONS;
 	const isYouActive = location.pathname === Routes.YOU;
 	const {channel: voiceChannel, guild: voiceGuild, isConnected: isConnectedToVoice} = useConnectedVoiceSession();
+	const lastStageRef = useRef<string | null>(null);
+	const [endedStageHeld, setEndedStageHeld] = useState(false);
+	if (isConnectedToVoice) {
+		lastStageRef.current = voiceChannel?.isStage() ? voiceChannel.id : null;
+		if (endedStageHeld) setEndedStageHeld(false);
+	} else if (lastStageRef.current) {
+		const endedChannelId = lastStageRef.current;
+		lastStageRef.current = null;
+		if (StageChannels.hasEnded(endedChannelId)) setEndedStageHeld(true);
+	}
+	useClearedOnInput(endedStageHeld, () => setEndedStageHeld(false));
+	const showVoiceButton = isConnectedToVoice || endedStageHeld;
 	const isDirectCallChannel = Boolean(
 		voiceChannel && (voiceChannel.type === ChannelTypes.DM || voiceChannel.type === ChannelTypes.GROUP_DM),
 	);
@@ -92,6 +107,7 @@ export const MobileBottomNav = observer(({currentUser}: MobileBottomNavProps) =>
 		<>
 			<nav
 				className={styles.container}
+				inert={inert}
 				aria-label={i18n._(PRIMARY_NAVIGATION_LANDMARK_DESCRIPTOR)}
 				data-flx="app.mobile-bottom-nav.container"
 			>
@@ -107,15 +123,16 @@ export const MobileBottomNav = observer(({currentUser}: MobileBottomNavProps) =>
 						<Trans>Home</Trans>
 					</span>
 				</button>
-				{isConnectedToVoice && (
+				{showVoiceButton && (
 					<button
 						type="button"
-						onClick={handleVoiceIndicatorPress}
+						onClick={isConnectedToVoice ? handleVoiceIndicatorPress : undefined}
+						aria-disabled={isConnectedToVoice ? undefined : true}
 						className={clsx(styles.navButton, styles.voiceButton)}
 						aria-pressed={voiceLobbyOpen}
 						data-flx="app.mobile-bottom-nav.nav-button.voice-indicator-press"
 					>
-						{voiceChannel?.isStage() ? (
+						{voiceChannel?.isStage() || endedStageHeld ? (
 							<ChannelIcon
 								channel={{type: ChannelTypes.GUILD_STAGE_VOICE}}
 								className={styles.icon}
@@ -129,7 +146,7 @@ export const MobileBottomNav = observer(({currentUser}: MobileBottomNavProps) =>
 							/>
 						)}
 						<span className={styles.label} data-flx="app.mobile-bottom-nav.label--2">
-							{voiceChannel?.isStage() ? <Trans>Stage</Trans> : <Trans>Voice</Trans>}
+							{voiceChannel?.isStage() || endedStageHeld ? <Trans>Stage</Trans> : <Trans>Voice</Trans>}
 						</span>
 					</button>
 				)}

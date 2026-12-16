@@ -22,6 +22,7 @@ import {Db, type DbOp} from '@app/api/database/CassandraTypes';
 import type {PermissionOverwrite} from '@app/api/database/types/ChannelTypes';
 import type {GuildRow} from '@app/api/database/types/GuildTypes';
 import {isTainted} from '@app/api/experiment/ChannelThreadsGate';
+import {selfAssignableRolesActive} from '@app/api/experiment/SelfAssignableRolesGate';
 import {mapGuildToGuildResponse, mapGuildToPartialResponse} from '@app/api/guild/GuildModel';
 import type {GuildDiscoveryRepository} from '@app/api/guild/repositories/GuildDiscoveryRepository';
 import type {GuildRepository} from '@app/api/guild/repositories/GuildRepository';
@@ -33,9 +34,9 @@ import {
 } from '@app/api/guild/services/data/TemplateChannelImport';
 import {memberEndsInvitePause} from '@app/api/guild/services/GuildInvitePauseApplier';
 import {enqueuePruneGuildVisits, onGuildVisitSettingsChanged} from '@app/api/guild/visits/GuildVisitLifecycle';
-import {emitGuildCreated, emitGuildFeaturesChanged} from '@app/api/infrastructure/activity/GuildEvents';
 import {contentModerationService} from '@app/api/infrastructure/ContentModerationService';
 import type {EntityAssetService, PreparedAssetUpload} from '@app/api/infrastructure/EntityAssetService';
+import {emitGuildCreated, emitGuildUpdated} from '@app/api/infrastructure/events/DomainEvents';
 import type {IGatewayService} from '@app/api/infrastructure/IGatewayService';
 import type {ISnowflakeService} from '@app/api/infrastructure/ISnowflakeService';
 import type {InviteRepository} from '@app/api/invite/InviteRepository';
@@ -56,7 +57,6 @@ import {
 	voiceLikeChannelConnectionLimit,
 	voiceLikeChannelUserLimit,
 } from '@app/api/stage/StageChannelFields';
-import {guildHasStageChannels} from '@app/api/stage/StageChannelsGate';
 import {
 	Channels,
 	ChannelsByGuild,
@@ -107,6 +107,7 @@ import {MissingPermissionsError} from '@fluxer/errors/src/domains/core/MissingPe
 import {BotsCannotCreateGuildsError} from '@fluxer/errors/src/domains/guild/BotsCannotCreateGuildsError';
 import {GuildTemplateInvalidError} from '@fluxer/errors/src/domains/guild/GuildTemplateInvalidError';
 import {MaxGuildsError} from '@fluxer/errors/src/domains/guild/MaxGuildsError';
+import {SelfAssignableRolesUnavailableError} from '@fluxer/errors/src/domains/guild/SelfAssignableRolesUnavailableError';
 import {UnknownGuildError} from '@fluxer/errors/src/domains/guild/UnknownGuildError';
 import {DEFAULT_STOCK_LIMITS} from '@fluxer/limits/src/LimitDefaults';
 import type {GuildCreateRequest, GuildUpdateRequest} from '@fluxer/schema/src/domains/guild/GuildRequestSchemas';
@@ -172,6 +173,7 @@ const USER_TOGGLEABLE_GUILD_FEATURES: ReadonlySet<string> = new Set([
 	GuildFeatures.HIDE_OWNER_CROWN,
 	GuildFeatures.VISITS_ENABLED,
 	GuildFeatures.MEMBER_DMS_DISABLED,
+	GuildFeatures.SELF_ASSIGNABLE_ROLES_ENABLED,
 ]);
 const SUPPORTED_SYSTEM_CHANNEL_FLAGS = SystemChannelFlags.SUPPRESS_JOIN_NOTIFICATIONS;
 const GUILD_SETTINGS_AUDIT_KEYS: ReadonlySet<string> = new Set([
@@ -435,6 +437,7 @@ export class GuildOperationsService {
 			message_history_cutoff: null,
 			invites_paused_until: null,
 			planned_join_waves_until: null,
+			self_assignable_role_sections: null,
 			version: 1,
 		};
 		batch.addPrepared(Guilds.insert(guildData));
@@ -467,7 +470,7 @@ export class GuildOperationsService {
 		await batch.execute();
 		await this.channelRepository.threads.ensureGuildMarker(guildId, {permsSeededAt: new Date()});
 		const guild = new Guild(guildData);
-		await emitGuildCreated(guild);
+		emitGuildCreated(guild);
 		await this.gatewayService.startGuild(guildId);
 		await this.gatewayService.joinGuild({userId: user.id, guildId});
 		if (!user.isBot) {
@@ -551,6 +554,18 @@ export class GuildOperationsService {
 			}
 		}
 		const updatedFeatures = this.computeUpdatedFeatures(previousFeatures, data.features);
+		if (
+			previousFeatures.has(GuildFeatures.SELF_ASSIGNABLE_ROLES_ENABLED) !==
+			updatedFeatures.has(GuildFeatures.SELF_ASSIGNABLE_ROLES_ENABLED)
+		) {
+			await checkPermission(Permissions.MANAGE_ROLES);
+			if (
+				updatedFeatures.has(GuildFeatures.SELF_ASSIGNABLE_ROLES_ENABLED) &&
+				!(await selfAssignableRolesActive(await this.userRepository.findUniqueAssert(userId), previousFeatures))
+			) {
+				throw new SelfAssignableRolesUnavailableError();
+			}
+		}
 		const endsInvitePause = memberEndsInvitePause(currentGuild, updatedFeatures);
 		if (endsInvitePause) {
 			updatedFeatures.delete(GuildFeatures.RAID_DETECTED);
@@ -687,12 +702,7 @@ export class GuildOperationsService {
 		}
 		await this.helpers.dispatchGuildUpdate(updatedGuild);
 		if (featuresChanged) {
-			await emitGuildFeaturesChanged({
-				previous: currentGuild,
-				updated: updatedGuild,
-				actorId: userId,
-				source: 'member',
-			});
+			emitGuildUpdated({previous: currentGuild, updated: updatedGuild, actorId: userId});
 		}
 		if (updatedGuild !== currentGuild) {
 			await onGuildVisitSettingsChanged({guildId, before: currentGuild, after: updatedGuild});
@@ -988,6 +998,7 @@ export class GuildOperationsService {
 					voice_connection_limit: bitrate !== null ? VOICE_CHANNEL_CONNECTION_LIMIT_DEFAULT : null,
 					rtc_region: null,
 					rtc_p2p: null,
+					moderators_see_anonymous_votes: null,
 					last_message_id: null,
 					last_pin_timestamp: null,
 					permission_overwrites: null,
@@ -1095,7 +1106,7 @@ export class GuildOperationsService {
 				throw new GuildTemplateInvalidError();
 			}
 			seenChannelKeys.add(channelKey);
-			const fluxerType = mapOtherPlatformTemplateChannelType(channel.type, guildHasStageChannels([]));
+			const fluxerType = mapOtherPlatformTemplateChannelType(channel.type);
 			if (fluxerType == null) {
 				skippedOtherPlatformChannelTypes.add(channel.type);
 				continue;
@@ -1221,6 +1232,7 @@ export class GuildOperationsService {
 					voice_connection_limit: voiceLikeChannelConnectionLimit(fluxerType, channel.voice_connection_limit),
 					rtc_region: null,
 					rtc_p2p: null,
+					moderators_see_anonymous_votes: null,
 					last_message_id: null,
 					last_pin_timestamp: null,
 					permission_overwrites: permissionOverwrites,
@@ -1286,6 +1298,7 @@ export class GuildOperationsService {
 					voice_connection_limit: null,
 					rtc_region: null,
 					rtc_p2p: null,
+					moderators_see_anonymous_votes: null,
 					last_message_id: null,
 					last_pin_timestamp: null,
 					permission_overwrites: null,

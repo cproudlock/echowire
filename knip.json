@@ -41,12 +41,10 @@
 		"fluxer_api": {
 			"entry": ["scripts/MigrateForkThreads.ts"],
 			"ignoreDependencies": [
+				"@messageformat/core",
 				"@messageformat/parser",
-				"@pdf-lib/fontkit",
 				"@vvo/tzdb",
-				"bidi-js",
 				"emoji-regex",
-				"harfbuzzjs",
 				"maxmind",
 				"nodemailer",
 				"pg",
@@ -58,8 +56,6 @@
 		},
 		"fluxer_app": {
 			"entry": [
-				"lingui.config.js",
-				"scripts/build-sw.mjs",
 				"scripts/Generate*.ts",
 				"scripts/build/**/*.{ts,tsx,mjs}",
 				"src/features/account_engine/core/index.ts",
@@ -91,19 +87,22 @@
 			"entry": ["scripts/*.ts", "src/**/*.astro"],
 			"project": ["src/**/*.{ts,astro,mdx}", "scripts/**/*.ts"]
 		},
-		"packages/openapi": {
+		"fluxer_common/js/fluxer-openapi": {
 			"project": ["src/**/*.ts"]
 		},
-		"packages/schema": {
+		"fluxer_common/js/fluxer-schema": {
 			"project": ["src/**/*.ts", "!src/gen/**"]
 		},
-		"packages/voice_engine_v2": {
+		"fluxer_common/js/fluxer-voice-engine-v2": {
 			"entry": ["src/**/*.bench.ts"]
 		},
-		"packages/constants": {
+		"fluxer_common/js/fluxer-constants": {
 			"ignoreExportsUsedInFile": false
 		},
-		"packages/config": {
+		"fluxer_common/js/fluxer-markdown-parser": {
+			"project": ["ts/**/*.ts"]
+		},
+		"fluxer_common/js/fluxer-config": {
 			"ignoreExportsUsedInFile": false
 		}
 	}

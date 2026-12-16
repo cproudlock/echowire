@@ -25,7 +25,8 @@ fn test_config(root: &Path) -> Config {
         bind_host: "127.0.0.1".to_owned(),
         port: 0,
         metrics_port: None,
-        secret_key: SecretString::new("secret".to_owned()),
+        internal_keys: KeyRing::single("legacy", "secret"),
+        url_signing_keys: KeyRing::single("legacy", "secret"),
         public_endpoint: None,
         mode: DeploymentMode::Mp,
         read_only: false,
@@ -252,4 +253,5 @@ fn fake_s3_response(
     response
 }
 
-use fluxer_common::secret::{SecretBytes, SecretString};
+use fluxer_common::media_keys::KeyRing;
+use fluxer_common::secret::SecretBytes;

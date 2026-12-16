@@ -4,6 +4,7 @@ use crate::{
     acl,
     api::{
         audit::SearchAuditLogsParams,
+        bans::IP_BLOCK_EXEMPT_EMAIL_LIST,
         client::{AdminApiClient, ApiResultExt},
         types::{AccountIdentitySettings, CustomBadgeType},
     },
@@ -29,6 +30,7 @@ pub struct TabQuery {
     pub message: Option<String>,
     pub badge_query: Option<String>,
     pub badge_picks: Vec<String>,
+    pub refund_check: bool,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -56,7 +58,7 @@ pub async fn render(
             } else {
                 None
             };
-            let (limit_config, custom_badges) = tokio::join!(
+            let (limit_config, custom_badges, refund_check) = tokio::join!(
                 async {
                     client
                         .get_limit_config()
@@ -77,6 +79,26 @@ pub async fn render(
                     } else {
                         None
                     }
+                },
+                async {
+                    if config.self_hosted {
+                        None
+                    } else if query.refund_check {
+                        Some(
+                            match client
+                                .get_premium_refund_eligibility(user_id)
+                                .await
+                                .log_error("load refund eligibility for user overview")
+                            {
+                                Some(eligibility) => {
+                                    tabs::overview::RefundCheck::Loaded(eligibility)
+                                }
+                                None => tabs::overview::RefundCheck::Failed,
+                            },
+                        )
+                    } else {
+                        Some(tabs::overview::RefundCheck::NotChecked)
+                    }
                 }
             );
             Some(tabs::overview::overview_tab_with_sources(
@@ -88,6 +110,7 @@ pub async fn render(
                     change_log: change_log.as_ref(),
                     limit_config: limit_config.as_ref(),
                     custom_badges: custom_badges.as_ref(),
+                    refund_check: refund_check.as_ref(),
                 },
                 account_identity.mode.is_username(),
             ))
@@ -185,11 +208,23 @@ pub async fn render(
             if let Some(Err(error)) = &network_candidates {
                 tracing::warn!(%error, user_id, "admin API request failed: list network block candidates");
             }
+            let ip_block_exemption = match u.email.as_deref() {
+                Some(email) if acl::has_permission(admin_acls, acl::BAN_IP_CHECK) => Some(
+                    client
+                        .check_blocklist_entry(IP_BLOCK_EXEMPT_EMAIL_LIST, email, None)
+                        .await,
+                ),
+                _ => None,
+            };
+            if let Some(Err(error)) = &ip_block_exemption {
+                tracing::warn!(%error, user_id, "admin API request failed: check IP block exemption");
+            }
             let context = tabs::moderation::ModerationContext {
                 deletion_scheduler: deletion_scheduler.as_ref(),
                 legacy_suspension: tabs::moderation::find_legacy_suspension(&u, &legacy_logs),
                 decisions: decisions.as_ref(),
                 network_candidates: network_candidates.as_ref(),
+                ip_block_exemption: ip_block_exemption.as_ref(),
                 prefill: tabs::moderation::DecisionPrefill {
                     report_ids: query.report_id.iter().cloned().collect(),
                     messages: query.message.iter().cloned().collect(),
@@ -376,11 +411,22 @@ pub async fn render_account(
         .await
         .map_err(|error| tracing::warn!(%error, user_id, "admin API request failed: list webauthn credentials"))
         .unwrap_or_default();
+    let custom_status = if acl::has_permission(options.admin_acls, acl::USER_LOOKUP) {
+        client
+            .get_user_custom_status(user_id)
+            .await
+            .log_error("load user custom status")
+    } else {
+        None
+    };
     Some(tabs::account::account_tab(
         config,
-        &u,
-        &s,
-        &webauthn_credentials,
+        &tabs::account::AccountTabData {
+            user: &u,
+            sessions: &s,
+            webauthn_credentials: &webauthn_credentials,
+            custom_status: custom_status.as_ref(),
+        },
         csrf_token,
         options,
     ))

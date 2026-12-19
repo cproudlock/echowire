@@ -14,7 +14,6 @@ import {createGuildID, createInviteCode, createUserID} from '@app/api/BrandedTyp
 import {loadSigningKey} from '@app/api/bluesky/BlueskyOAuthService';
 import {Config} from '@app/api/Config';
 import {connectionCallbackUrl, type StoredConnectionProvider} from '@app/api/connection/ConnectionProviders';
-import {enqueueFavoritesBackfillSweep} from '@app/api/favorites/FavoritesJobs';
 import {enqueueEndUnassignedGuildVisits} from '@app/api/guild/visits/GuildVisitLifecycle';
 import {
 	mergeConnectionProviderSecrets,
@@ -40,7 +39,8 @@ import {
 	normalizeSsoButtonLabel,
 	normalizeTrustedDomains,
 } from '@app/api/instance/SsoConfigValidation';
-import {requireAdminACL} from '@app/api/middleware/AdminMiddleware';
+import {startTagStyleChange} from '@app/api/instance/TagStyleChange';
+import {requireAdminACL, requireGrantedAdminACLs} from '@app/api/middleware/AdminMiddleware';
 import {RateLimitMiddleware} from '@app/api/middleware/RateLimitMiddleware';
 import {OpenAPI} from '@app/api/middleware/ResponseTypeMiddleware';
 import {getKVClient, getWorkerService} from '@app/api/middleware/ServiceRegistry';
@@ -52,8 +52,8 @@ import {
 	getNatsConfigPublisher,
 } from '@app/api/middleware/ServiceSingletons';
 import type {User} from '@app/api/models/User';
+import {publicStatsAvailable} from '@app/api/public_stats/PublicStatsStore';
 import {RateLimitConfigs} from '@app/api/RateLimitConfig';
-import {enqueueSavedMessagesBackfillSweep} from '@app/api/saved_messages/SavedMessageJobs';
 import {mergeDistributionRules} from '@app/api/stripe/DistributionPricing';
 import type {HonoApp, HonoEnv} from '@app/api/types/HonoEnv';
 import {scheduleSystemDeletion} from '@app/api/user/AccountCleanup';
@@ -90,6 +90,8 @@ import {
 	PendingRegistrationActionRequest,
 	PendingRegistrationListResponse,
 	RegistrationUrlIdParam,
+	TagStyleChangeRequest,
+	TagStyleChangeResponse,
 	UpdateRegistrationUrlRequest,
 } from '@fluxer/schema/src/domains/admin/AdminSchemas';
 import {
@@ -245,9 +247,8 @@ async function buildInstanceConfigResponse(warnings: Array<string> = []): Promis
 		accountsConfig,
 		guildVisitsConfig,
 		selfAssignableRolesConfig,
-		pollsConfig,
 		stageChannelsConfig,
-		favoritesConfig,
+		publicStatsConfig,
 	] = await Promise.all([
 		instanceConfigRepository.getSsoConfig(),
 		instanceConfigRepository.getGatewayRolloutConfig(),
@@ -262,9 +263,8 @@ async function buildInstanceConfigResponse(warnings: Array<string> = []): Promis
 		instanceConfigRepository.getAccountsConfig(),
 		instanceConfigRepository.getGuildVisitsConfig(),
 		instanceConfigRepository.getSelfAssignableRolesConfig(),
-		instanceConfigRepository.getPollsConfig(),
 		instanceConfigRepository.getStageChannelsConfig(),
-		instanceConfigRepository.getFavoritesConfig(),
+		instanceConfigRepository.getPublicStatsConfig(),
 	]);
 	const [
 		appPublic,
@@ -275,6 +275,7 @@ async function buildInstanceConfigResponse(warnings: Array<string> = []): Promis
 		billing,
 		accountIdentity,
 		accountIdentityLockReason,
+		tagStyleState,
 		instantAccountAvailability,
 		notice,
 		distributionPricing,
@@ -288,6 +289,7 @@ async function buildInstanceConfigResponse(warnings: Array<string> = []): Promis
 		instanceConfigRepository.getInstanceBillingAdminConfig(),
 		instanceConfigRepository.getAccountIdentity(),
 		instanceConfigRepository.getAccountIdentityLockReason(),
+		instanceConfigRepository.getTagStyleState(),
 		instanceConfigRepository.getInstantAccountAvailability(),
 		instanceConfigRepository.getInstanceNotice(),
 		instanceConfigRepository.getDistributionPricingConfig(),
@@ -323,9 +325,8 @@ async function buildInstanceConfigResponse(warnings: Array<string> = []): Promis
 		accounts: accountsConfig,
 		guild_visits: guildVisitsConfig,
 		self_assignable_roles: selfAssignableRolesConfig,
-		polls: pollsConfig,
 		stage_channels: stageChannelsConfig,
-		favorites: favoritesConfig,
+		public_stats: {...publicStatsConfig, available: publicStatsAvailable()},
 		experiment_delivery: experimentDelivery,
 		registration: {
 			...registrationConfig,
@@ -337,6 +338,11 @@ async function buildInstanceConfigResponse(warnings: Array<string> = []): Promis
 			locked: accountIdentityLockReason !== null,
 			tag_style: accountIdentity.tagStyle,
 			lock_reason: accountIdentityLockReason,
+			tag_style_migration: tagStyleState.migration && {
+				job_id: tagStyleState.migration.job_id,
+				to: tagStyleState.migration.to,
+				started_at: tagStyleState.migration.started_at,
+			},
 		},
 		app_public: appPublic,
 		policy: {
@@ -433,6 +439,15 @@ function assertSelfHostedBillingSections(data: InstanceConfigUpdateRequest): voi
 				'This setting is only available on self-hosted instances',
 			);
 		}
+	}
+}
+
+function assertPublicStatsAvailable(data: InstanceConfigUpdateRequest): void {
+	if (data.public_stats && !publicStatsAvailable()) {
+		throw InputValidationError.create(
+			'public_stats',
+			'Public statistics are only available on self-hosted instances that use the Postgres database',
+		);
 	}
 }
 
@@ -762,12 +777,6 @@ const INSTANCE_CONFIG_SECTION_APPLIERS = {
 			await instanceConfigRepository.updateSelfAssignableRolesConfig(selfAssignableRoles);
 		},
 	),
-	polls: createInstanceConfigSectionApplier(
-		({data}) => data.polls,
-		async (polls, {instanceConfigRepository}) => {
-			await instanceConfigRepository.updatePollsConfig(polls);
-		},
-	),
 	stage_channels: createInstanceConfigSectionApplier(
 		({data}) => nonEmptyPatch(data.stage_channels),
 		async (patch, {instanceConfigRepository}) => {
@@ -775,30 +784,10 @@ const INSTANCE_CONFIG_SECTION_APPLIERS = {
 			await getNatsConfigPublisher().publish('config.stage.channels', 'stage_channels_config', landed);
 		},
 	),
-	favorites: createInstanceConfigSectionApplier(
-		({data}) => nonEmptyPatch(data.favorites),
+	public_stats: createInstanceConfigSectionApplier(
+		({data}) => nonEmptyPatch(data.public_stats),
 		async (patch, {instanceConfigRepository}) => {
-			const before = await instanceConfigRepository.getFavoritesConfig();
-			const phase = patch.phase ?? before.phase;
-			if (phase === 'legacy' && before.primary_reached) {
-				throw InputValidationError.create(
-					'favorites.phase',
-					'Favorites has been primary and can only go back to shadow',
-				);
-			}
-			const leavesLegacy = before.phase === 'legacy' && phase !== 'legacy';
-			if (leavesLegacy && phase !== 'shadow') {
-				throw InputValidationError.create('favorites.phase', 'Favorites has to be in shadow before primary or final');
-			}
-			await instanceConfigRepository.updateFavoritesConfig({
-				...patch,
-				...(leavesLegacy && {backfill_epoch: before.backfill_epoch + 1}),
-				...((phase === 'primary' || phase === 'final') && {primary_reached: true}),
-			});
-			if (leavesLegacy) {
-				await enqueueFavoritesBackfillSweep();
-				await enqueueSavedMessagesBackfillSweep();
-			}
+			await instanceConfigRepository.updatePublicStatsConfig(patch);
 		},
 	),
 	experiment_delivery: createInstanceConfigSectionApplier(
@@ -878,6 +867,7 @@ const INSTANCE_CONFIG_SECTION_APPLIERS = {
 			await instanceConfigRepository.setRegistrationConfig({
 				mode: registration.mode,
 				admin_registration_urls_enabled: registration.admin_registration_urls_enabled,
+				pending_approval_message: registration.pending_approval_message,
 				allowed_email_domains: registration.allowed_email_domains,
 			});
 		},
@@ -1083,6 +1073,7 @@ export function InstanceConfigAdminController(app: HonoApp) {
 		async (ctx) => {
 			const data = ctx.req.valid('json');
 			assertSelfHostedBillingSections(data);
+			assertPublicStatsAvailable(data);
 			await assertBillingCompatibleWithPremiumMode(data);
 			const integrationsPatch = toIntegrationsPatch(data.integrations, await readSavedSmtpConfig());
 			await assertConsistentInstanceConfig(data, integrationsPatch);
@@ -1145,6 +1136,49 @@ export function InstanceConfigAdminController(app: HonoApp) {
 				metadata: {kind, cleared: prepared.newCdnUrl === null},
 			});
 			return ctx.json(await buildInstanceConfigResponse());
+		},
+	);
+	app.post(
+		'/admin/instance/tag-style',
+		RateLimitMiddleware(RateLimitConfigs.ADMIN_USER_MODIFY),
+		requireAdminACL(AdminACLs.INSTANCE_CONFIG_UPDATE),
+		Validator('json', TagStyleChangeRequest),
+		OpenAPI({
+			operationId: 'change_admin_instance_tag_style',
+			summary: 'Change the tag style',
+			description:
+				'Previews or starts moving every account to a tag style. Requires the INSTANCE_CONFIG_UPDATE and USER_UPDATE_USERNAME permissions.',
+			responseSchema: TagStyleChangeResponse,
+			statusCode: 200,
+			security: 'adminApiKey',
+			tags: 'Admin',
+		}),
+		async (ctx) => {
+			requireGrantedAdminACLs(ctx.get('adminUserAcls'), [AdminACLs.USER_UPDATE_USERNAME]);
+			const data = ctx.req.valid('json');
+			const jobId = await startTagStyleChange(
+				{
+					repository: instanceConfigRepository,
+					worker: getWorkerService(),
+					getJob: async (id) => (await ctx.get('adminService').jobAdminService.getJob(id))?.job ?? null,
+					recordAudit: async ({from, migrationId, jobId}) => {
+						await recordAdminWrite(ctx, {
+							targetType: 'instance_config',
+							targetId: 0n,
+							action: data.dry_run ? 'preview_tag_style_change' : 'change_tag_style',
+							metadata: {from, to: data.tag_style, migration_id: migrationId, job_id: jobId},
+						});
+					},
+				},
+				{
+					to: data.tag_style,
+					dryRun: data.dry_run,
+					previewJobId: data.preview_job_id,
+					adminUserId: ctx.get('adminUserId'),
+					auditLogReason: ctx.get('auditLogReason'),
+				},
+			);
+			return ctx.json({job_id: jobId.toString()});
 		},
 	);
 	app.post(

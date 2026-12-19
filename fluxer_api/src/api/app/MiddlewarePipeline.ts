@@ -19,6 +19,7 @@ import {RequireClientIpMiddleware} from '@app/api/middleware/RequireClientIpMidd
 import {ServiceMiddleware} from '@app/api/middleware/ServiceMiddleware';
 import {TrustedClientIpHeaderMiddleware} from '@app/api/middleware/TrustedClientIpHeaderMiddleware';
 import {UserMiddleware} from '@app/api/middleware/UserMiddleware';
+import {PUBLIC_STATS_PATH} from '@app/api/public_stats/PublicStatsController';
 import type {HonoApp} from '@app/api/types/HonoEnv';
 import {PeerAddressMiddleware} from '@app/api/utils/RequestClientIp';
 import {embeddedWorkerStalledComponents} from '@app/api/worker/EmbeddedWorker';
@@ -46,6 +47,28 @@ export function configureMiddleware(routes: HonoApp, options: MiddlewarePipeline
 	routes.use('/webhooks/:webhook_id/:token', cors({origins: '*'}));
 	routes.use('/webhooks/:webhook_id/:token/messages/:message_id', cors({origins: '*'}));
 	routes.use('/.well-known/webfinger', cors({origins: '*'}));
+	routes.use(
+		'/.well-known/fluxer',
+		cors({
+			origins: '*',
+			methods: ['GET', 'HEAD', 'OPTIONS'],
+			allowedHeaders: [
+				HttpHeaders.ACCEPT,
+				HttpHeaders.CONTENT_TYPE,
+				HttpHeaders.IF_MODIFIED_SINCE,
+				HttpHeaders.IF_NONE_MATCH,
+			],
+			exposedHeaders: [HttpHeaders.ETAG, HttpHeaders.LAST_MODIFIED],
+		}),
+	);
+	const publicStatsCors = cors({
+		origins: '*',
+		methods: ['GET', 'HEAD'],
+		allowedHeaders: [HttpHeaders.IF_NONE_MATCH, HttpHeaders.IF_MODIFIED_SINCE],
+		exposedHeaders: [HttpHeaders.ETAG, 'Link'],
+	});
+	routes.use(PUBLIC_STATS_PATH, publicStatsCors);
+	routes.use(`${PUBLIC_STATS_PATH}/*`, publicStatsCors);
 	applyMiddlewareStack(routes, {
 		requestId: {},
 		cors: {

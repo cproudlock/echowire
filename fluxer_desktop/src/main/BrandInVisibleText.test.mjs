@@ -31,6 +31,12 @@ const ALLOWED = new Map([
 	],
 	['400 12px "Fluxer Sans"', 'the real family name of the bundled UI font'],
 	['500 16px "Fluxer Sans"', 'the real family name of the bundled UI font'],
+	['Fluxer Sans', 'the real family name of the bundled UI font, quoted inside the account view CSS'],
+	// biome-ignore lint/suspicious/noTemplateCurlyInString: the literal source text of a template in AccountViewFrame.ts
+	[
+		'@font-face{font-family:"Fluxer Sans";src:url(data:font/woff2;base64,${data}) format("woff2");font-weight:${weight.toString()};font-style:normal}',
+		'the real family name of the bundled UI font, declared for the account view',
+	],
 ]);
 
 function sourceFiles(root) {

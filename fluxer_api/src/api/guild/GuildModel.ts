@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Config} from '@app/api/Config';
-import {mapGuildFeatures} from '@app/api/guild/GuildFeatureUtils';
+import {mapClientGuildFeatures} from '@app/api/guild/GuildFeatureUtils';
 import {
+	stripAnimationPrefix,
 	stripGuildBannerForFeatures,
 	stripGuildIconForFeatures,
 	stripGuildSplashForFeatures,
@@ -55,7 +56,7 @@ export function mapGuildToPartialResponse(guild: Guild): GuildPartialResponse {
 		embed_splash_width: embedSplashHash ? guild.embedSplashWidth : null,
 		embed_splash_height: embedSplashHash ? guild.embedSplashHeight : null,
 		splash_card_alignment: guild.splashCardAlignment,
-		features: mapGuildFeatures(guild.features),
+		features: mapClientGuildFeatures(guild.features),
 		badge_ids: Array.from(guild.badgeIds, String),
 	};
 }
@@ -115,6 +116,8 @@ export function mapGuildRoleToResponse(role: GuildRole): GuildRoleResponse {
 		mentionable: role.isMentionable,
 		icon: role.iconHash,
 		unicode_emoji: role.unicodeEmoji,
+		managed: role.isManaged,
+		...(role.managedBotId !== null ? {tags: {bot_id: role.managedBotId.toString()}} : {}),
 	};
 }
 
@@ -151,7 +154,8 @@ function mapMemberFields(member: GuildMember, userPartial: UserPartialResponse):
 	return {
 		user: userPartial,
 		nick: member.nickname,
-		avatar: member.isPremiumSanitized ? null : member.avatarHash,
+		avatar:
+			member.isPremiumSanitized && member.avatarHash ? stripAnimationPrefix(member.avatarHash) : member.avatarHash,
 		banner: member.isPremiumSanitized ? null : member.bannerHash,
 		accent_color: member.accentColor,
 		roles: Array.from(member.roleIds).map((id) => id.toString()),

@@ -61,7 +61,8 @@
 				"src/features/account_engine/core/index.ts",
 				"src/features/platform/utils/BrowserAssertStrict.ts",
 				"src/app/desktop/DesktopDeferredComponents.tsx",
-				"src/app/desktop/DesktopDeferredUI.ts"
+				"src/app/desktop/DesktopDeferredUI.ts",
+				"src/rail/index.tsx"
 			]
 		},
 		"fluxer_desktop": {
@@ -75,6 +76,7 @@
 				"src/preload/LegacyHarvestPreload.ts",
 				"src/main/**/*.test.{ts,mjs}",
 				"scripts/release-check.mjs",
+				"src/preload/rail.ts",
 				"src/engine/AccountEngineMain.ts",
 				"native/*/index.{js,d.ts}",
 				"native/*/loader-diagnostics.cjs",

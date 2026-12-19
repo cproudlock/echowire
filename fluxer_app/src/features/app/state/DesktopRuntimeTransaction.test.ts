@@ -62,7 +62,7 @@ function discoveryDocument(host: string): InstanceDiscoveryResponse {
 			button_label: null,
 			redirect_uri: `https://${host}/sso`,
 		},
-		registration: {mode: 'open', admin_registration_urls_enabled: true},
+		registration: {mode: 'open', admin_registration_urls_enabled: true, pending_approval_message: null},
 		community: {
 			single_community: false,
 			single_community_guild_id: null,

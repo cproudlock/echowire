@@ -58,6 +58,10 @@ const ALLOWED: ReadonlyArray<{readonly text: string; readonly why: string}> = [
 		why: 'the real family name of the bundled UI font (font-fallback.css); the Windows font setting must name the font the user is switching to',
 	},
 	{
+		text: "Uses your device's interface font instead of Fluxer Sans.",
+		why: 'the real family name of the bundled UI font (font-fallback.css); the system font setting must name the font it replaces',
+	},
+	{
 		text: 'Use Fluxer Sans on Windows',
 		why: 'the real family name of the bundled UI font (font-fallback.css); the Windows font setting must name the font the user is switching to',
 	},

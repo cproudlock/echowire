@@ -42,7 +42,6 @@ export const EXAMPLE_USERNAME_MENTION = '@username';
 export const VISIONARY_LIFETIME_BADGE_LABEL = 'Visionary #42';
 // Echowire: a cosmetic example of how a link renders; upstream's showed its own domain.
 export const LINK_PREVIEW_EXAMPLE_URL = 'https://echowire.org';
-export const EXAMPLE_GIF_URLS = `${EXAMPLE_URL}/gif1.gif\n${EXAMPLE_URL}/gif2.gif`;
 export const THE_OTHER_PLATFORM_TEMPLATE_EXAMPLE_URL = `https://${THE_OTHER_PLATFORM.toLowerCase()}.new/abcd1234`;
 const DESKTOP_DOWNLOAD_URLS: Record<string, string> = {
 	stable: 'https://echowire.org/download',

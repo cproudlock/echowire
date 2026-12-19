@@ -71,7 +71,7 @@ function discoveryDocument(
 			button_label: null,
 			redirect_uri: `https://${host}/sso`,
 		},
-		registration: {mode: 'closed', admin_registration_urls_enabled: false},
+		registration: {mode: 'closed', admin_registration_urls_enabled: false, pending_approval_message: null},
 		community: {
 			single_community: false,
 			single_community_guild_id: null,

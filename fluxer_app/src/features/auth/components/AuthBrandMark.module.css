@@ -12,3 +12,9 @@
 	height: 2.1875rem;
 	color: var(--text-primary);
 }
+
+/* The app icon is navy like the card, so it needs an edge to stay a tile. */
+.lockup > img {
+	border-radius: 0.5625rem;
+	box-shadow: 0 0 0 0.0625rem #33426f;
+}

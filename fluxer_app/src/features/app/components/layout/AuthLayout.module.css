@@ -668,3 +668,23 @@
 :global(html.auth-page) [data-flx='ui.form.combobox.item']:not([data-selected])[data-highlighted] {
 	background-color: var(--auth-menu-highlight);
 }
+
+/* Echowire: sign-in in the logo's colours. Kept as one block after upstream's rules so merges stay clean;
+   the doubled class outranks them. The sign-in theme is always dark (Theme.authTheme). */
+.scrollerWrapper.scrollerWrapper {
+	--auth-hero-from: #1a2242;
+	--auth-hero-via: #141a33;
+	--auth-hero-to: #0d1122;
+	--auth-hero-ledge: #141a33;
+	--auth-surface: #121a31;
+	--background-secondary: #121a31;
+	--background-tertiary: #0b1124;
+	--form-surface-background: #0b1124;
+	--text-primary: #f3f5fb;
+	--text-secondary: #b4bdd6;
+	--auth-backdrop-text: #c3cbe0;
+}
+
+.scrollerWrapper.scrollerWrapper .card {
+	border-color: #2a3660;
+}

@@ -6,7 +6,8 @@ import * as path from 'node:path';
 import {parseArgs} from 'node:util';
 
 const REMOTE = 'origin';
-const MAIN_BRANCH = 'main';
+// Echowire: the fork's base branch is echowire, not main.
+const MAIN_BRANCH = 'echowire';
 const MAIN_REF = `${REMOTE}/${MAIN_BRANCH}`;
 const HISTORY_DAYS_BEFORE_BASE = 45;
 const CATALOG_PATH = /\/(locales\/[^/]+\/messages\.po|weblate\/locales\/[^/]+\.json)$/;

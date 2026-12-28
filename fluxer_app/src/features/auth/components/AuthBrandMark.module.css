@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Echowire: the mark with the product name beside it on the sign-in card. */
+.lockup {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+}
+
+.wordmark {
+	width: 9.25rem;
+	height: 2.1875rem;
+	color: var(--text-primary);
+}

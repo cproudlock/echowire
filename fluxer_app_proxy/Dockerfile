@@ -50,7 +50,7 @@ ENV BUILD_VERSION=${BUILD_VERSION} \
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
 	--mount=type=cache,target=/usr/local/cargo/git \
-	cargo build --locked -p fluxer-ci --no-default-features \
+	cargo build --locked -p fluxer-ci \
 	&& install -m 0755 target/debug/fluxer-ci "$FLUXER_CI_BIN" \
 	&& rm -rf target \
 	&& cd fluxer_app && pnpm build

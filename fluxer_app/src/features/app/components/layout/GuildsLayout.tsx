@@ -85,12 +85,14 @@ import {afterBootReveal} from '@app/features/boot_state/BootReveal';
 import {currentUserAreaOverlayHeight, recordUserAreaOverlayHeight} from '@app/features/boot_state/BootViewport';
 import type {Channel} from '@app/features/channel/models/Channel';
 import Channels from '@app/features/channel/state/Channels';
+import {LocationSplitLayout} from '@app/features/desktop_tabs/components/LocationSplitLayout';
 import type {Guild} from '@app/features/guild/models/Guild';
 import GuildAvailability from '@app/features/guild/state/GuildAvailability';
 import GuildFolderExpanded from '@app/features/guild/state/GuildFolderExpanded';
 import GuildListState, {type OrganizedItem} from '@app/features/guild/state/GuildList';
 import GuildReadState from '@app/features/guild/state/GuildReadState';
 import HiddenGuildListButtons from '@app/features/guild/state/HiddenGuildListButtons';
+import LocationSplit from '@app/features/navigation/state/LocationSplit';
 import {preloadMacPermissionsModal} from '@app/features/permissions/system/commands/MacPermissionsModalCommands';
 import {useLocation} from '@app/features/platform/components/router/RouterReact';
 import {Platform} from '@app/features/platform/types/Platform';
@@ -99,6 +101,7 @@ import ReadStates from '@app/features/read_state/state/ReadStates';
 import {getRemScaleForDocument} from '@app/features/theme/layout/RemFromPx';
 import type {VerticalEdge} from '@app/features/ui/AxisOrientation';
 import * as DimensionCommands from '@app/features/ui/commands/DimensionCommands';
+import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import {Scroller, type ScrollerHandle} from '@app/features/ui/components/Scroller';
 import {useHoverDeferredOrderedItems} from '@app/features/ui/hooks/UseHoverDeferredOrderedItems';
 import {useDragAutoScroll} from '@app/features/ui/hooks/useDragAutoScroll';
@@ -109,6 +112,7 @@ import MobileLayout from '@app/features/ui/state/MobileLayout';
 import SidebarPreferences from '@app/features/ui/state/SidebarPreferences';
 import SidebarWidth from '@app/features/ui/state/SidebarWidth';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
+import {appZoomPx} from '@app/features/ui/utils/AppZoomUtils';
 import * as UserSettingsCommands from '@app/features/user/commands/UserSettingsCommands';
 import StatusPage from '@app/features/user/state/StatusPage';
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
@@ -117,6 +121,7 @@ import Users from '@app/features/user/state/Users';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import CallState from '@app/features/voice/state/CallState';
 import VoiceCallFullscreen from '@app/features/voice/state/VoiceCallFullscreen';
+import * as FormUtils from '@app/lib/forms';
 import {flxElementClassName} from '@app/lib/react';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {
@@ -643,8 +648,9 @@ function resolveEstimatedGuildTargetBounds({
 	const bounds = rowBounds.get(targetRow.rowKey);
 	if (bounds == null) return null;
 	if (targetRow.nestedIndex == null) return bounds;
-	const top = Math.min(bounds.bottom, bounds.top + targetRow.nestedIndex * ESTIMATED_GUILD_ROW_HEIGHT);
-	return {top, bottom: Math.min(bounds.bottom, top + ESTIMATED_GUILD_ROW_HEIGHT)};
+	const rowHeight = appZoomPx(ESTIMATED_GUILD_ROW_HEIGHT);
+	const top = Math.min(bounds.bottom, bounds.top + targetRow.nestedIndex * rowHeight);
+	return {top, bottom: Math.min(bounds.bottom, top + rowHeight)};
 }
 
 function resolveGuildTargetBounds({
@@ -863,7 +869,7 @@ function getSelectedGuildNavigationIndex(
 
 function getWheelScrollDeltaY(event: WheelEvent | React.WheelEvent<HTMLDivElement>, viewportHeight: number): number {
 	if (event.deltaMode === DOM_DELTA_LINE) {
-		return event.deltaY * WHEEL_LINE_HEIGHT_PX;
+		return event.deltaY * appZoomPx(WHEEL_LINE_HEIGHT_PX);
 	}
 	if (event.deltaMode === DOM_DELTA_PAGE) {
 		return event.deltaY * viewportHeight;
@@ -1311,6 +1317,7 @@ const SKELETON_NAGBAR_ROW_SHAPES: Record<NagbarType, SkeletonNagbarRowShape> = {
 	[NagbarType.VOICE_SESSION_RESTORE]: {tone: SkeletonNagbarTone.VOICE, hasActions: true},
 	[NagbarType.TERMS_ACCEPTANCE]: {tone: SkeletonNagbarTone.LEGAL, hasActions: true},
 	[NagbarType.SOFTWARE_ENCODER]: {tone: SkeletonNagbarTone.ENCODER, hasActions: true},
+	[NagbarType.VOICE_QUALITY]: {tone: SkeletonNagbarTone.VOICE, hasActions: true},
 	[NagbarType.STREAMER_MODE]: {tone: SkeletonNagbarTone.STREAMER, hasActions: true},
 	[NagbarType.DOMAIN_MOVED]: {tone: SkeletonNagbarTone.BRAND, hasActions: true},
 	[NagbarType.CUSTOM_CSS_OFF]: {tone: SkeletonNagbarTone.NEUTRAL, hasActions: true},
@@ -1738,9 +1745,11 @@ const GuildList = observer(({inert}: {inert: boolean}) => {
 		(item: GuildDragItem, result: GuildDropResult) => {
 			const guildFolders = applyGuildFolderDrop({item, organizedItems, result});
 			if (guildFolders == null) return;
-			UserSettingsCommands.update({guildFolders});
+			UserSettingsCommands.update({guildFolders}).catch((error: unknown) => {
+				ToastCommands.createToast({type: 'error', children: FormUtils.extractErrorMessage(i18n, error)});
+			});
 		},
-		[organizedItems],
+		[organizedItems, i18n],
 	);
 	const guildNavigationRows = useMemo(
 		() =>
@@ -2289,7 +2298,7 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 	useEffect(() => {
 		afterBootReveal(preloadMacPermissionsModal);
 	}, []);
-	const shouldShowSidebarDivider = !mobileLayout.enabled;
+	const shouldShowSidebarDivider = !mobileLayout.enabled && !LocationSplit.mainHidden;
 	const nagbars =
 		isVoiceCallFullscreenActive || activeNagbars.length === 0 ? null : (
 			<div className={styles.nagbarStack} data-flx="app.guilds-layout.nagbar-stack">
@@ -2344,7 +2353,7 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 							data-flx="app.guilds-layout.main-content"
 						>
 							<MobileChatHostContext.Provider value={mobileChatPager.chatHost}>
-								{children}
+								<LocationSplitLayout data-flx="app.guilds-layout.location-split-layout">{children}</LocationSplitLayout>
 							</MobileChatHostContext.Provider>
 						</div>
 					</OutlineFrame>
@@ -2381,7 +2390,14 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 				</div>
 			)}
 			{!isVoiceCallFullscreenActive && !mobileLayout.enabled && user && (
-				<div ref={userAreaWrapperRef} className={styles.userAreaWrapper} data-flx="app.guilds-layout.user-area-wrapper">
+				<div
+					ref={userAreaWrapperRef}
+					className={clsx(
+						styles.userAreaWrapper,
+						(LocationSplit.mainHidden || LocationSplit.mainCovered) && styles.userAreaWrapperHidden,
+					)}
+					data-flx="app.guilds-layout.user-area-wrapper"
+				>
 					<UserArea user={user} data-flx="app.guilds-layout.user-area" />
 				</div>
 			)}

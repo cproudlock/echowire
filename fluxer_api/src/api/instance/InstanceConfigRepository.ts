@@ -89,6 +89,7 @@ import {AdminAuditLogs, InstanceConfiguration, Users} from '@app/api/Tables';
 import {DEFAULT_DECAY_CONSTANTS, DEFAULT_RENEWAL_CONSTANTS} from '@app/api/utils/AttachmentDecay';
 import {isJsonRecord} from '@app/api/utils/JsonBoundaryUtils';
 import {randomBase64Url, secretMatchesHash, sha256Hex} from '@app/api/utils/SecretHash';
+import {noteFluxerVoiceEnabled} from '@app/api/voice/FluxerVoiceActivation';
 import {
 	collectsDateOfBirth,
 	DateOfBirthPolicies,
@@ -131,6 +132,7 @@ import {
 } from '@fluxer/constants/src/BadgeConstants';
 import {type CaptchaProvider, CaptchaProviders} from '@fluxer/constants/src/CaptchaConstants';
 import {resolveSmtpTlsMode, type SmtpTlsMode} from '@fluxer/constants/src/SmtpConstants';
+import {VOICE_QOS_PROFILE_KV_KEY} from '@fluxer/constants/src/VoiceQosConstants';
 import {ConflictError} from '@fluxer/errors/src/domains/core/ConflictError';
 import {ServiceUnavailableError} from '@fluxer/errors/src/domains/core/ServiceUnavailableError';
 import {normalizeHexColor, normalizeThemeColor} from '@fluxer/instance_bootstrap/src/ThemeColor';
@@ -163,9 +165,11 @@ import {
 	type DomainMigrationConfig,
 	DomainMigrationConfigSchema,
 } from '@fluxer/schema/src/domains/admin/DomainMigrationSchemas';
+import {type FluxerVoiceConfig, FluxerVoiceConfigSchema} from '@fluxer/schema/src/domains/admin/FluxerVoiceSchemas';
 import {
 	type GatewayRolloutConfig,
 	GatewayRolloutConfigSchema,
+	type GatewayRolloutWire,
 } from '@fluxer/schema/src/domains/admin/GatewayRolloutSchemas';
 import {
 	type GuildVisitsConfig,
@@ -218,6 +222,7 @@ import {
 	type InstanceServices,
 	type InstanceSetup,
 } from '@fluxer/schema/src/domains/instance/InstanceSchemas';
+import {type VoiceQosProfile, VoiceQosProfileSchema} from '@fluxer/schema/src/domains/voice/VoiceQosSchemas';
 import {normalizeString, SnowflakeStringType, SnowflakeType} from '@fluxer/schema/src/primitives/SchemaPrimitives';
 import type {IKVProvider} from '@pkgs/kv_client/src/IKVProvider';
 import {z} from 'zod';
@@ -226,6 +231,8 @@ const GATEWAY_ROLLOUT_CONFIG_KEY = 'gateway_rollout_config';
 const PUSH_RELAY_CONFIG_KEY = 'push_service_delivery_config';
 const DOMAIN_MIGRATION_CONFIG_KEY = 'domain_migration_config';
 const VOICE_P2P_CONFIG_KEY = 'voice_p2p_config';
+const FLUXER_VOICE_CONFIG_KEY = 'fluxer_voice_config';
+const VOICE_QOS_PROFILE_KEY = VOICE_QOS_PROFILE_KV_KEY;
 const DISTRIBUTION_PRICING_CONFIG_KEY = 'distribution_pricing_config';
 const CAPTCHA_CONFIG_KEY = 'captcha_config';
 const AUTH_CONFIG_KEY = 'auth_config';
@@ -280,7 +287,7 @@ export interface InstanceRegistrationConfig extends InstanceRegistration {
 	allowed_email_domains: Array<string>;
 }
 
-type InstanceBrandingConfig = Omit<InstanceBranding, 'status_page_instatus'>;
+type InstanceBrandingConfig = Omit<InstanceBranding, 'status_page_instatus' | 'status_page_format'>;
 
 interface InstanceAppPublicConfig extends Omit<InstanceAppPublic, 'setup' | 'branding'> {
 	branding: InstanceBrandingConfig;
@@ -642,12 +649,15 @@ type StoredConfigSection =
 	| 'push relay'
 	| 'domain migration'
 	| 'voice p2p'
+	| 'fluxer voice'
+	| 'voice quality profile'
 	| 'distribution pricing'
 	| 'captcha'
 	| 'auth'
 	| 'accounts'
 	| 'guild visits'
 	| 'self-assignable roles'
+	| 'token send warning'
 	| 'stage channels'
 	| 'public statistics'
 	| 'channel threads'
@@ -895,6 +905,14 @@ function parseStoredDomainMigrationConfig(raw: string | null): DomainMigrationCo
 
 function parseStoredVoiceP2pConfig(raw: string | null): VoiceP2pConfig {
 	return parseStoredConfigOrDefault(VoiceP2pConfigSchema, raw, 'voice p2p');
+}
+
+function parseStoredFluxerVoiceConfig(raw: string | null): FluxerVoiceConfig {
+	return parseStoredConfigOrDefault(FluxerVoiceConfigSchema, raw, 'fluxer voice');
+}
+
+function parseStoredVoiceQosProfile(raw: string | null): VoiceQosProfile {
+	return parseStoredConfigOrDefault(VoiceQosProfileSchema, raw, 'voice quality profile');
 }
 
 function parseStoredDistributionPricingConfig(raw: string | null): DistributionPricingConfig {
@@ -1151,7 +1169,7 @@ function parseStoredCollection<T>(schema: z.ZodType<T>, raw: string | null, sect
 
 const StoredInstanceAppPublicSchema = InstanceAppPublicSchema.extend({
 	branding: InstanceAppPublicSchema.shape.branding
-		.omit({status_page_instatus: true})
+		.omit({status_page_instatus: true, status_page_format: true})
 		.extend({premium_product_name: z.string().max(40).nullable()})
 		.partial()
 		.optional(),
@@ -1656,6 +1674,31 @@ export interface InstanceSsoConfig extends InstanceSsoFlags {
 	redirectUri: string | null;
 	groupsClaim: string | null;
 	groupRoleMappings: Array<SsoGroupRoleMapping>;
+	sessionLifetimeMode: SsoSessionLifetimeMode;
+	sessionLifetimeDays: number;
+}
+
+type SsoSessionLifetimeMode = 'inactivity' | 'fixed' | 'never';
+
+export interface SsoSessionLifetime {
+	mode: SsoSessionLifetimeMode;
+	days: number;
+}
+
+const SSO_SESSION_LIFETIME_MODES: ReadonlyArray<SsoSessionLifetimeMode> = ['inactivity', 'fixed', 'never'];
+const DEFAULT_SSO_SESSION_LIFETIME: SsoSessionLifetime = {mode: 'inactivity', days: 30};
+const MAX_SSO_SESSION_LIFETIME_DAYS = 3650;
+
+function readStoredSsoSessionLifetime(configs: ReadonlyMap<string, string>): SsoSessionLifetime {
+	const mode = configs.get('sso_session_lifetime_mode')?.trim();
+	const days = Number(configs.get('sso_session_lifetime_days')?.trim());
+	return {
+		mode: SSO_SESSION_LIFETIME_MODES.find((value) => value === mode) ?? DEFAULT_SSO_SESSION_LIFETIME.mode,
+		days:
+			Number.isInteger(days) && days >= 1 && days <= MAX_SSO_SESSION_LIFETIME_DAYS
+				? days
+				: DEFAULT_SSO_SESSION_LIFETIME.days,
+	};
 }
 
 export interface SsoGroupRoleMapping {
@@ -1720,6 +1763,8 @@ function ssoEnvRows(seed: SsoEnvSeed): Map<string, string> {
 	put('sso_client_secret', seed.clientSecret);
 	put('sso_scope', seed.scope);
 	put('sso_display_name', seed.displayName);
+	put('sso_session_lifetime_mode', seed.sessionLifetimeMode);
+	if (seed.sessionLifetimeDays !== null) rows.set('sso_session_lifetime_days', String(seed.sessionLifetimeDays));
 	if (seed.allowedDomains.length > 0) rows.set('sso_allowed_domains', JSON.stringify(seed.allowedDomains));
 	return rows;
 }
@@ -1802,6 +1847,7 @@ function readStoredSsoConfig(
 	};
 	const allowedDomains = parseStoredSsoAllowedEmailDomains(configs.get('sso_allowed_domains'));
 	const clientSecret = read('sso_client_secret');
+	const sessionLifetime = readStoredSsoSessionLifetime(configs);
 	return {
 		...flags,
 		displayName: read('sso_display_name'),
@@ -1819,6 +1865,8 @@ function readStoredSsoConfig(
 		redirectUri: null,
 		groupsClaim: read('sso_groups_claim'),
 		groupRoleMappings: parseStoredSsoGroupRoleMappings(configs.get('sso_group_role_mappings')),
+		sessionLifetimeMode: sessionLifetime.mode,
+		sessionLifetimeDays: sessionLifetime.days,
 	};
 }
 
@@ -1869,6 +1917,8 @@ export class InstanceConfigRepository {
 	private parsedCustomBadges: {raw: string | null; stored: StoredCustomBadges} | null = null;
 	private parsedCustomBadgeCatalog: {raw: string | null; stored: CustomBadgeCatalogState} | null = null;
 	private connectionProviderIndex: {raw: string | null; index: ConnectionProviderIndex} | null = null;
+	private parsedFluxerVoiceConfig: {raw: string | null; config: FluxerVoiceConfig} | null = null;
+	private parsedVoiceQosProfile: {raw: string | null; profile: VoiceQosProfile} | null = null;
 
 	constructor(kvClient: IKVProvider | null = null) {
 		this.kvClient = kvClient;
@@ -2021,6 +2071,7 @@ export class InstanceConfigRepository {
 		parseStoredPushRelayConfig(snapshot.get(PUSH_RELAY_CONFIG_KEY) ?? null);
 		parseStoredDomainMigrationConfig(snapshot.get(DOMAIN_MIGRATION_CONFIG_KEY) ?? null);
 		parseStoredVoiceP2pConfig(snapshot.get(VOICE_P2P_CONFIG_KEY) ?? null);
+		this.cacheFluxerVoiceConfig(snapshot.get(FLUXER_VOICE_CONFIG_KEY) ?? null);
 		setDistributionPricingConfig(
 			parseStoredDistributionPricingConfig(snapshot.get(DISTRIBUTION_PRICING_CONFIG_KEY) ?? null),
 		);
@@ -2406,6 +2457,15 @@ export class InstanceConfigRepository {
 		return parseStoredGatewayRolloutConfig(raw);
 	}
 
+	async getGatewayRolloutWire(): Promise<GatewayRolloutWire> {
+		const [rollout, fluxerVoice] = await Promise.all([this.getGatewayRolloutConfig(), this.getFluxerVoiceConfig()]);
+		return {
+			...rollout,
+			soundboard_enabled: fluxerVoice.soundboard_enabled,
+			fluxer_voice_enabled: fluxerVoice.enabled,
+		};
+	}
+
 	updateGatewayRolloutConfig(
 		update: (current: GatewayRolloutConfig) => GatewayRolloutConfig,
 	): Promise<GatewayRolloutConfig> {
@@ -2464,6 +2524,48 @@ export class InstanceConfigRepository {
 	updateVoiceP2pConfig(update: (current: VoiceP2pConfig) => VoiceP2pConfig): Promise<VoiceP2pConfig> {
 		return this.updateStoredConfig(VOICE_P2P_CONFIG_KEY, (raw) =>
 			validateStoredConfig(VoiceP2pConfigSchema, update(parseStoredVoiceP2pConfig(raw)), 'voice p2p'),
+		);
+	}
+
+	async getFluxerVoiceConfig(): Promise<FluxerVoiceConfig> {
+		return this.cacheFluxerVoiceConfig(await this.getConfig(FLUXER_VOICE_CONFIG_KEY));
+	}
+
+	private cacheFluxerVoiceConfig(raw: string | null): FluxerVoiceConfig {
+		if (this.parsedFluxerVoiceConfig?.raw !== raw) {
+			this.parsedFluxerVoiceConfig = {raw, config: parseStoredFluxerVoiceConfig(raw)};
+		}
+		noteFluxerVoiceEnabled(this.parsedFluxerVoiceConfig.config.enabled);
+		return this.parsedFluxerVoiceConfig.config;
+	}
+
+	async updateFluxerVoiceConfig(update: (current: FluxerVoiceConfig) => FluxerVoiceConfig): Promise<FluxerVoiceConfig> {
+		const updated = await this.updateStoredConfig(FLUXER_VOICE_CONFIG_KEY, (raw) =>
+			validateStoredConfig(FluxerVoiceConfigSchema, update(parseStoredFluxerVoiceConfig(raw)), 'fluxer voice'),
+		);
+		noteFluxerVoiceEnabled(updated.enabled);
+		return updated;
+	}
+
+	async getVoiceQosProfile(): Promise<VoiceQosProfile> {
+		const raw = await this.getConfig(VOICE_QOS_PROFILE_KEY);
+		if (this.parsedVoiceQosProfile?.raw !== raw) {
+			this.parsedVoiceQosProfile = {raw, profile: parseStoredVoiceQosProfile(raw)};
+		}
+		return this.parsedVoiceQosProfile.profile;
+	}
+
+	async reloadVoiceQosProfile(): Promise<void> {
+		const cache = this.configCache;
+		cache.assertActive();
+		const raw = await this.fetchConfigForWrite(VOICE_QOS_PROFILE_KEY);
+		cache.assertActive();
+		if (raw !== null) cache.update(VOICE_QOS_PROFILE_KEY, raw);
+	}
+
+	updateVoiceQosProfile(update: (current: VoiceQosProfile) => VoiceQosProfile): Promise<VoiceQosProfile> {
+		return this.updateStoredConfig(VOICE_QOS_PROFILE_KEY, (raw) =>
+			validateStoredConfig(VoiceQosProfileSchema, update(parseStoredVoiceQosProfile(raw)), 'voice quality profile'),
 		);
 	}
 
@@ -3745,6 +3847,20 @@ export class InstanceConfigRepository {
 		return readStoredSsoConfig(withSsoEnvSeed(await this.getAllConfigs(), Config.auth.sso), options);
 	}
 
+	async getSsoSessionLifetime(): Promise<SsoSessionLifetime> {
+		const [mode, days] = await Promise.all([
+			this.getConfig('sso_session_lifetime_mode'),
+			this.getConfig('sso_session_lifetime_days'),
+		]);
+		const seed = ssoEnvRows(Config.auth.sso);
+		const configs = new Map<string, string>();
+		const modeValue = mode ?? seed.get('sso_session_lifetime_mode');
+		const daysValue = days ?? seed.get('sso_session_lifetime_days');
+		if (modeValue !== undefined) configs.set('sso_session_lifetime_mode', modeValue);
+		if (daysValue !== undefined) configs.set('sso_session_lifetime_days', daysValue);
+		return readStoredSsoSessionLifetime(configs);
+	}
+
 	async setSsoConfig(config: Partial<InstanceSsoConfig>): Promise<InstanceSsoConfig> {
 		const configs = await this.getAllConfigs();
 		const fromEnv = ssoEnvRows(Config.auth.sso);
@@ -3777,6 +3893,8 @@ export class InstanceConfigRepository {
 				current.groupRoleMappings,
 				formatSsoGroupRoleMappings,
 			),
+			ssoRow('sso_session_lifetime_mode', config.sessionLifetimeMode, current.sessionLifetimeMode, String),
+			ssoRow('sso_session_lifetime_days', config.sessionLifetimeDays, current.sessionLifetimeDays, String),
 		];
 		if (config.clientSecret !== undefined) {
 			rows.push(ssoRow('sso_client_secret', config.clientSecret, current.clientSecret ?? null, formatSsoString));

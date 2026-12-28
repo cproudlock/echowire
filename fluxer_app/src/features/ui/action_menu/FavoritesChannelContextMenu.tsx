@@ -9,10 +9,10 @@ import {removeFromFavoriteChannelsDescriptor} from '@app/features/favorites/util
 import type {Guild} from '@app/features/guild/models/Guild';
 import {
 	CHANGE_NICKNAME_DESCRIPTOR,
-	CHANNEL_REMOVED_FROM_FAVORITES_DESCRIPTOR,
 	COPY_LINK_DESCRIPTOR,
 	LINK_COPIED_TO_CLIPBOARD_DESCRIPTOR,
 	OPEN_LINK_DESCRIPTOR,
+	REMOVED_FROM_FAVORITES_TOAST_DESCRIPTOR,
 	UNCATEGORIZED_DESCRIPTOR,
 } from '@app/features/i18n/utils/CommonMessageDescriptors';
 import Favorites, {type FavoriteChannel} from '@app/features/messaging/state/Favorites';
@@ -24,8 +24,8 @@ import {
 	ChangeNicknameIcon,
 	CopyLinkIcon,
 	DeleteIcon,
+	FavoriteIcon,
 	OpenInCommunityIcon,
-	RemoveFromFavoritesIcon,
 } from '@app/features/ui/action_menu/ContextMenuIcons';
 import {
 	ChannelNotificationSettingsMenuItem,
@@ -86,7 +86,7 @@ export const FavoritesChannelContextMenu: React.FC<FavoritesChannelContextMenuPr
 		};
 		const handleRemoveFromFavorites = () => {
 			Favorites.removeChannel(favoriteChannel.channelId);
-			ToastCommands.createToast({type: 'success', children: i18n._(CHANNEL_REMOVED_FROM_FAVORITES_DESCRIPTOR)});
+			ToastCommands.createToast({type: 'success', children: i18n._(REMOVED_FROM_FAVORITES_TOAST_DESCRIPTOR)});
 			onClose();
 		};
 		const handleMoveTo = (categoryId: string | null) => {
@@ -276,9 +276,7 @@ export const FavoritesChannelContextMenu: React.FC<FavoritesChannelContextMenuPr
 				</MenuGroup>
 				<MenuGroup data-flx="ui.action-menu.favorites-channel-context-menu.menu-group--9">
 					<MenuItem
-						icon={
-							<RemoveFromFavoritesIcon data-flx="ui.action-menu.favorites-channel-context-menu.remove-from-favorites-icon" />
-						}
+						icon={<FavoriteIcon data-flx="ui.action-menu.favorites-channel-context-menu.remove-from-favorites-icon" />}
 						onClick={handleRemoveFromFavorites}
 						danger
 						data-flx="ui.action-menu.favorites-channel-context-menu.menu-item.remove-from-favorites--2"

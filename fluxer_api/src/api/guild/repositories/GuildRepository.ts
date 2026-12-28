@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type {EmojiID, GuildID, RoleID, StickerID, UserID} from '@app/api/BrandedTypes';
+import type {EmojiID, GuildID, RoleID, SoundboardSoundID, StickerID, UserID} from '@app/api/BrandedTypes';
 import {enqueueRemoveThreadMemberships} from '@app/api/channel/threads/ThreadJobs';
 import {
 	BatchBuilder,
@@ -19,6 +19,7 @@ import {
 	GUILD_EMOJI_COLUMNS,
 	GUILD_MEMBER_COLUMNS,
 	GUILD_ROLE_COLUMNS,
+	GUILD_SOUNDBOARD_SOUND_COLUMNS,
 	GUILD_STICKER_COLUMNS,
 	type GuildAuditLogRow,
 	type GuildBanByEmailHashRow,
@@ -31,6 +32,8 @@ import {
 	type GuildMembershipMetadataRow,
 	type GuildRoleRow,
 	type GuildRow,
+	type GuildSoundboardSoundBySoundIdRow,
+	type GuildSoundboardSoundRow,
 	type GuildStickerRow,
 } from '@app/api/database/types/GuildTypes';
 import {isTainted} from '@app/api/experiment/ChannelThreadsGate';
@@ -46,6 +49,7 @@ import {GuildBan} from '@app/api/models/GuildBan';
 import {GuildEmoji} from '@app/api/models/GuildEmoji';
 import {GuildMember} from '@app/api/models/GuildMember';
 import {GuildRole} from '@app/api/models/GuildRole';
+import {GuildSoundboardSound} from '@app/api/models/GuildSoundboardSound';
 import {GuildSticker} from '@app/api/models/GuildSticker';
 import {
 	GuildAuditLogs,
@@ -62,6 +66,8 @@ import {
 	GuildMembersByUserId,
 	GuildMembershipMetadata,
 	GuildRoles,
+	GuildSoundboardSounds,
+	GuildSoundboardSoundsBySoundId,
 	GuildStickers,
 	GuildStickersByStickerId,
 	Guilds,
@@ -105,6 +111,10 @@ const FETCH_MEMBERSHIP_METADATA_QUERY = GuildMembershipMetadata.selectCql({
 	where: [GuildMembershipMetadata.where.eq('guild_id'), GuildMembershipMetadata.where.eq('user_id')],
 	limit: 1,
 });
+
+function isMemberRow(row: GuildMemberRow): boolean {
+	return row.joined_at != null;
+}
 
 function createPaginatedFirstPageQuery(limit: number) {
 	return GuildMembers.select({
@@ -170,6 +180,28 @@ const FETCH_GUILD_EMOJI_BY_EMOJI_ID_ONLY_QUERY = GuildEmojisByEmojiId.selectCql(
 	where: GuildEmojisByEmojiId.where.eq('emoji_id'),
 	limit: 1,
 });
+
+const FETCH_GUILD_SOUNDBOARD_SOUNDS_BY_GUILD_ID_QUERY = GuildSoundboardSounds.selectCql({
+	where: GuildSoundboardSounds.where.eq('guild_id'),
+});
+
+const FETCH_GUILD_SOUNDBOARD_SOUND_QUERY = GuildSoundboardSounds.selectCql({
+	where: [GuildSoundboardSounds.where.eq('guild_id'), GuildSoundboardSounds.where.eq('sound_id')],
+	limit: 1,
+});
+
+const FETCH_GUILD_SOUNDBOARD_SOUND_GUILD_BY_SOUND_ID_QUERY = GuildSoundboardSoundsBySoundId.selectCql({
+	where: GuildSoundboardSoundsBySoundId.where.eq('sound_id'),
+	limit: 1,
+});
+
+const SOUNDBOARD_SOUND_GUILDS_FIRST_PAGE_QUERY = (limit: number) => GuildSoundboardSoundsBySoundId.select({limit});
+
+const SOUNDBOARD_SOUND_GUILDS_PAGE_QUERY = (limit: number) =>
+	GuildSoundboardSoundsBySoundId.select({
+		where: GuildSoundboardSoundsBySoundId.where.tokenGt('sound_id', 'after_sound_id'),
+		limit,
+	});
 
 const FETCH_GUILD_STICKERS_BY_GUILD_ID_QUERY = GuildStickers.selectCql({
 	where: GuildStickers.where.eq('guild_id'),
@@ -294,14 +326,14 @@ export class GuildRepository {
 			guild_id: guildId,
 			user_id: userId,
 		});
-		return member ? new GuildMember(member) : null;
+		return member && isMemberRow(member) ? new GuildMember(member) : null;
 	}
 
 	async listMembers(guildId: GuildID): Promise<Array<GuildMember>> {
 		const members = await fetchMany<GuildMemberRow>(FETCH_GUILD_MEMBERS_BY_GUILD_ID_QUERY, {
 			guild_id: guildId,
 		});
-		return members.map((member) => new GuildMember(member));
+		return members.filter(isMemberRow).map((member) => new GuildMember(member));
 	}
 
 	async countMembers(guildId: GuildID): Promise<number> {
@@ -328,11 +360,13 @@ export class GuildRepository {
 		const guildId = data.guild_id;
 		const userId = data.user_id;
 		const result = await executeVersionedUpdate<GuildMemberRow, 'guild_id' | 'user_id'>(
-			async () =>
-				fetchOne<GuildMemberRow>(FETCH_GUILD_MEMBER_BY_GUILD_AND_USER_ID_QUERY, {
+			async () => {
+				const row = await fetchOne<GuildMemberRow>(FETCH_GUILD_MEMBER_BY_GUILD_AND_USER_ID_QUERY, {
 					guild_id: guildId,
 					user_id: userId,
-				}),
+				});
+				return row && isMemberRow(row) ? row : null;
+			},
 			(current) => ({
 				pk: {guild_id: guildId, user_id: userId},
 				patch: buildPatchFromData(data, current, GUILD_MEMBER_COLUMNS, ['guild_id', 'user_id']),
@@ -350,22 +384,23 @@ export class GuildRepository {
 	}
 
 	async listMembersPaginated(guildId: GuildID, limit: number, afterUserId?: UserID): Promise<Array<GuildMember>> {
-		let rows: Array<GuildMemberRow>;
-		if (afterUserId) {
-			rows = await fetchMany<GuildMemberRow>(
-				createPaginatedQuery(limit).bind({
-					guild_id: guildId,
-					user_id: afterUserId,
-				}),
+		const members: Array<GuildMember> = [];
+		let cursor = afterUserId;
+		while (members.length < limit) {
+			const wanted = limit - members.length;
+			const rows = await fetchMany<GuildMemberRow>(
+				cursor
+					? createPaginatedQuery(wanted).bind({guild_id: guildId, user_id: cursor})
+					: createPaginatedFirstPageQuery(wanted).bind({guild_id: guildId}),
 			);
-		} else {
-			rows = await fetchMany<GuildMemberRow>(
-				createPaginatedFirstPageQuery(limit).bind({
-					guild_id: guildId,
-				}),
-			);
+			for (const row of rows) {
+				if (isMemberRow(row)) members.push(new GuildMember(row));
+			}
+			const last = rows[rows.length - 1];
+			if (rows.length < wanted || !last) break;
+			cursor = last.user_id;
 		}
-		return rows.map((row) => new GuildMember(row));
+		return members;
 	}
 
 	private async deleteMemberRows(guildId: GuildID, userId: UserID): Promise<void> {
@@ -825,16 +860,78 @@ export class GuildRepository {
 		await batch.execute();
 	}
 
+	async getSoundboardSound(guildId: GuildID, soundId: SoundboardSoundID): Promise<GuildSoundboardSound | null> {
+		const sound = await fetchOne<GuildSoundboardSoundRow>(FETCH_GUILD_SOUNDBOARD_SOUND_QUERY, {
+			guild_id: guildId,
+			sound_id: soundId,
+		});
+		return sound ? new GuildSoundboardSound(sound) : null;
+	}
+
+	async getSoundboardSoundById(soundId: SoundboardSoundID): Promise<GuildSoundboardSound | null> {
+		const lookup = await fetchOne<GuildSoundboardSoundBySoundIdRow>(
+			FETCH_GUILD_SOUNDBOARD_SOUND_GUILD_BY_SOUND_ID_QUERY,
+			{sound_id: soundId},
+		);
+		return lookup ? this.getSoundboardSound(lookup.guild_id, soundId) : null;
+	}
+
+	async listSoundboardSounds(guildId: GuildID): Promise<Array<GuildSoundboardSound>> {
+		const sounds = await fetchMany<GuildSoundboardSoundRow>(FETCH_GUILD_SOUNDBOARD_SOUNDS_BY_GUILD_ID_QUERY, {
+			guild_id: guildId,
+		});
+		return sounds.map((sound) => new GuildSoundboardSound(sound));
+	}
+
+	async listSoundboardSoundGuildsPaginated(
+		limit: number,
+		afterSoundId?: SoundboardSoundID,
+	): Promise<Array<GuildSoundboardSoundBySoundIdRow>> {
+		if (afterSoundId === undefined) {
+			return fetchMany<GuildSoundboardSoundBySoundIdRow>(SOUNDBOARD_SOUND_GUILDS_FIRST_PAGE_QUERY(limit).bind({}));
+		}
+		return fetchMany<GuildSoundboardSoundBySoundIdRow>(
+			SOUNDBOARD_SOUND_GUILDS_PAGE_QUERY(limit).bind({after_sound_id: afterSoundId}),
+		);
+	}
+
+	async upsertSoundboardSound(data: GuildSoundboardSoundRow): Promise<GuildSoundboardSound> {
+		const guildId = data.guild_id;
+		const soundId = data.sound_id;
+		const result = await executeVersionedUpdate<GuildSoundboardSoundRow, 'guild_id' | 'sound_id'>(
+			async () =>
+				fetchOne<GuildSoundboardSoundRow>(FETCH_GUILD_SOUNDBOARD_SOUND_QUERY, {
+					guild_id: guildId,
+					sound_id: soundId,
+				}),
+			(current) => ({
+				pk: {guild_id: guildId, sound_id: soundId},
+				patch: buildPatchFromData(data, current, GUILD_SOUNDBOARD_SOUND_COLUMNS, ['guild_id', 'sound_id']),
+			}),
+			GuildSoundboardSounds,
+		);
+		await upsertOne(GuildSoundboardSoundsBySoundId.insert({sound_id: soundId, guild_id: guildId}));
+		return new GuildSoundboardSound({...data, version: result.finalVersion ?? 1});
+	}
+
+	async deleteSoundboardSound(guildId: GuildID, soundId: SoundboardSoundID): Promise<void> {
+		const batch = new BatchBuilder();
+		batch.addPrepared(GuildSoundboardSounds.deleteByPk({guild_id: guildId, sound_id: soundId}));
+		batch.addPrepared(GuildSoundboardSoundsBySoundId.deleteByPk({sound_id: soundId}));
+		await batch.execute();
+	}
+
 	async delete(guildId: GuildID, ownerId?: UserID): Promise<void> {
 		const guild = await this.findUnique(guildId);
 		if (!guild) {
 			return;
 		}
 		const actualOwnerId = ownerId ?? guild.ownerId;
-		const [members, roles, emojis] = await Promise.all([
+		const [members, roles, emojis, soundboardSounds] = await Promise.all([
 			this.listMembers(guildId),
 			this.listRoles(guildId),
 			this.listEmojis(guildId),
+			this.listSoundboardSounds(guildId),
 		]);
 		const BATCH_SIZE = 50;
 		for (let i = 0; i < members.length; i += BATCH_SIZE) {
@@ -849,8 +946,30 @@ export class GuildRepository {
 			const emojiBatch = emojis.slice(i, i + BATCH_SIZE);
 			await Promise.all(emojiBatch.map((emoji) => this.deleteEmoji(guildId, emoji.id)));
 		}
+		for (const sound of soundboardSounds) {
+			await this.deleteSoundboardSound(guildId, sound.id);
+		}
 		await this.deleteAllBansForGuild(guildId);
 		await this.deleteGuildRow(guildId, actualOwnerId);
+		const lateMembers = await this.listMembers(guildId);
+		for (let i = 0; i < lateMembers.length; i += BATCH_SIZE) {
+			const memberBatch = lateMembers.slice(i, i + BATCH_SIZE);
+			await Promise.all(memberBatch.map((member) => this.deleteMemberRows(guildId, member.userId)));
+		}
+	}
+
+	async deleteMemberOfMissingGuild(guildId: GuildID, userId: UserID): Promise<boolean> {
+		this.requestCache?.guilds.delete(guildId);
+		const [guild] = await fetchMany<GuildRow>(
+			FETCH_GUILD_BY_ID_QUERY,
+			{guild_id: guildId},
+			{consistency: 'localQuorum'},
+		);
+		if (guild) {
+			return false;
+		}
+		await this.deleteMemberRows(guildId, userId);
+		return true;
 	}
 
 	async deleteMember(guildId: GuildID, userId: UserID): Promise<void> {

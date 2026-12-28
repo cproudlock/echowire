@@ -39,6 +39,7 @@ import {favoriteFileSize} from '@app/features/favorites/utils/FavoriteFileSize';
 import {FavoritesTransfer} from '@app/features/favorites/utils/FavoritesFiles';
 import {CANCEL_DESCRIPTOR, TRY_AGAIN_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {openExternalUrlWithWarning} from '@app/features/messaging/utils/ExternalLinkUtils';
+import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import {Button} from '@app/features/ui/button/Button';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import {Switch} from '@app/features/ui/components/form/FormSwitch';
@@ -74,7 +75,7 @@ const KEEP_COPIES_DESCRIPTOR = msg({
 });
 const KEEP_COPIES_TEXT_DESCRIPTOR = msg({
 	message:
-		'echowire saves every favorite as a file in a folder you choose and updates the folder when you add or remove favorites. If the original file of a favorite is no longer available, you can restore it from this copy.',
+		'echowire copies every favorite into a folder you choose and updates the folder when you add or remove favorites. If the original file of a favorite is no longer available, you can restore it from its copy in that folder.',
 	comment: 'Description of the switch that keeps copies of favorites on this computer.',
 });
 const TURNED_OFF_DESCRIPTOR = msg({
@@ -547,7 +548,7 @@ const FavoritesSettingsSections = observer(() => {
 						onClick={() => openExternalUrlWithWarning(helpUrl)}
 						data-flx="favorites.settings.footer.help"
 					>
-						<QuestionIcon weight="fill" size={16} data-flx="favorites.settings.footer.help-icon" />
+						<QuestionIcon weight="fill" size={remFromPx(16)} data-flx="favorites.settings.footer.help-icon" />
 						{i18n._(HOW_FAVORITES_WORKS_DESCRIPTOR)}
 					</button>
 				</div>

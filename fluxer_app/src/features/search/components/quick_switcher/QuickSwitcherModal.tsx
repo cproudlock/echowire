@@ -32,6 +32,11 @@ import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import LayerManager from '@app/features/ui/state/LayerManager';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
+import {appZoomPx} from '@app/features/ui/utils/AppZoomUtils';
+import type {VoiceJoinInputEvent} from '@app/features/voice/engine/VoiceJoinGuards';
+import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
+import {HOVER_INTENT_MS} from '@app/features/voice/presentation/VoicePresentationTimings';
+import {isFluxerVoiceSwitchOn} from '@app/features/voice/state/FluxerVoiceSwitch';
 import {QuickSwitcherResultTypes} from '@fluxer/constants/src/QuickSwitcherConstants';
 import {msg, ph} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -148,12 +153,26 @@ const ResultRow = observer(
 		index: number;
 		isKeyboardSelected: boolean;
 		onHover: (index: number) => void;
-		onConfirm: (result: QuickSwitcherExecutableResult) => void;
+		onConfirm: (result: QuickSwitcherExecutableResult, inNewTab: boolean, event: VoiceJoinInputEvent) => void;
 		optionId: string;
 		positionInSet: number;
 		setSize: number;
 	}) => {
 		const {i18n} = useLingui();
+		const voiceTarget =
+			result.type === QuickSwitcherResultTypes.VOICE_CHANNEL && result.guild
+				? {guildId: result.guild.id, channelId: result.channel.id}
+				: null;
+		const voiceGuildId = voiceTarget?.guildId ?? null;
+		const voiceChannelId = voiceTarget?.channelId ?? null;
+		useEffect(() => {
+			if (!isKeyboardSelected || voiceChannelId === null || !isFluxerVoiceSwitchOn()) return;
+			const timer = window.setTimeout(
+				() => VoiceRuntime.prewarmVoiceTarget('quickSwitcher', voiceGuildId, voiceChannelId),
+				HOVER_INTENT_MS,
+			);
+			return () => window.clearTimeout(timer);
+		}, [isKeyboardSelected, voiceGuildId, voiceChannelId]);
 		if (result.type === QuickSwitcherResultTypes.HEADER) {
 			return (
 				<div
@@ -181,14 +200,19 @@ const ResultRow = observer(
 		const handleMouseEnter = () => onHover(index);
 		const handleClick = (event: React.MouseEvent) => {
 			event.preventDefault();
-			onConfirm(executableResult);
+			onConfirm(executableResult, event.metaKey || event.ctrlKey, event);
+		};
+		const handleAuxClick = (event: React.MouseEvent) => {
+			if (event.button !== 1) return;
+			event.preventDefault();
+			onConfirm(executableResult, true, event);
 		};
 		const handleOptionKeyDown = (event: React.KeyboardEvent) => {
 			if (!isKeyboardActivationKey(event.key)) {
 				return;
 			}
 			event.preventDefault();
-			onConfirm(executableResult);
+			onConfirm(executableResult, event.metaKey || event.ctrlKey, event);
 		};
 		const iconRendered = renderIcon(
 			executableResult,
@@ -223,9 +247,10 @@ const ResultRow = observer(
 					className={clsx(quickStyles.option, isActive && quickStyles.optionActive)}
 					onMouseEnter={handleMouseEnter}
 					onMouseDown={(event) => {
-						if (event.button === 0) event.preventDefault();
+						if (event.button === 0 || event.button === 1) event.preventDefault();
 					}}
 					onClick={handleClick}
+					onAuxClick={handleAuxClick}
 					onKeyDown={handleOptionKeyDown}
 					onContextMenu={(event) => handleContextMenu(event, executableResult)}
 					key={key}
@@ -340,7 +365,8 @@ const QuickSwitcherModalComponent: React.FC = observer(() => {
 				break;
 			case 'Enter':
 				event.preventDefault();
-				await QuickSwitcherCommands.confirmSelection();
+				if (event.metaKey || event.ctrlKey) await QuickSwitcherCommands.confirmSelectionInNewTab(event.timeStamp);
+				else await QuickSwitcherCommands.confirmSelection(event.timeStamp);
 				break;
 			default:
 				break;
@@ -364,9 +390,14 @@ const QuickSwitcherModalComponent: React.FC = observer(() => {
 		},
 		[isKeyboardNavigating],
 	);
-	const handleConfirm = useCallback((result: QuickSwitcherExecutableResult) => {
-		void QuickSwitcherCommands.switchTo(result);
-	}, []);
+	const handleConfirm = useCallback(
+		(result: QuickSwitcherExecutableResult, inNewTab: boolean, event: VoiceJoinInputEvent) => {
+			void (inNewTab
+				? QuickSwitcherCommands.switchToInNewTab(result, event.timeStamp)
+				: QuickSwitcherCommands.switchTo(result, event.timeStamp));
+		},
+		[],
+	);
 	useEffect(() => {
 		const scroller = scrollerRef.current;
 		if (!scroller) {
@@ -382,7 +413,7 @@ const QuickSwitcherModalComponent: React.FC = observer(() => {
 		}
 		const node = document.getElementById(getQuickSwitcherOptionId(listboxId, selectedIndex));
 		if (node) {
-			scroller.revealElement({node, padding: SELECTED_ROW_SCROLL_PADDING});
+			scroller.revealElement({node, padding: appZoomPx(SELECTED_ROW_SCROLL_PADDING, node.ownerDocument)});
 		}
 	}, [isKeyboardNavigating, listboxId, query, results, selectedIndex]);
 	const sections = useMemo(() => createSections(results), [results]);

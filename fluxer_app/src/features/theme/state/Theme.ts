@@ -75,6 +75,11 @@ class Theme {
 		return this.resolvePreference(ThemeProfile.themePreference);
 	}
 
+	get authTheme(): ExplicitTheme {
+		// Echowire: the sign-in pages are always dark, on the logo's navy, whatever theme the app uses.
+		return ThemeTypes.DARK;
+	}
+
 	themeFor(target: ThemeTarget): ExplicitTheme {
 		return this.resolvePreference(ThemeProfile.themePreferenceFor(target));
 	}

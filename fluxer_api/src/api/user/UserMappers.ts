@@ -216,6 +216,7 @@ export function mapUserToPrivateResponse(user: User): UserPrivateResponse {
 						message_count: user.pendingBulkMessageDeletionMessageCount ?? 0,
 					}
 				: null,
+		pending_deletion_at: user.pendingDeletionAt?.toISOString() ?? null,
 	};
 }
 
@@ -467,6 +468,9 @@ export function mapUserGuildSettingsToResponse(
 				)
 			: null,
 		unread_badges: settings.unreadBadges ?? null,
+		...(settings.joinSoundId === null || settings.joinSoundGuildId === null
+			? {}
+			: {join_sound: {sound_id: settings.joinSoundId.toString(), guild_id: settings.joinSoundGuildId.toString()}}),
 		version: settings.version,
 	};
 }

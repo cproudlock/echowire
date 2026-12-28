@@ -19,8 +19,9 @@ import {appendWindowsGpuDriverWorkaroundSwitches} from '@electron/main/ChromiumR
 import {isUpdateOnDemandLaunch} from '@electron/main/DesktopDebugInfo';
 import {prewarmSystemCertificateStore} from '@electron/main/DesktopTrustedCertificates';
 import {armDesktopUpdate, checkDesktopUpdateNow} from '@electron/main/DesktopUpdateGate';
-import {armDesktopUpdatePoll, wakeDesktopUpdatePoll} from '@electron/main/DesktopUpdatePoll';
+import {armDesktopUpdatePoll, stopDesktopUpdatePoll, wakeDesktopUpdatePoll} from '@electron/main/DesktopUpdatePoll';
 import {DesktopUpdateRun, type DesktopUpdateTakeover} from '@electron/main/DesktopUpdateRun';
+import {hideDockWhenHeadless} from '@electron/main/HeadlessLaunch';
 import {isDesktopUpdateRequested, shouldDisableModuleUpdatesForLaunch} from '@electron/main/LaunchOptions';
 import {relaunchStableLaunchPath} from '@electron/main/LinuxLaunchPath';
 import {getDesktopLocalAppProtocol} from '@electron/main/LocalAppProtocol';
@@ -52,6 +53,7 @@ import {
 	ModuleUpdaterStatus,
 } from '@electron/main/ModuleUpdater';
 import {armNativeProbeCache} from '@electron/main/NativeProbeCache';
+import {confirmPortableUpdate, discardPortableUpdate} from '@electron/main/PortableUpdate';
 import {applyPreReadyChromiumConfiguration} from '@electron/main/PreReadyChromium';
 import {resolveDesktopPackageOrigin} from '@electron/main/ShellDownloadFormats';
 import {resolveShellUpdatePlan, ShellUpdateCapability} from '@electron/main/ShellUpdateCapability';
@@ -179,6 +181,11 @@ function reportModuleLaunch(permit: ModuleLaunchPermit, logger: BootstrapLogger)
 	}
 }
 
+function isMainWindowVisible(): boolean {
+	const window = getMainWindow();
+	return window != null && !window.isDestroyed() && window.isVisible();
+}
+
 async function runBootstrap(): Promise<void> {
 	const logger = createChildLogger('Bootstrap');
 	const userDataConfig = configureProcessStorage();
@@ -241,6 +248,8 @@ async function runBootstrap(): Promise<void> {
 	await app.whenReady();
 	const whenReadyMs = process.uptime() * 1000;
 	if (hasQuitStarted()) return;
+	if (userDataConfig.portable) confirmPortableUpdate();
+	hideDockWhenHeadless();
 	mainApp.initializeMainWindowStartup();
 	decryptBootStatePrewarm();
 	prewarmSystemCertificateStore();
@@ -395,6 +404,9 @@ async function runModuleBootstrap(
 				} catch (error) {
 					logger.warn('Failed to reclaim abandoned AppImage staging directories', error);
 				}
+			}
+			if (shellUpdatePlan.capability === ShellUpdateCapability.SELF_UPDATE && shellUpdatePlan.updater === 'portable') {
+				discardPortableUpdate(shellUpdatePlan.target);
 			}
 		})().catch((error: unknown) => logger.warn('Failed to reclaim abandoned AppImage updates', error));
 	});
@@ -818,14 +830,19 @@ async function runModuleBootstrap(
 				return;
 			}
 			desktopUpdate.markLaunchSettled();
+			if (hasQuitStarted()) {
+				return;
+			}
 			armDesktopUpdatePoll({
 				plan: resolveModulePollPlan(readDevModulePollInterval()),
 				check: () => checkDesktopUpdateNow(),
+				isWindowShown: isMainWindowVisible,
 				logger,
 			});
 			observeRendererLaunchConfirmed(wakeDesktopUpdatePoll);
 		});
 		app.once('before-quit', () => {
+			stopDesktopUpdatePoll();
 			closeSplashWindow();
 		});
 		if (hasQuitStarted()) {

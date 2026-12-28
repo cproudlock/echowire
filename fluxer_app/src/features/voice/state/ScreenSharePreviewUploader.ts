@@ -6,11 +6,12 @@ import {http} from '@app/features/platform/transport/RestTransport';
 import {HttpError} from '@app/features/platform/types/EndpointError';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {deferUntilModulesLoaded} from '@app/features/platform/utils/DeferUntilModulesLoaded';
-import PrivacyPreferences from '@app/features/user/state/PrivacyPreferences';
+import {safeReaction} from '@app/features/platform/utils/SafeReaction';
 import {getStreamKey, parseStreamKey} from '@app/features/voice/components/StreamKeys';
 import MediaEngine from '@app/features/voice/engine/MediaEngineFacade';
 import LocalVoiceState from '@app/features/voice/state/LocalVoiceState';
-import {buildPreviewBlobFromVideo} from '@app/features/voice/utils/previewEncoding';
+import ScreenSharePreviewSession from '@app/features/voice/state/ScreenSharePreviewSession';
+import {buildPreviewBlobFromRgba, buildPreviewBlobFromVideo} from '@app/features/voice/utils/previewEncoding';
 import {
 	getUploadUrlExpiresAtMs,
 	isUploadUrlFresh,
@@ -19,6 +20,7 @@ import {
 } from '@app/features/voice/utils/StreamPreviewUploadPolicy';
 import {STREAM_PREVIEW_CONTENT_TYPE_JPEG} from '@fluxer/constants/src/StreamConstants';
 import type {StreamPreviewUploadUrlResponseSchema} from '@fluxer/schema/src/domains/channel/ChannelRequestSchemas';
+import {nativeScreenShareOf} from '@fluxer/voice_client/livekit';
 import {type Room, RoomEvent, Track} from 'livekit-client';
 import {reaction} from 'mobx';
 
@@ -122,9 +124,9 @@ function startScreenSharePreviewUploadSession({streamKey, channelId}: ScreenShar
 	const lastNoPayloadLogAtRef = {current: 0};
 	const uploadUrlRef: {current: StreamPreviewUploadUrlCacheEntry | null} = {current: null};
 	logger.debug('useScreensharePreviewUploader: starting upload schedule', {streamKey, channelId});
+	ScreenSharePreviewSession.attachStream(streamKey);
 	let disposed = false;
 	let pendingUploadAfterCurrent = false;
-	let deletePreviewAfterCurrentUpload = false;
 	const scheduler = new StreamPreviewUploadScheduler();
 	const isUploadActive = () => {
 		if (disposed) return false;
@@ -133,6 +135,11 @@ function startScreenSharePreviewUploadSession({streamKey, channelId}: ScreenShar
 	const captureFrame = async (): Promise<Blob | null> => {
 		const track = getLocalScreenShareMediaStreamTrack();
 		if (!track) return null;
+		const nativeShare = nativeScreenShareOf(track);
+		if (nativeShare !== null) {
+			const snapshot = await nativeShare.snapshotPreview();
+			return snapshot === null ? null : await buildPreviewBlobFromRgba(snapshot);
+		}
 		const captureVideoEl = document.createElement('video');
 		captureVideoEl.muted = true;
 		captureVideoEl.playsInline = true;
@@ -146,18 +153,6 @@ function startScreenSharePreviewUploadSession({streamKey, channelId}: ScreenShar
 		} finally {
 			captureVideoEl.pause();
 			captureVideoEl.srcObject = null;
-		}
-	};
-	const deletePreview = () => {
-		http.delete(Endpoints.STREAM_PREVIEW(streamKey)).catch((error: unknown) => {
-			logger.warn('Failed to delete screenshare preview', {streamKey, error});
-		});
-	};
-	const removePreview = () => {
-		uploadUrlRef.current = null;
-		deletePreview();
-		if (uploadInFlightRef.current) {
-			deletePreviewAfterCurrentUpload = true;
 		}
 	};
 	const getPreviewUploadUrl = async (): Promise<StreamPreviewUploadUrlResponseSchema> => {
@@ -210,6 +205,7 @@ function startScreenSharePreviewUploadSession({streamKey, channelId}: ScreenShar
 					auth: 'none',
 					headers: {'Content-Type': contentType},
 				});
+				if (response.ok) ScreenSharePreviewSession.noteUploaded(streamKey);
 				if (!isUploadActive()) return false;
 				if (response.ok) {
 					return true;
@@ -239,8 +235,8 @@ function startScreenSharePreviewUploadSession({streamKey, channelId}: ScreenShar
 			pendingUploadAfterCurrent = true;
 			return false;
 		}
-		if (PrivacyPreferences.getDisableStreamPreviews()) {
-			logger.debug('useScreensharePreviewUploader: stream previews disabled by user preference');
+		if (ScreenSharePreviewSession.arePreviewsDisabled()) {
+			logger.debug('useScreensharePreviewUploader: stream previews disabled');
 			return false;
 		}
 		uploadInFlightRef.current = true;
@@ -275,19 +271,9 @@ function startScreenSharePreviewUploadSession({streamKey, channelId}: ScreenShar
 			return false;
 		} finally {
 			uploadInFlightRef.current = false;
-			if (deletePreviewAfterCurrentUpload) {
-				deletePreviewAfterCurrentUpload = false;
-				if (PrivacyPreferences.getDisableStreamPreviews()) {
-					uploadUrlRef.current = null;
-					deletePreview();
-				}
-			}
-			if (pendingUploadAfterCurrent && isUploadActive()) {
-				pendingUploadAfterCurrent = false;
-				void uploadPreview();
-			} else {
-				pendingUploadAfterCurrent = false;
-			}
+			const pending = pendingUploadAfterCurrent;
+			pendingUploadAfterCurrent = false;
+			if (pending && isUploadActive()) void uploadPreview();
 		}
 	};
 	let timeoutId: number | null = null;
@@ -304,7 +290,7 @@ function startScreenSharePreviewUploadSession({streamKey, channelId}: ScreenShar
 	};
 	const scheduleDriver = (delayMs: number) => {
 		if (!isUploadActive()) return;
-		if (PrivacyPreferences.getDisableStreamPreviews()) return;
+		if (ScreenSharePreviewSession.arePreviewsDisabled()) return;
 		clearDriverTimer();
 		timeoutId = window.setTimeout(() => {
 			timeoutId = null;
@@ -321,19 +307,19 @@ function startScreenSharePreviewUploadSession({streamKey, channelId}: ScreenShar
 		pendingUploadAfterCurrent = false;
 		clearDriverTimer();
 	};
-	const disposePreviewsDisabledReaction = reaction(
-		() => PrivacyPreferences.getDisableStreamPreviews(),
+	const disposePreviewsDisabledReaction = safeReaction(
+		() => ScreenSharePreviewSession.arePreviewsDisabled(),
 		(previewsDisabled) => {
 			if (!isUploadActive()) return;
 			if (previewsDisabled) {
 				stopUploads();
-				removePreview();
+				uploadUrlRef.current = null;
 			} else {
 				startUploads();
 			}
 		},
 	);
-	if (!PrivacyPreferences.getDisableStreamPreviews()) {
+	if (!ScreenSharePreviewSession.arePreviewsDisabled()) {
 		startUploads();
 	}
 	return () => {

@@ -37,6 +37,10 @@ import {
 	DomainMigrationConfigUpdateRequest,
 } from '@fluxer/schema/src/domains/admin/DomainMigrationSchemas';
 import {
+	FluxerVoiceConfigResponse,
+	FluxerVoiceConfigUpdateRequest,
+} from '@fluxer/schema/src/domains/admin/FluxerVoiceSchemas';
+import {
 	GatewayRolloutConfigResponse,
 	GatewayRolloutConfigUpdateRequest,
 } from '@fluxer/schema/src/domains/admin/GatewayRolloutSchemas';
@@ -321,6 +325,7 @@ const ReportItemOutcomeEnum = createNamedStringLiteralUnion(
 		['restricted', 'restricted', 'The reported account was restricted and the content was left up'],
 		['action_taken', 'action_taken', 'Action was taken under the rules, and the reporter is not told which'],
 		['no_violation', 'no_violation', 'The reported content or account does not break the rules and was left as it is'],
+		['support_offered', 'support_offered', 'The team sent the person support resources and left the content as it is'],
 	],
 	'What happened to the reported item',
 );
@@ -338,7 +343,7 @@ export const UpdateReportRequest = z.object({
 		),
 	resolution: ReportResolutionEnum.describe('How the report was resolved'),
 	outcome: ReportItemOutcomeEnum.optional().describe(
-		'What happened to the reported content or account. Required for actioned, where no_violation is refused. Optional for no_violation, where it can only be no_violation. Refused for duplicate. The reporter is told it',
+		'What happened to the reported content or account. Required for actioned, where no_violation and support_offered are refused. Optional for no_violation, where it can be no_violation or support_offered. Refused for duplicate. The reporter is told it',
 	),
 	duplicate_of: SnowflakeType.optional().describe(
 		'The report this one repeats. Required for duplicate and refused otherwise. The reporter is told the outcome of that report, or nothing while it has none',
@@ -627,6 +632,21 @@ const SsoGroupsClaimSchema = z
 	.max(128)
 	.describe("The claim that lists a member's groups, with groups used when it is empty");
 
+const SsoSessionLifetimeModeSchema = z
+	.enum(['inactivity', 'fixed', 'never'])
+	.describe(
+		'When single sign-on sessions end: after the set number of days without use, that many days after sign-in, or never',
+	);
+
+const SsoSessionLifetimeDaysSchema = z
+	.number()
+	.int()
+	.min(1)
+	.max(3650)
+	.describe(
+		'Days before a single sign-on session ends, counted as the lifetime mode says, and unused when it is never',
+	);
+
 const SsoConfigResponse = z.object({
 	enabled: z.boolean(),
 	enforced: z.boolean(),
@@ -650,6 +670,8 @@ const SsoConfigResponse = z.object({
 	redirect_uri: z.string().nullable(),
 	groups_claim: SsoGroupsClaimSchema.nullable(),
 	group_role_mappings: SsoGroupRoleMappingsSchema,
+	session_lifetime_mode: SsoSessionLifetimeModeSchema,
+	session_lifetime_days: SsoSessionLifetimeDaysSchema,
 });
 
 const InstanceRegistrationConfigResponse = z.object({
@@ -1124,6 +1146,7 @@ export const InstanceConfigResponse = z.object({
 	push_relay: PushRelayConfigResponse,
 	domain_migration: DomainMigrationConfigResponse,
 	voice_p2p: VoiceP2pConfigResponse,
+	fluxer_voice: FluxerVoiceConfigResponse,
 	captcha: CaptchaConfigResponse,
 	auth: AuthConfigSchema.extend({
 		instant_account_availability: InstantAccountAvailabilitySchema.describe(
@@ -1231,6 +1254,7 @@ export const InstanceConfigUpdateRequest = z.object({
 	push_relay: PushRelayConfigUpdateRequest.nullish(),
 	domain_migration: DomainMigrationConfigUpdateRequest.nullish(),
 	voice_p2p: VoiceP2pConfigUpdateRequest.nullish(),
+	fluxer_voice: FluxerVoiceConfigUpdateRequest.nullish(),
 	captcha: CaptchaConfigUpdateRequest.nullish(),
 	auth: AuthConfigUpdateRequest.nullish(),
 	accounts: AccountsConfigUpdateRequest.nullish(),
@@ -1320,6 +1344,8 @@ export const InstanceConfigUpdateRequest = z.object({
 				),
 			groups_claim: SsoGroupsClaimSchema.nullish(),
 			group_role_mappings: SsoGroupRoleMappingsSchema.optional(),
+			session_lifetime_mode: SsoSessionLifetimeModeSchema.optional(),
+			session_lifetime_days: SsoSessionLifetimeDaysSchema.optional(),
 			migrate_identities: z
 				.boolean()
 				.optional()
@@ -2144,6 +2170,14 @@ export const ListGuildMembersResponse = z.object({
 	limit: Int32Type,
 	offset: Int32Type,
 });
+export const GuildFluxerVoiceReadinessResponse = z.object({
+	member_count: Int32Type.describe('Members of the guild'),
+	bot_member_count: Int32Type.describe('Bot members found by the scan'),
+	bot_count_complete: z
+		.boolean()
+		.describe('Whether the scan read every member, false when it stopped at 50,000 members'),
+});
+export type GuildFluxerVoiceReadinessResponse = z.infer<typeof GuildFluxerVoiceReadinessResponse>;
 const GuildAssetItemSchema = z.object({
 	id: SnowflakeStringType,
 	name: z.string().max(100),
@@ -2453,6 +2487,11 @@ export const ReportAdminResponseSchema = z.object({
 	resolved_at: z.string().nullable(),
 	resolved_by_admin_id: SnowflakeStringType.nullable(),
 	public_comment: z.string().nullable(),
+	reporter_outcome: ReportItemOutcomeEnum.nullable()
+		.optional()
+		.describe(
+			'What happened to the reported item, as recorded when the report was resolved. Null while the report is open, and for a duplicate of a report that had no outcome yet',
+		),
 	mutual_dm_channel_id: SnowflakeStringType.nullable().optional(),
 	message_context: z.array(ReportMessageContextSchema).optional(),
 	message_responses: z.array(MessageResponseSchema).optional(),

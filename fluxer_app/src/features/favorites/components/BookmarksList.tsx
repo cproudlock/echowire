@@ -16,7 +16,7 @@ import {
 	runBookmarkAction,
 } from '@app/features/favorites/components/BookmarkCard';
 import {
-	BOOKMARK_MESSAGES_TO_SAVE_THEM_DESCRIPTOR,
+	BOOKMARK_A_MESSAGE_TO_FIND_IT_DESCRIPTOR,
 	COULD_NOT_LOAD_BOOKMARKS_DESCRIPTOR,
 	END_OF_BOOKMARKS_TEXT_DESCRIPTOR,
 	END_OF_BOOKMARKS_TITLE_DESCRIPTOR,
@@ -175,7 +175,7 @@ export const BookmarksList = observer(({mobile, page = false, onJump}: Bookmarks
 		setMenuItem(null);
 		if (!item) return;
 		if (action === 'jump') onJump(item);
-		else if (action === 'label') setEditingId(item.id);
+		else if (action === 'label') requestAnimationFrame(() => setEditingId(item.id));
 		else runBookmarkAction(i18n, item, action);
 	};
 	const pending = status === 'loading' || status === 'idle' || (searchActive && searching && items.length === 0);
@@ -241,7 +241,7 @@ export const BookmarksList = observer(({mobile, page = false, onJump}: Bookmarks
 			<StateMessage
 				icon={BookmarkSimpleIcon}
 				title={i18n._(NO_BOOKMARKS_YET_DESCRIPTOR)}
-				description={i18n._(BOOKMARK_MESSAGES_TO_SAVE_THEM_DESCRIPTOR)}
+				description={i18n._(BOOKMARK_A_MESSAGE_TO_FIND_IT_DESCRIPTOR)}
 				data-flx="favorites.bookmarks-list.empty"
 			/>
 		);
@@ -273,7 +273,6 @@ export const BookmarksList = observer(({mobile, page = false, onJump}: Bookmarks
 											key={item.id}
 											item={item}
 											mobile={mobile}
-											page={page}
 											onJump={onJump}
 											onOpenMenu={setMenuItem}
 											editingLabel={editingId === item.id}

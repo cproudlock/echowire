@@ -4,7 +4,7 @@ import AppStorage from '@app/features/platform/state/PersistentStorage';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {makePersistent} from '@app/features/platform/utils/MobXPersistence';
 import {initializeStore} from '@app/features/platform/utils/StoreInitialization';
-import {getCameraCaptureDimensions} from '@app/features/voice/engine/v2/VoiceEngineV2AppCameraResolutionPresets';
+import {resolveEffectiveCameraResolution} from '@app/features/voice/utils/CameraQualityOptions';
 import type {
 	CodecPreference,
 	ScreenShareContentHint,
@@ -15,7 +15,12 @@ import {
 	isVoiceNoiseSuppressionBackend,
 	type VoiceNoiseSuppressionBackend,
 } from '@app/features/voice/utils/noise_suppression/NoiseSuppressionBackends';
-import {capScreenShareResolution, type ScreenShareBitrateBudget} from '@app/features/voice/utils/ScreenShareOptions';
+import {
+	capScreenShareResolution,
+	type ScreenShareBitrateBudget,
+	type ScreenShareCursor,
+} from '@app/features/voice/utils/ScreenShareOptions';
+import type {ScreenShareDeviceAudioSource} from '@app/features/voice/utils/StreamSettingsUpdatePolicy';
 import {
 	getScreenShareBitrateCeilingBps,
 	getVideoQualityCaps,
@@ -26,8 +31,16 @@ import {
 	DEFAULT_VOICE_PROCESSING_MODE,
 	type VoiceProcessingMode,
 } from '@app/features/voice/utils/VoiceProcessingProfile';
-import {clampVoiceVolumePercent} from '@app/features/voice/utils/VoiceVolumeUtils';
+import {clampVoiceVolumePercent, cubicStoredVoiceVolumePercent} from '@app/features/voice/utils/VoiceVolumeUtils';
 import {isRecord} from '@fluxer/record_utils/src/RecordGuards';
+import {
+	DEFAULT_FLUXER_VOICE_INPUT_CHANNELS,
+	DEFAULT_FLUXER_VOICE_NOISE_MODE,
+	type FluxerVoiceInputChannels,
+	isFluxerVoiceInputChannels,
+	isFluxerVoiceNoiseMode,
+	NsMode,
+} from '@fluxer/voice_client/policy';
 import {makeAutoObservable} from 'mobx';
 
 type VoiceBackgroundMediaKind = 'static' | 'animated' | 'video';
@@ -44,6 +57,8 @@ export const BLUR_BACKGROUND_ID = 'blur';
 export type CameraResolution = 'low' | 'medium' | 'high';
 export type ScreenshareResolution = 'low_240p' | 'low_480p' | 'medium' | 'high' | 'ultra' | 'source';
 export type StreamingMode = 'gaming' | 'screenshare' | 'custom';
+export const LIVE_VIDEOS_CHOICES = [25, 16, 9, 4, 1] as const;
+export type LiveVideosChoice = (typeof LIVE_VIDEOS_CHOICES)[number];
 const logger = new Logger('VoiceSettings');
 
 const MAX_VOICE_PROCESSING_DEVICE_OVERRIDES = 16;
@@ -58,6 +73,7 @@ const DEFAULT_SCREEN_SHARE_CONTENT_HINT: ScreenShareContentHint = 'text';
 const DEFAULT_SCREEN_SHARE_ENCODER_MODE: ScreenShareEncoderMode = 'auto';
 const DEFAULT_SCREEN_SHARE_SCALABILITY_MODE: ScreenShareScalabilityModePreference = 'auto';
 export const WINDOWS_DEFAULT_PLAYBACK_DEVICE = 'default';
+export const STREAMS_OUTPUT_SAME_AS_VOICE = 'same-as-voice';
 const DEFAULT_WINDOWS_DESKTOP_AUDIO_DEVICES: ReadonlyArray<string> = [WINDOWS_DEFAULT_PLAYBACK_DEVICE];
 export const MAX_WINDOWS_DESKTOP_AUDIO_DEVICES = 16;
 const MAX_WINDOWS_DESKTOP_AUDIO_DEVICE_ID_LENGTH = 512;
@@ -65,12 +81,14 @@ const MAX_WINDOWS_DESKTOP_AUDIO_DEVICE_ID_LENGTH = 512;
 export type VoiceSettingsUpdate = Partial<{
 	inputDeviceId: string;
 	outputDeviceId: string;
+	streamsOutputDeviceId: string;
 	videoDeviceId: string;
 	inputVolume: number;
 	outputVolume: number;
 	echoCancellation: boolean;
 	autoGainControl: boolean;
 	noiseSuppressionBackend: VoiceNoiseSuppressionBackend | null;
+	fluxerVoiceNoiseMode: NsMode | null;
 	stereoMicrophone: boolean | null;
 	voiceProcessingMode: VoiceProcessingMode;
 	cameraResolution: CameraResolution;
@@ -100,6 +118,7 @@ export type VoiceSettingsUpdate = Partial<{
 	showConnectionVolumeControls: boolean;
 	pauseOwnScreenSharePreviewOnUnfocus: boolean;
 	disablePictureInPicturePopoutScreenShare: boolean;
+	qosHighPacketPriority: boolean;
 	preferredVideoCodec: CodecPreference;
 	preferredScreenShareCodec: CodecPreference;
 	screenShareAv1OptIn: boolean;
@@ -108,6 +127,7 @@ export type VoiceSettingsUpdate = Partial<{
 	screenShareEncoderMode: ScreenShareEncoderMode;
 	screenShareScalabilityMode: ScreenShareScalabilityModePreference;
 	screenShareBitrate: number | null;
+	screenShareCursor: ScreenShareCursor;
 	vadThreshold: number;
 	vadAutoSensitivity: boolean;
 
@@ -121,7 +141,9 @@ export type VoiceSettingsUpdate = Partial<{
 	screenShareAudioSourceMode: 'none' | 'system' | 'specific';
 	screenShareAudioIncludeSources: Array<Record<string, string>>;
 	screenShareAudioExcludeSources: Array<Record<string, string>>;
-	screenShareDeviceAudioUsesMicrophone: boolean;
+	screenShareDeviceAudioSource: ScreenShareDeviceAudioSource;
+	screenShareDeviceAudioIncludeSources: Array<Record<string, string>>;
+	screenShareDeviceAudioExcludeSources: Array<Record<string, string>>;
 }>;
 
 function parseVoiceSettingsStorage(raw: string | null): Record<string, unknown> {
@@ -169,6 +191,42 @@ function applyLegacyVenmicKeyMigration(parsed: Record<string, unknown>): boolean
 			delete parsed[from];
 			changed = true;
 		}
+	}
+	return changed;
+}
+
+function selectLegacyDeviceAudioSource(parsed: Record<string, unknown>): ScreenShareDeviceAudioSource {
+	if (parsed.screenShareDeviceAudioUsesMicrophone === true) return 'microphone';
+	const includeSources = parsed.screenShareAudioIncludeSources;
+	if (parsed.screenShareAudioSourceMode === 'specific' && Array.isArray(includeSources) && includeSources.length > 0) {
+		return 'apps';
+	}
+	const chosenAudioDeviceId = parsed.screenShareAudioDeviceId;
+	if (typeof chosenAudioDeviceId === 'string' && chosenAudioDeviceId !== '' && chosenAudioDeviceId !== 'default') {
+		return 'microphone';
+	}
+	return 'device';
+}
+
+function copyLegacySourceList(value: unknown): Array<unknown> {
+	return Array.isArray(value) ? [...value] : [];
+}
+
+function applyScreenShareDeviceAudioSourceMigrationV1(parsed: Record<string, unknown>): boolean {
+	let changed = false;
+	if (parsed.screenShareDeviceAudioSource === undefined) {
+		parsed.screenShareDeviceAudioSource = selectLegacyDeviceAudioSource(parsed);
+		delete parsed.screenShareDeviceAudioUsesMicrophone;
+		changed = true;
+	}
+	if (parsed.screenShareDeviceAudioIncludeSources === undefined) {
+		parsed.screenShareDeviceAudioIncludeSources =
+			parsed.screenShareDeviceAudioSource === 'apps' ? copyLegacySourceList(parsed.screenShareAudioIncludeSources) : [];
+		changed = true;
+	}
+	if (parsed.screenShareDeviceAudioExcludeSources === undefined) {
+		parsed.screenShareDeviceAudioExcludeSources = copyLegacySourceList(parsed.screenShareAudioExcludeSources);
+		changed = true;
 	}
 	return changed;
 }
@@ -314,6 +372,20 @@ function applyOutputVolumeRecalibrationMigrationV1(parsed: Record<string, unknow
 	return true;
 }
 
+function applyVolumeCurveCubicMigrationV1(parsed: Record<string, unknown>): boolean {
+	if (parsed.volumeCurveCubicV1 === true) {
+		return false;
+	}
+	for (const key of ['inputVolume', 'outputVolume'] as const) {
+		const value = parsed[key];
+		if (typeof value === 'number') {
+			parsed[key] = cubicStoredVoiceVolumePercent(value);
+		}
+	}
+	parsed.volumeCurveCubicV1 = true;
+	return true;
+}
+
 function applyScreenShareAv1OptOutMigrationV1(parsed: Record<string, unknown>): boolean {
 	if (parsed.screenShareAv1OptOutMigratedV1 === true) {
 		return false;
@@ -427,6 +499,21 @@ export function applyDeepFilterDefaultRetiredMigrationV1(parsed: Record<string, 
 	return true;
 }
 
+export function applyFluxerVoiceNoiseModeMigrationV1(parsed: Record<string, unknown>): boolean {
+	if (parsed.fluxerVoiceNoiseModeMigratedV1 === true) {
+		return false;
+	}
+	if (parsed.noiseSuppressionBackendPrefV1 === 'none') {
+		parsed.fluxerVoiceNoiseModePrefV1 = NsMode.OFF;
+	}
+	parsed.fluxerVoiceNoiseModeMigratedV1 = true;
+	return true;
+}
+
+function validateFluxerVoiceNoiseMode(value: unknown): NsMode | null {
+	return isFluxerVoiceNoiseMode(value) ? value : null;
+}
+
 function validateNoiseSuppressionBackend(value: unknown): VoiceNoiseSuppressionBackend | null {
 	return isVoiceNoiseSuppressionBackend(value) ? value : null;
 }
@@ -454,9 +541,22 @@ function validateBackgroundImages(images: unknown): Array<BackgroundImage> {
 	return validated;
 }
 
+const MIGRATION_FLAG_FIELD = /(Migrated|Recalibrated|Retired)V\d+$/;
+const FIELDS_KEPT_ON_RESET: ReadonlySet<string> = new Set(['backgroundImages']);
+
+function snapshotResettableFields(target: object): Readonly<Record<string, unknown>> {
+	const defaults: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(target)) {
+		if (MIGRATION_FLAG_FIELD.test(key) || FIELDS_KEPT_ON_RESET.has(key)) continue;
+		defaults[key] = structuredClone(value);
+	}
+	return defaults;
+}
+
 class VoiceSettings {
 	inputDeviceId = 'default';
 	outputDeviceId = 'default';
+	streamsOutputDeviceId = STREAMS_OUTPUT_SAME_AS_VOICE;
 	videoDeviceId = 'default';
 	inputVolume = 100;
 	outputVolume = 100;
@@ -465,10 +565,14 @@ class VoiceSettings {
 	// utterances, which is what made voice sound unstable over a session (#878).
 	autoGainControl = false;
 	noiseSuppressionBackendPrefV1: VoiceNoiseSuppressionBackend | null = null;
+	fluxerVoiceNoiseModePrefV1: NsMode | null = null;
+	fluxerVoiceNoiseModeMigratedV1 = false;
 	stereoMicrophonePrefV1: boolean | null = null;
 	voiceProcessingMode: VoiceProcessingMode = DEFAULT_VOICE_PROCESSING_MODE;
 	voiceProcessingDefaultsMigratedV1 = false;
 	voiceProcessingModeByDeviceLabel: Record<string, VoiceProcessingMode> = {};
+	windowsAudioEffectsByDeviceLabel: Record<string, boolean> = {};
+	inputChannelsByDeviceLabel: Record<string, FluxerVoiceInputChannels> = {};
 	cameraResolution: CameraResolution = 'medium';
 	mirrorCamera = true;
 	screenshareResolution: ScreenshareResolution = 'medium';
@@ -487,6 +591,7 @@ class VoiceSettings {
 	screenShareAudioConsentMigratedV1 = false;
 	screenShareAudioDefaultOnMigratedV1 = false;
 	outputVolumeRecalibratedV1 = false;
+	volumeCurveCubicV1 = false;
 	backgroundImageId = NONE_BACKGROUND_ID;
 	backgroundImages: Array<BackgroundImage> = [];
 	backgroundBlurStrength = CAMERA_EFFECT_STRENGTH_DEFAULT;
@@ -501,6 +606,7 @@ class VoiceSettings {
 	showConnectionVolumeControls = false;
 	pauseOwnScreenSharePreviewOnUnfocusPrefV2 = true;
 	disablePictureInPicturePopoutScreenShare = false;
+	qosHighPacketPriority = true;
 	preferredVideoCodec: CodecPreference = 'auto';
 	preferredScreenShareCodec: CodecPreference = 'auto';
 	screenShareAv1OptIn = false;
@@ -514,6 +620,7 @@ class VoiceSettings {
 	screenShareEncoderModePrefV2: ScreenShareEncoderMode = DEFAULT_SCREEN_SHARE_ENCODER_MODE;
 	screenShareScalabilityModePrefV2: ScreenShareScalabilityModePreference = DEFAULT_SCREEN_SHARE_SCALABILITY_MODE;
 	screenShareBitrate: number | null = null;
+	screenShareCursor: ScreenShareCursor = 'auto';
 	vadThreshold = 50;
 	vadAutoSensitivity = true;
 
@@ -528,21 +635,29 @@ class VoiceSettings {
 	screenShareAudioSourceMode: 'none' | 'system' | 'specific' = 'system';
 	screenShareAudioIncludeSources: Array<Record<string, string>> = [];
 	screenShareAudioExcludeSources: Array<Record<string, string>> = [];
-	screenShareDeviceAudioUsesMicrophone = false;
+	screenShareDeviceAudioSource: ScreenShareDeviceAudioSource = 'device';
+	screenShareDeviceAudioIncludeSources: Array<Record<string, string>> = [];
+	screenShareDeviceAudioExcludeSources: Array<Record<string, string>> = [];
 
 	prioritizeSpeakingParticipants = false;
+	normalizeIncomingVoices = true;
+	maxLiveVideos: LiveVideosChoice | null = null;
+	private readonly fieldDefaults = snapshotResettableFields(this);
 	private listeners = new Set<() => void>();
 
 	constructor() {
-		makeAutoObservable<this, 'listeners' | 'notifyListeners'>(
+		makeAutoObservable<this, 'listeners' | 'notifyListeners' | 'fieldDefaults'>(
 			this,
 			{
 				listeners: false,
+				fieldDefaults: false,
 				getInputDeviceId: false,
 				getOutputDeviceId: false,
+				getStreamsOutputDeviceId: false,
 				getVideoDeviceId: false,
 				getInputVolume: false,
 				getOutputVolume: false,
+				getNormalizeIncomingVoices: false,
 				getVoiceProcessingMode: false,
 				getCameraResolution: false,
 				getMirrorCamera: false,
@@ -587,7 +702,9 @@ class VoiceSettings {
 				getScreenShareAudioSourceMode: false,
 				getScreenShareAudioIncludeSources: false,
 				getScreenShareAudioExcludeSources: false,
-				getScreenShareDeviceAudioUsesMicrophone: false,
+				getScreenShareDeviceAudioSource: false,
+				getScreenShareDeviceAudioIncludeSources: false,
+				getScreenShareDeviceAudioExcludeSources: false,
 				notifyListeners: false,
 			},
 			{autoBind: true},
@@ -614,6 +731,7 @@ class VoiceSettings {
 			changed = applyManualAudioSourcesOptOutResetMigrationV1(parsed) || changed;
 			changed = applyScreenShareContentHintDefaultMigrationV1(parsed) || changed;
 			changed = applyOutputVolumeRecalibrationMigrationV1(parsed) || changed;
+			changed = applyVolumeCurveCubicMigrationV1(parsed) || changed;
 			changed = applyVideoQualityNormalisationMigration(parsed) || changed;
 			changed = applyScreenShareAv1OptOutMigrationV1(parsed) || changed;
 			changed = applyScreenShareHevcOptOutMigrationV1(parsed) || changed;
@@ -621,14 +739,21 @@ class VoiceSettings {
 			changed = applyScreenShareBackupCodecModeRetiredMigrationV1(parsed) || changed;
 			changed = applyLegacyNoiseSuppressionNoneMigrationV1(parsed) || changed;
 			changed = applyDeepFilterDefaultRetiredMigrationV1(parsed) || changed;
+			changed = applyScreenShareDeviceAudioSourceMigrationV1(parsed) || changed;
+			if (applyFluxerVoiceNoiseModeMigrationV1(parsed)) {
+				AppStorage.removeItem('NoiseCalibrations');
+				changed = true;
+			}
 			if (changed) {
 				AppStorage.setItem('VoiceSettings', JSON.stringify(parsed));
 			}
 			this.outputVolumeRecalibratedV1 = parsed.outputVolumeRecalibratedV1 === true;
+			this.volumeCurveCubicV1 = parsed.volumeCurveCubicV1 === true;
 			this.screenShareAv1OptOutMigratedV1 = parsed.screenShareAv1OptOutMigratedV1 === true;
 			this.screenShareHevcOptOutMigratedV1 = parsed.screenShareHevcOptOutMigratedV1 === true;
 			this.manualAudioSourcesOptOutResetMigratedV1 = parsed.manualAudioSourcesOptOutResetMigratedV1 === true;
 			this.deepFilterDefaultRetiredMigratedV1 = parsed.deepFilterDefaultRetiredMigratedV1 === true;
+			this.fluxerVoiceNoiseModeMigratedV1 = parsed.fluxerVoiceNoiseModeMigratedV1 === true;
 		} catch (error) {
 			logger.warn('Failed to migrate persisted voice settings:', error);
 		}
@@ -640,16 +765,20 @@ class VoiceSettings {
 			makePersistent(this, 'VoiceSettings', [
 				'inputDeviceId',
 				'outputDeviceId',
+				'streamsOutputDeviceId',
 				'videoDeviceId',
 				'inputVolume',
 				'outputVolume',
 				'echoCancellation',
 				'autoGainControl',
 				'noiseSuppressionBackendPrefV1',
+				'fluxerVoiceNoiseModePrefV1',
 				'stereoMicrophonePrefV1',
 				'voiceProcessingMode',
 				'voiceProcessingModeByDeviceLabel',
 				'voiceProcessingDefaultsMigratedV1',
+				'windowsAudioEffectsByDeviceLabel',
+				'inputChannelsByDeviceLabel',
 				'cameraResolution',
 				'mirrorCamera',
 				'screenshareResolution',
@@ -668,18 +797,22 @@ class VoiceSettings {
 				'screenShareAudioConsentMigratedV1',
 				'screenShareAudioDefaultOnMigratedV1',
 				'outputVolumeRecalibratedV1',
+				'volumeCurveCubicV1',
 				'backgroundImageId',
 				'backgroundImages',
 				'backgroundBlurStrength',
 
 				'showMyOwnCamera',
 				'showMyOwnScreenShare',
+				'showNonVideoParticipants',
+				'showScreenSharePreviews',
 
 				'showVoiceConnectionAvatarStack',
 				'showVoiceConnectionIdPrefV2',
 				'showConnectionVolumeControls',
 				'pauseOwnScreenSharePreviewOnUnfocusPrefV2',
 				'disablePictureInPicturePopoutScreenShare',
+				'qosHighPacketPriority',
 				'preferredVideoCodec',
 				'preferredScreenShareCodec',
 				'screenShareAv1OptIn',
@@ -687,12 +820,14 @@ class VoiceSettings {
 				'screenShareAv1OptOutMigratedV1',
 				'screenShareHevcOptOutMigratedV1',
 				'deepFilterDefaultRetiredMigratedV1',
+				'fluxerVoiceNoiseModeMigratedV1',
 				'screenShareContentHintPrefV2',
 				'screenShareContentHintDefaultMigratedV1',
 				'screenShareSoftwareQualityRetiredV1',
 				'screenShareEncoderModePrefV2',
 				'screenShareScalabilityModePrefV2',
 				'screenShareBitrate',
+				'screenShareCursor',
 				'vadThreshold',
 				'vadAutoSensitivity',
 
@@ -707,9 +842,13 @@ class VoiceSettings {
 				'screenShareAudioSourceMode',
 				'screenShareAudioIncludeSources',
 				'screenShareAudioExcludeSources',
-				'screenShareDeviceAudioUsesMicrophone',
+				'screenShareDeviceAudioSource',
+				'screenShareDeviceAudioIncludeSources',
+				'screenShareDeviceAudioExcludeSources',
 
 				'prioritizeSpeakingParticipants',
+				'normalizeIncomingVoices',
+				'maxLiveVideos',
 			]),
 		);
 	}
@@ -740,6 +879,18 @@ class VoiceSettings {
 
 	getNoiseSuppressionBackend(): VoiceNoiseSuppressionBackend | null {
 		return this.noiseSuppressionBackendPrefV1;
+	}
+
+	get fluxerVoiceNoiseMode(): NsMode | null {
+		return this.fluxerVoiceNoiseModePrefV1;
+	}
+
+	set fluxerVoiceNoiseMode(value: NsMode | null) {
+		this.fluxerVoiceNoiseModePrefV1 = value;
+	}
+
+	getFluxerVoiceNoiseMode(): NsMode {
+		return this.fluxerVoiceNoiseModePrefV1 ?? DEFAULT_FLUXER_VOICE_NOISE_MODE;
 	}
 
 	get stereoMicrophone(): boolean | null {
@@ -786,6 +937,10 @@ class VoiceSettings {
 		return this.outputDeviceId;
 	}
 
+	getStreamsOutputDeviceId(): string {
+		return this.streamsOutputDeviceId;
+	}
+
 	getVideoDeviceId(): string {
 		return this.videoDeviceId;
 	}
@@ -825,9 +980,52 @@ class VoiceSettings {
 		this.notifyListeners();
 	}
 
+	getWindowsAudioEffectsForDeviceLabel(label: string | null | undefined): boolean {
+		return label != null && this.windowsAudioEffectsByDeviceLabel[label] === true;
+	}
+
+	setWindowsAudioEffectsForDeviceLabel(label: string, enabled: boolean): void {
+		const next: Record<string, boolean> = {};
+		for (const [key, value] of Object.entries(this.windowsAudioEffectsByDeviceLabel)) {
+			if (key === label || value !== true) continue;
+			next[key] = true;
+		}
+		if (enabled) next[label] = true;
+		const keys = Object.keys(next);
+		if (keys.length > MAX_VOICE_PROCESSING_DEVICE_OVERRIDES) {
+			const evict = keys.slice(0, keys.length - MAX_VOICE_PROCESSING_DEVICE_OVERRIDES);
+			for (const key of evict) delete next[key];
+		}
+		this.windowsAudioEffectsByDeviceLabel = next;
+		this.notifyListeners();
+	}
+
+	getInputChannelsForDeviceLabel(label: string | null | undefined): FluxerVoiceInputChannels {
+		const stored =
+			label != null && Object.hasOwn(this.inputChannelsByDeviceLabel, label)
+				? this.inputChannelsByDeviceLabel[label]
+				: undefined;
+		return isFluxerVoiceInputChannels(stored) ? stored : DEFAULT_FLUXER_VOICE_INPUT_CHANNELS;
+	}
+
+	setInputChannelsForDeviceLabel(label: string, channels: FluxerVoiceInputChannels): void {
+		const next: Record<string, FluxerVoiceInputChannels> = {};
+		for (const [key, value] of Object.entries(this.inputChannelsByDeviceLabel)) {
+			if (key === label || !isFluxerVoiceInputChannels(value)) continue;
+			next[key] = value;
+		}
+		if (channels !== DEFAULT_FLUXER_VOICE_INPUT_CHANNELS) next[label] = channels;
+		const keys = Object.keys(next);
+		if (keys.length > MAX_VOICE_PROCESSING_DEVICE_OVERRIDES) {
+			const evict = keys.slice(0, keys.length - MAX_VOICE_PROCESSING_DEVICE_OVERRIDES);
+			for (const key of evict) delete next[key];
+		}
+		this.inputChannelsByDeviceLabel = next;
+		this.notifyListeners();
+	}
+
 	getCameraResolution(): CameraResolution {
-		const allowed = getCameraCaptureDimensions(this.cameraResolution).height <= getVideoQualityCaps().cameraMaxHeight;
-		return allowed ? this.cameraResolution : 'medium';
+		return resolveEffectiveCameraResolution(this.cameraResolution, getVideoQualityCaps());
 	}
 
 	getMirrorCamera(): boolean {
@@ -998,8 +1196,16 @@ class VoiceSettings {
 		return this.screenShareAudioExcludeSources;
 	}
 
-	getScreenShareDeviceAudioUsesMicrophone(): boolean {
-		return this.screenShareDeviceAudioUsesMicrophone;
+	getScreenShareDeviceAudioSource(): ScreenShareDeviceAudioSource {
+		return this.screenShareDeviceAudioSource;
+	}
+
+	getScreenShareDeviceAudioIncludeSources(): Array<Record<string, string>> {
+		return this.screenShareDeviceAudioIncludeSources;
+	}
+
+	getScreenShareDeviceAudioExcludeSources(): Array<Record<string, string>> {
+		return this.screenShareDeviceAudioExcludeSources;
 	}
 
 	getEffectiveScreenShareAudioSourceMode(): 'none' | 'system' | 'specific' {
@@ -1014,8 +1220,26 @@ class VoiceSettings {
 		return this.getScreenShareAudioExcludeSources();
 	}
 
+	getMaxLiveVideos(): LiveVideosChoice | null {
+		return validateLiveVideosChoice(this.maxLiveVideos);
+	}
+
+	setMaxLiveVideos(value: LiveVideosChoice | null): void {
+		this.maxLiveVideos = validateLiveVideosChoice(value);
+		this.notifyListeners();
+	}
+
 	setPrioritizeSpeakingParticipants(enabled: boolean): void {
 		this.prioritizeSpeakingParticipants = enabled;
+		this.notifyListeners();
+	}
+
+	getNormalizeIncomingVoices(): boolean {
+		return this.normalizeIncomingVoices;
+	}
+
+	setNormalizeIncomingVoices(enabled: boolean): void {
+		this.normalizeIncomingVoices = enabled;
 		this.notifyListeners();
 	}
 
@@ -1023,6 +1247,7 @@ class VoiceSettings {
 		const validated = this.validateSettings(data);
 		if (validated.inputDeviceId !== undefined) this.inputDeviceId = validated.inputDeviceId;
 		if (validated.outputDeviceId !== undefined) this.outputDeviceId = validated.outputDeviceId;
+		if (validated.streamsOutputDeviceId !== undefined) this.streamsOutputDeviceId = validated.streamsOutputDeviceId;
 		if (validated.videoDeviceId !== undefined) this.videoDeviceId = validated.videoDeviceId;
 		if (validated.inputVolume !== undefined) this.inputVolume = validated.inputVolume;
 		if (validated.outputVolume !== undefined) this.outputVolume = validated.outputVolume;
@@ -1030,6 +1255,7 @@ class VoiceSettings {
 		if (validated.autoGainControl !== undefined) this.autoGainControl = validated.autoGainControl;
 		if (validated.noiseSuppressionBackend !== undefined)
 			this.noiseSuppressionBackend = validated.noiseSuppressionBackend;
+		if (validated.fluxerVoiceNoiseMode !== undefined) this.fluxerVoiceNoiseMode = validated.fluxerVoiceNoiseMode;
 		if (validated.stereoMicrophone !== undefined) this.stereoMicrophone = validated.stereoMicrophone;
 		if (validated.voiceProcessingMode !== undefined) this.voiceProcessingMode = validated.voiceProcessingMode;
 		if (validated.cameraResolution !== undefined) this.cameraResolution = validated.cameraResolution;
@@ -1067,6 +1293,7 @@ class VoiceSettings {
 			this.pauseOwnScreenSharePreviewOnUnfocus = validated.pauseOwnScreenSharePreviewOnUnfocus;
 		if (validated.disablePictureInPicturePopoutScreenShare !== undefined)
 			this.disablePictureInPicturePopoutScreenShare = validated.disablePictureInPicturePopoutScreenShare;
+		if (validated.qosHighPacketPriority !== undefined) this.qosHighPacketPriority = validated.qosHighPacketPriority;
 		if (validated.preferredVideoCodec !== undefined) this.preferredVideoCodec = validated.preferredVideoCodec;
 		if (validated.preferredScreenShareCodec !== undefined)
 			this.preferredScreenShareCodec = validated.preferredScreenShareCodec;
@@ -1077,6 +1304,7 @@ class VoiceSettings {
 		if (validated.screenShareScalabilityMode !== undefined)
 			this.screenShareScalabilityMode = validated.screenShareScalabilityMode;
 		if (validated.screenShareBitrate !== undefined) this.screenShareBitrate = validated.screenShareBitrate;
+		if (validated.screenShareCursor !== undefined) this.screenShareCursor = validated.screenShareCursor;
 		if (validated.vadThreshold !== undefined) this.vadThreshold = validated.vadThreshold;
 		if (validated.vadAutoSensitivity !== undefined) this.vadAutoSensitivity = validated.vadAutoSensitivity;
 
@@ -1100,9 +1328,21 @@ class VoiceSettings {
 			this.screenShareAudioIncludeSources = validated.screenShareAudioIncludeSources;
 		if (validated.screenShareAudioExcludeSources !== undefined)
 			this.screenShareAudioExcludeSources = validated.screenShareAudioExcludeSources;
-		if (validated.screenShareDeviceAudioUsesMicrophone !== undefined)
-			this.screenShareDeviceAudioUsesMicrophone = validated.screenShareDeviceAudioUsesMicrophone;
+		if (validated.screenShareDeviceAudioSource !== undefined)
+			this.screenShareDeviceAudioSource = validated.screenShareDeviceAudioSource;
+		if (validated.screenShareDeviceAudioIncludeSources !== undefined)
+			this.screenShareDeviceAudioIncludeSources = validated.screenShareDeviceAudioIncludeSources;
+		if (validated.screenShareDeviceAudioExcludeSources !== undefined)
+			this.screenShareDeviceAudioExcludeSources = validated.screenShareDeviceAudioExcludeSources;
 
+		this.notifyListeners();
+	}
+
+	resetToDefaults(): void {
+		const fields = this as unknown as Record<string, unknown>;
+		for (const [key, value] of Object.entries(this.fieldDefaults)) {
+			fields[key] = structuredClone(value);
+		}
 		this.notifyListeners();
 	}
 
@@ -1150,6 +1390,7 @@ class VoiceSettings {
 		return {
 			inputDeviceId: data.inputDeviceId ?? this.inputDeviceId,
 			outputDeviceId: data.outputDeviceId ?? this.outputDeviceId,
+			streamsOutputDeviceId: data.streamsOutputDeviceId || this.streamsOutputDeviceId,
 			videoDeviceId: data.videoDeviceId ?? this.videoDeviceId,
 			inputVolume: clampVoiceVolumePercent(data.inputVolume ?? this.inputVolume),
 			outputVolume: clampVoiceVolumePercent(data.outputVolume ?? this.outputVolume),
@@ -1159,6 +1400,10 @@ class VoiceSettings {
 				data.noiseSuppressionBackend === undefined
 					? this.noiseSuppressionBackend
 					: validateNoiseSuppressionBackend(data.noiseSuppressionBackend),
+			fluxerVoiceNoiseMode:
+				data.fluxerVoiceNoiseMode === undefined
+					? this.fluxerVoiceNoiseMode
+					: validateFluxerVoiceNoiseMode(data.fluxerVoiceNoiseMode),
 			stereoMicrophone:
 				data.stereoMicrophone === undefined ? this.stereoMicrophone : validateStereoMicrophone(data.stereoMicrophone),
 			voiceProcessingMode,
@@ -1197,6 +1442,7 @@ class VoiceSettings {
 				data.pauseOwnScreenSharePreviewOnUnfocus ?? this.pauseOwnScreenSharePreviewOnUnfocus,
 			disablePictureInPicturePopoutScreenShare:
 				data.disablePictureInPicturePopoutScreenShare ?? this.disablePictureInPicturePopoutScreenShare,
+			qosHighPacketPriority: data.qosHighPacketPriority ?? this.qosHighPacketPriority,
 			preferredVideoCodec: data.preferredVideoCodec ?? this.preferredVideoCodec,
 			preferredScreenShareCodec: validateCodecPreference(
 				data.preferredScreenShareCodec ?? this.preferredScreenShareCodec,
@@ -1214,6 +1460,7 @@ class VoiceSettings {
 				data.screenShareBitrate === undefined
 					? this.screenShareBitrate
 					: validateScreenShareBitrate(data.screenShareBitrate),
+			screenShareCursor: validateScreenShareCursor(data.screenShareCursor ?? this.screenShareCursor),
 			vadThreshold: Math.max(0, Math.min(100, data.vadThreshold ?? this.vadThreshold)),
 			vadAutoSensitivity: data.vadAutoSensitivity ?? this.vadAutoSensitivity,
 
@@ -1233,8 +1480,13 @@ class VoiceSettings {
 				validateSourceList(data.screenShareAudioIncludeSources) ?? this.screenShareAudioIncludeSources,
 			screenShareAudioExcludeSources:
 				validateSourceList(data.screenShareAudioExcludeSources) ?? this.screenShareAudioExcludeSources,
-			screenShareDeviceAudioUsesMicrophone:
-				data.screenShareDeviceAudioUsesMicrophone ?? this.screenShareDeviceAudioUsesMicrophone,
+			screenShareDeviceAudioSource: validateDeviceAudioSource(
+				data.screenShareDeviceAudioSource ?? this.screenShareDeviceAudioSource,
+			),
+			screenShareDeviceAudioIncludeSources:
+				validateSourceList(data.screenShareDeviceAudioIncludeSources) ?? this.screenShareDeviceAudioIncludeSources,
+			screenShareDeviceAudioExcludeSources:
+				validateSourceList(data.screenShareDeviceAudioExcludeSources) ?? this.screenShareDeviceAudioExcludeSources,
 		};
 	}
 }
@@ -1255,8 +1507,16 @@ function validateScreenShareScalabilityMode(mode: unknown): ScreenShareScalabili
 		: DEFAULT_SCREEN_SHARE_SCALABILITY_MODE;
 }
 
+function validateLiveVideosChoice(value: unknown): LiveVideosChoice | null {
+	return LIVE_VIDEOS_CHOICES.find((choice) => choice === value) ?? null;
+}
+
 function validateScreenShareBitrate(value: unknown): number | null {
 	return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+}
+
+function validateScreenShareCursor(value: unknown): ScreenShareCursor {
+	return value === 'always' || value === 'never' || value === 'auto' ? value : 'auto';
 }
 
 function validateScreenShareContentHint(hint: unknown): ScreenShareContentHint {
@@ -1278,6 +1538,10 @@ function validateScreenshareResolution(value: unknown): ScreenshareResolution {
 
 function validateStreamingMode(mode: unknown): StreamingMode {
 	return mode === 'gaming' || mode === 'screenshare' || mode === 'custom' ? mode : 'screenshare';
+}
+
+function validateDeviceAudioSource(source: unknown): ScreenShareDeviceAudioSource {
+	return source === 'microphone' || source === 'system' || source === 'apps' ? source : 'device';
 }
 
 function validateAudioSourceMode(mode: unknown): 'none' | 'system' | 'specific' {

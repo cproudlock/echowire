@@ -1,0 +1,20 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Echowire: the mark with the product name beside it on the sign-in card. */
+.lockup {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+}
+
+.wordmark {
+	width: 9.25rem;
+	height: 2.1875rem;
+	color: var(--text-primary);
+}
+
+/* The app icon is navy like the card, so it needs an edge to stay a tile. */
+.lockup > img {
+	border-radius: 0.5625rem;
+	box-shadow: 0 0 0 0.0625rem #33426f;
+}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-use crate::job::{ClearJob, MessageJob, NotificationFields, RingJob};
+use crate::job::{ClearJob, MessageJob, NotificationFields, RingCancelJob, RingJob};
 use crate::metrics::PayloadShrink;
 use crate::unix_seconds;
 use fluxer_common::time::unix_millis;
@@ -10,6 +10,7 @@ const WEB_PUSH_MARKER: u64 = 8030;
 const CLEAR_TYPE: &str = "notification_clear";
 const CLEAR_ACTION: &str = "clear_channel";
 const RING_TYPE: &str = "call_ring";
+const RING_CANCEL_TYPE: &str = "call_ring_cancel";
 const FALLBACK_TAG: &str = "fluxer-message";
 // Echowire: shown to the user when a payload carries no title.
 const FALLBACK_TITLE: &str = "echowire";
@@ -202,6 +203,20 @@ pub fn web_push_call_ring(job: &RingJob) -> Value {
         "web_push": WEB_PUSH_MARKER,
         "type": RING_TYPE,
         "data": data,
+    })
+}
+
+pub fn web_push_call_ring_cancel(job: &RingCancelJob) -> Value {
+    json!({
+        "web_push": WEB_PUSH_MARKER,
+        "type": RING_CANCEL_TYPE,
+        "data": {
+            "type": RING_CANCEL_TYPE,
+            "channel_id": job.channel_id,
+            "message_id": job.message_id,
+            "target_user_id": job.user_id,
+            "started_at_ms": job.started_at_ms,
+        },
     })
 }
 
@@ -603,7 +618,7 @@ pub enum RecordKind {
 
 pub fn record_kind(envelope: &Value) -> RecordKind {
     let kind = envelope.get("type").and_then(Value::as_str);
-    if kind == Some(RING_TYPE) {
+    if kind == Some(RING_TYPE) || kind == Some(RING_CANCEL_TYPE) {
         return RecordKind::Ring;
     }
     if kind == Some(CLEAR_TYPE)

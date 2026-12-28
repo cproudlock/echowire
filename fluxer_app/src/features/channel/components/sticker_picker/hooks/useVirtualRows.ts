@@ -1,17 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {buildPickerRows} from '@app/features/channel/components/pickers/shared/PickerRows';
+import {buildPickerRows, PINNED_DESCRIPTOR} from '@app/features/channel/components/pickers/shared/PickerRows';
 import StickerPicker from '@app/features/emoji/state/StickerPicker';
 import type {GuildSticker} from '@app/features/expressions/models/GuildSticker';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {useMemo} from 'react';
 
-const PINNED_DESCRIPTOR = msg({
-	message: 'Pinned',
-	context: 'expression picker section',
-	comment: 'Heading of the stickers someone pinned to the top of the sticker picker.',
-});
 const FREQUENTLY_USED_DESCRIPTOR = msg({
 	message: 'Frequently used',
 	comment: 'Short label in the use virtual rows hook. Keep it concise.',

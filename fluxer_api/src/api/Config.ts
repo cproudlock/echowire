@@ -275,6 +275,7 @@ export function buildAPIConfigFromMaster(master: MasterConfig): APIConfig {
 		port: master.services.api.port,
 		host: master.services.api.host,
 		metricsPort: master.services.api.metrics_port,
+		adminPort: master.services.api.admin_port,
 		headersTimeoutMs: master.services.api.headers_timeout_ms,
 		requestTimeoutMs: master.services.api.request_timeout_ms,
 		maxInflightRequests: master.services.api.max_inflight_requests,
@@ -521,6 +522,7 @@ export function buildAPIConfigFromMaster(master: MasterConfig): APIConfig {
 		},
 		adminAccess: {
 			sessionTokens: master.services.api.admin_access.session_tokens,
+			publicPort: master.services.api.admin_access.public_port,
 			apiKeyMaxDays: master.services.api.admin_access.api_key_max_days,
 			serviceApiKeyIds: new Set(master.services.api.admin_access.service_api_key_ids),
 			operatorSocketEnabled: master.services.api.admin_access.operator_socket_enabled,
@@ -556,6 +558,8 @@ export function buildAPIConfigFromMaster(master: MasterConfig): APIConfig {
 				scope: master.auth.sso.scope,
 				displayName: master.auth.sso.display_name,
 				allowedDomains: master.auth.sso.allowed_domains,
+				sessionLifetimeMode: master.auth.sso.session_lifetime_mode,
+				sessionLifetimeDays: master.auth.sso.session_lifetime_days,
 			},
 			passkeys: {
 				rpName: master.auth.passkeys.rp_name,

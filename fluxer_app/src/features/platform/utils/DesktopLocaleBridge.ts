@@ -56,6 +56,11 @@ const TABS_MENU_OPEN_DESCRIPTOR = msg({
 	message: 'Open',
 	comment: 'Desktop tabs. Account rail menu item that shows this account.',
 });
+const TABS_MENU_MARK_ALL_READ_DESCRIPTOR = msg({
+	message: 'Mark all as read',
+	comment:
+		'Desktop tabs. Account bar menu item that marks every community, channel and direct message of this account as read.',
+});
 const TABS_MENU_MOVE_UP_DESCRIPTOR = msg({
 	message: 'Move up',
 	comment: 'Desktop tabs. Account rail menu item that moves the account one place up.',
@@ -67,6 +72,14 @@ const TABS_MENU_MOVE_DOWN_DESCRIPTOR = msg({
 const TABS_MENU_UNLOAD_DESCRIPTOR = msg({
 	message: 'Unload',
 	comment: 'Desktop tabs. Account rail menu item that frees memory by closing the account until it is opened again.',
+});
+const TABS_MENU_HIDE_RAIL_DESCRIPTOR = msg({
+	message: 'Hide account bar',
+	comment: 'Desktop tabs. Menu item that hides the bar of signed-in accounts on the left edge of the window.',
+});
+const TABS_MENU_SHOW_RAIL_DESCRIPTOR = msg({
+	message: 'Show account bar',
+	comment: 'Desktop tabs. Menu item that shows the bar of signed-in accounts on the left edge of the window again.',
 });
 const TABS_MENU_SIGN_OUT_DESCRIPTOR = msg({
 	message: 'Sign out',
@@ -149,6 +162,10 @@ const TABS_WINDOW_MAXIMIZE_DESCRIPTOR = msg({
 	message: 'Maximize window',
 	comment: 'Desktop tabs. Window button above an account that crashed.',
 });
+const TABS_WINDOW_RESTORE_DESCRIPTOR = msg({
+	message: 'Restore window',
+	comment: 'Desktop tabs. Window button in the tab bar when the window is maximised.',
+});
 const TABS_WINDOW_CLOSE_DESCRIPTOR = msg({
 	message: 'Close window',
 	comment: 'Desktop tabs. Window button above an account that crashed.',
@@ -178,12 +195,12 @@ const TABS_RESTART_TITLE_DESCRIPTOR = msg({
 	comment: 'Desktop tabs. Title of the dialog shown before turning tabs off.',
 });
 const TABS_TURN_OFF_BODY_DESCRIPTOR = msg({
-	message: 'echowire needs to restart to turn tabs off.',
-	comment: 'Desktop tabs. Body of the dialog shown before turning tabs off.',
+	message: 'echowire needs to restart to apply this change.',
+	comment: 'Desktop. Body of the dialog shown before turning multiple accounts off.',
 });
 const TABS_TURN_OFF_BODY_WITH_CALL_DESCRIPTOR = msg({
-	message: 'echowire needs to restart to turn tabs off. Your call will end.',
-	comment: 'Desktop tabs. Body of the dialog shown before turning tabs off while a call is active.',
+	message: 'echowire needs to restart to apply this change. Your call will end.',
+	comment: 'Desktop. Body of the dialog shown before turning multiple accounts off while a call is active.',
 });
 const TABS_UPDATE_RESTART_DESCRIPTOR = msg({
 	message: 'Restart',
@@ -901,10 +918,13 @@ const NATIVE_MESSAGES: Record<string, NativeMessage> = {
 	'desktop.tabs.inCall': TABS_IN_CALL_DESCRIPTOR,
 	'desktop.tabs.crashed': TABS_CRASHED_DESCRIPTOR,
 	'desktop.tabs.menu.open': TABS_MENU_OPEN_DESCRIPTOR,
+	'desktop.tabs.menu.markAllRead': TABS_MENU_MARK_ALL_READ_DESCRIPTOR,
 	'desktop.tabs.menu.moveUp': TABS_MENU_MOVE_UP_DESCRIPTOR,
 	'desktop.tabs.menu.moveDown': TABS_MENU_MOVE_DOWN_DESCRIPTOR,
 	'desktop.tabs.menu.unload': TABS_MENU_UNLOAD_DESCRIPTOR,
 	'desktop.tabs.menu.signOut': TABS_MENU_SIGN_OUT_DESCRIPTOR,
+	'desktop.tabs.menu.hideRail': TABS_MENU_HIDE_RAIL_DESCRIPTOR,
+	'desktop.tabs.menu.showRail': TABS_MENU_SHOW_RAIL_DESCRIPTOR,
 	'desktop.tabs.cancel': TABS_CANCEL_DESCRIPTOR,
 	'desktop.tabs.notNow': TABS_NOT_NOW_DESCRIPTOR,
 	'desktop.tabs.cancelSignIn': TABS_CANCEL_SIGN_IN_DESCRIPTOR,
@@ -919,6 +939,7 @@ const NATIVE_MESSAGES: Record<string, NativeMessage> = {
 	'desktop.tabs.switchCall': TABS_SWITCH_CALL_DESCRIPTOR,
 	'desktop.tabs.windowMinimize': TABS_WINDOW_MINIMIZE_DESCRIPTOR,
 	'desktop.tabs.windowMaximize': TABS_WINDOW_MAXIMIZE_DESCRIPTOR,
+	'desktop.tabs.windowRestore': TABS_WINDOW_RESTORE_DESCRIPTOR,
 	'desktop.tabs.windowClose': TABS_WINDOW_CLOSE_DESCRIPTOR,
 	'desktop.tabs.crashTitle': TABS_CRASH_TITLE_DESCRIPTOR,
 	'desktop.tabs.crashBody': TABS_CRASH_BODY_DESCRIPTOR,

@@ -4,7 +4,6 @@ import {
 	MAX_BIO_LENGTH_CEILING,
 	MAX_CHANNEL_OVERRIDES,
 	MAX_GROUP_DM_OTHER_RECIPIENTS,
-	MAX_GUILDS_PREMIUM,
 } from '@fluxer/constants/src/LimitConstants';
 import {StatusTypes} from '@fluxer/constants/src/StatusConstants';
 import {
@@ -24,6 +23,7 @@ import {
 import {ValidationErrorCodes} from '@fluxer/constants/src/ValidationErrorCodes';
 import {SudoVerificationSchema} from '@fluxer/schema/src/domains/auth/AuthSchemas';
 import {WithSavedQueryType} from '@fluxer/schema/src/domains/message/MessageRequestSchemas';
+import {JoinSound} from '@fluxer/schema/src/domains/user/JoinSoundSchemas';
 import {HiddenProfileBadgesType} from '@fluxer/schema/src/domains/user/ProfileBadgeSchemas';
 import {
 	isValidSyncedPreferencesEncoding,
@@ -299,11 +299,7 @@ export const CreatePrivateChannelRequest = z
 
 export type CreatePrivateChannelRequest = z.infer<typeof CreatePrivateChannelRequest>;
 
-const UserSettingsGuildIds = z
-	.array(SnowflakeType)
-	.max(10000)
-	.transform((ids) => [...new Set(ids)])
-	.refine((ids) => ids.length <= MAX_GUILDS_PREMIUM, `Maximum ${MAX_GUILDS_PREMIUM} guilds allowed`);
+const UserSettingsGuildIds = z.array(SnowflakeType).transform((ids) => [...new Set(ids)]);
 
 const GuildFolderSchema = z.object({
 	id: z.number().int().min(-1).describe('Unique identifier for the folder (-1 for uncategorized)'),
@@ -386,7 +382,7 @@ export const UserSettingsUpdateRequest = z
 			'Group DM add permissions',
 			'GroupDmAddPermissionFlags',
 		),
-		guild_folders: z.array(GuildFolderSchema).max(100).describe('Guild folder organization'),
+		guild_folders: z.array(GuildFolderSchema).describe('Guild folder organization'),
 		custom_status: CustomStatusPayload.nullish().describe('Custom status'),
 		afk_timeout: z.number().int().min(60).max(600).describe('AFK timeout in seconds (60-600)'),
 		time_format: withFieldDescription(TimeFormatTypesSchema, 'Time format preference'),
@@ -504,6 +500,9 @@ export const UserGuildSettingsUpdateRequest = z
 		unread_badges: withFieldDescription(UserNotificationSettingsSchema, 'Default unread badges level for the guild')
 			.nullish()
 			.describe('Default unread badges level for the guild (null = follows message_notifications)'),
+		join_sound: JoinSound.nullable().describe(
+			'Soundboard sound played when joining a voice channel in this guild, or in every guild for the null guild row',
+		),
 	})
 	.partial();
 
@@ -760,7 +759,7 @@ export const BulkDeleteSelfMessagesFilter = z
 			.optional()
 			.default(true)
 			.describe(
-				'Include 1:1 direct messages the caller has previously closed. Independent of include_dms — set include_dms=false and include_dms_closed=true to target closed DMs only.',
+				'Include 1:1 direct messages the caller has previously closed. Independent of include_dms. Set include_dms=false and include_dms_closed=true to target closed DMs only.',
 			),
 		include_group_dms: z
 			.boolean()

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {Routes} from '@app/app/Routes';
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import {showDmActionErrorModal} from '@app/features/app/components/alerts/DmActionErrorModal';
 import {showGenericErrorModal} from '@app/features/app/components/alerts/GenericErrorModalCommands';
@@ -23,6 +24,7 @@ import {
 	UNPIN_DM_DESCRIPTOR,
 	UNPIN_GROUP_DM_DESCRIPTOR,
 } from '@app/features/channel/utils/ChannelMessageDescriptors';
+import {isLocationTabsActive} from '@app/features/desktop_tabs/state/DesktopTabsMode';
 import {
 	CHANNEL_RECORD_DESCRIPTOR,
 	RecordDebugModal,
@@ -116,6 +118,7 @@ import {
 	getInviteToCommunityGuardKey,
 	scheduleInviteToCommunityGuardRelease,
 } from '@app/features/ui/action_menu/items/InviteToCommunityGuard';
+import {openInNewTabMenuItem} from '@app/features/ui/action_menu/items/OpenInNewTabMenuData';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import * as TextCopyCommands from '@app/features/ui/commands/TextCopyCommands';
@@ -240,11 +243,12 @@ export function useDMMenuData(
 	}, [recipient, onClose]);
 	const handleStartVoiceCall = useCallback(async () => {
 		if (!recipient) return;
+		const inputTimeStamp = performance.now();
 		ModalCommands.runAfterBottomSheetClose(onClose, () => {
 			void (async () => {
 				try {
 					const channelId = await PrivateChannelCommands.ensureDMChannel(recipient.id);
-					await CallUtils.requestStartCall(i18n, channelId, {kind: 'voice'});
+					await CallUtils.requestStartCall(i18n, channelId, {kind: 'voice', inputTimeStamp});
 				} catch (error) {
 					logger.error('Failed to start voice call:', error);
 				}
@@ -475,19 +479,20 @@ export function useDMMenuData(
 			)),
 		);
 	}, [channel, onClose]);
+	const newTabRoute = isLocationTabsActive() ? Routes.dmChannel(channel.id) : null;
 	const groups = useMemo(() => {
 		const menuGroups: Array<MenuGroupType> = [];
+		const openItems: Array<MenuItemType> = [];
 		if (showMarkAsReadItem) {
-			menuGroups.push({
-				items: [
-					{
-						icon: <MarkAsReadIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.mark-as-read-icon" />,
-						label: i18n._(MARK_AS_READ_DESCRIPTOR),
-						onClick: handleMarkAsRead,
-					},
-				],
+			openItems.push({
+				icon: <MarkAsReadIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.mark-as-read-icon" />,
+				label: i18n._(MARK_AS_READ_DESCRIPTOR),
+				onClick: handleMarkAsRead,
 			});
 		}
+		const newTabItem = openInNewTabMenuItem(i18n, newTabRoute, onClose);
+		if (newTabItem !== null) openItems.push(newTabItem);
+		if (openItems.length > 0) menuGroups.push({items: openItems});
 		if (Accessibility.showFavorites) {
 			menuGroups.push({
 				items: [
@@ -714,6 +719,7 @@ export function useDMMenuData(
 		menuGroups.push({items: copyItems});
 		return menuGroups;
 	}, [
+		newTabRoute,
 		showMarkAsReadItem,
 		isFavorited,
 		recipient,

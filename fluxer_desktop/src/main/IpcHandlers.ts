@@ -79,8 +79,10 @@ import {saveDialogFilters, withDefaultExtension} from '@electron/main/SaveDialog
 import {getDesktopSelectedInstanceClient} from '@electron/main/SelectedInstanceFetch';
 import {getStreamerModeCaptureAppStatus} from '@electron/main/StreamerModeProcessDetection';
 import {
+	acquireCallPriority,
 	acquireStreamingPriority,
 	getStreamingPriorityDiagnostics,
+	releaseCallPriority,
 	releaseStreamingPriority,
 } from '@electron/main/StreamingPriority';
 import {
@@ -99,6 +101,7 @@ import {
 	setModuleUpdatesDisabledAndRestart,
 } from '@electron/main/Troubleshooting';
 import {parseUnreadBadge, UNREAD_BADGE_DOT} from '@electron/main/UnreadBadge';
+import {acquireViewerDisplayAwake, releaseViewerDisplayAwake} from '@electron/main/ViewerDisplayAwake';
 import {registerVoiceBackgroundMediaCacheHandlers} from '@electron/main/VoiceBackgroundMediaCache';
 import {
 	focusVoiceDebugEventSinkPopout,
@@ -137,6 +140,7 @@ import {
 	DESKTOP_UPDATE_CHANNELS,
 	DESKTOP_UPDATE_EVENTS,
 } from '@fluxer/desktop_ipc/src/ModuleContract';
+import {DESKTOP_APP_RELAUNCH_CHANNEL} from '@fluxer/desktop_ipc/src/RestartRequiredContract';
 import {isOfficialInstanceHost} from '@fluxer/instance_bootstrap/src/OfficialInstance';
 import {isObjectLike as isRecord} from '@fluxer/record_utils/src/RecordGuards';
 import {app, BrowserWindow, clipboard, dialog, ipcMain, powerMonitor, shell, systemPreferences} from 'electron';
@@ -355,6 +359,18 @@ export function registerIpcHandlers(): void {
 	ipcMain.on('streaming-priority-release', (event) => {
 		releaseStreamingPriority(event.sender);
 	});
+	ipcMain.on('streaming-priority-call-acquire', (event) => {
+		acquireCallPriority(event.sender);
+	});
+	ipcMain.on('streaming-priority-call-release', (event) => {
+		releaseCallPriority(event.sender);
+	});
+	ipcMain.on('viewer-display-awake:acquire', (event) => {
+		acquireViewerDisplayAwake(event.sender);
+	});
+	ipcMain.on('viewer-display-awake:release', (event) => {
+		releaseViewerDisplayAwake(event.sender);
+	});
 	ipcMain.handle('streaming-priority-get-diagnostics', () => getStreamingPriorityDiagnostics());
 	ipcMain.on('tray-runtime-state-update', (event, state: unknown) => {
 		if (!state || typeof state !== 'object') return;
@@ -433,7 +449,7 @@ export function registerIpcHandlers(): void {
 			desktopTransparencyPendingRestart()
 		);
 	});
-	ipcMain.handle('desktop-app-relaunch', (): Promise<void> => restartApp());
+	ipcMain.handle(DESKTOP_APP_RELAUNCH_CHANNEL, (): Promise<void> => restartApp());
 	registerThemeLocalFileHandlers(getMainWindow);
 	ipcMain.handle('desktop-window-behavior-set', (_event, settings: unknown): DesktopWindowBehaviorSettings => {
 		const nextSettings = setDesktopWindowBehaviorSettings(normalizeDesktopWindowBehaviorUpdate(settings));
@@ -476,6 +492,9 @@ export function registerIpcHandlers(): void {
 				win.maximize();
 			}
 		}
+	});
+	ipcMain.on('window-show', (event) => {
+		if (BrowserWindow.fromWebContents(event.sender) === getMainWindow()) showWindow();
 	});
 	ipcMain.on('window-close', (event) => {
 		const window = windowForAppContents(event.sender);

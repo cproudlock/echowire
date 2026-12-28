@@ -36,3 +36,4 @@ urlencoding = "2.1.3"
 # Echowire: reqwest is always built (geoip downloads need it), so the upstream
 # optional dependency gate is an empty feature here.
 healthcheck = []
+public-dns = ["tokio/net"]

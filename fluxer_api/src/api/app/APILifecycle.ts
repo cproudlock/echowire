@@ -47,9 +47,14 @@ import {
 } from '@app/api/middleware/ServiceSingletons';
 import {initializeSearch, shutdownSearch} from '@app/api/SearchFactory';
 import {warmupAdminSearchIndexes} from '@app/api/search/SearchWarmup';
+import {shutdownFluxerVoiceActivation} from '@app/api/voice/FluxerVoiceActivation';
+import {startFluxerVoiceRuntimesWhenActive} from '@app/api/voice/FluxerVoiceRuntimeStart';
+import {shutdownVoiceOpsService} from '@app/api/voice/ops/VoiceOpsRuntime';
+import {shutdownVoiceQosService} from '@app/api/voice/qos/VoiceQosRuntime';
 import {VoiceDataInitializer} from '@app/api/voice/VoiceDataInitializer';
 import {JetStreamWorkerQueue} from '@app/api/worker/JetStreamWorkerQueue';
 import {WorkerService} from '@app/api/worker/WorkerService';
+import {plugins} from '@app/plugin/PluginRegistry';
 import {registerMetricsSection} from '@fluxer/hono/src/middleware/Metrics';
 import type {LoggerInterface} from '@fluxer/logger/src/LoggerInterface';
 import {getClient, initCassandra, shutdownCassandra} from '@pkgs/cassandra/src/Client';
@@ -59,6 +64,7 @@ import {getDefaultPostgresClient, initPostgres, shutdownPostgres} from '@pkgs/po
 
 let jsConnectionManager: JetStreamConnectionManager | null = null;
 let jobQueue: ApiJobQueue | null = null;
+let stopFluxerVoiceRuntimes: (() => void) | null = null;
 let searchInitRetryTimer: ReturnType<typeof setTimeout> | null = null;
 let searchInitStopped = false;
 let searchInitInFlight: Promise<void> | null = null;
@@ -298,6 +304,7 @@ export function createInitializer(config: APIConfig, logger: LoggerInterface): (
 			await ensureDeletionQueueState(getKVAccountDeletionQueue(), logger);
 			const effectListeners = await startExtensionEffectsResponders();
 			if (effectListeners > 0) logger.info({count: effectListeners}, 'Hook effects listeners started');
+			await plugins.start({mode: 'api', nats: jsConnectionManager});
 			logger.info('Initializing search indexes...');
 			searchInitStopped = false;
 			try {
@@ -313,6 +320,8 @@ export function createInitializer(config: APIConfig, logger: LoggerInterface): (
 				const voiceDataInitializer = new VoiceDataInitializer();
 				await voiceDataInitializer.initialize();
 				await ensureVoiceResourcesInitialized();
+				stopFluxerVoiceRuntimes?.();
+				stopFluxerVoiceRuntimes = startFluxerVoiceRuntimesWhenActive();
 				logger.info('Voice data initialized');
 			}
 			if (config.dev.testModeEnabled) {
@@ -342,6 +351,11 @@ export function createShutdown(config: APIConfig, logger: LoggerInterface): () =
 	return async (): Promise<void> => {
 		logger.info('Shutting down API service...');
 		try {
+			stopFluxerVoiceRuntimes?.();
+			stopFluxerVoiceRuntimes = null;
+			shutdownFluxerVoiceActivation();
+			shutdownVoiceOpsService();
+			shutdownVoiceQosService();
 			await shutdownVoiceResources();
 			logger.info('Voice resources shut down');
 		} catch (error) {
@@ -351,6 +365,11 @@ export function createShutdown(config: APIConfig, logger: LoggerInterface): () =
 		stopRequestOutcomeCounts();
 		await shutdownProductEvents();
 		stopExtensionEffectsResponders();
+		try {
+			await plugins.stop('api');
+		} catch (error) {
+			logger.error({error}, 'Error stopping plugins');
+		}
 		jobQueue = null;
 		if (jsConnectionManager) {
 			try {

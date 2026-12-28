@@ -16,13 +16,15 @@ use crate::{
                 message_lookup_href, reason_repeats_category, report_category,
                 report_queue_group_href, report_queue_view_switch,
             },
+            report_quick_actions::{QuickActions, QuickSubject, ResolveTarget, quick_actions_card},
             report_webhook::reported_webhook,
             section_card::section_card,
         },
         layout::admin_layout,
         pages::{
             report_detail::{
-                LiveProfile, profile_snapshot_section, report_message_context, resolve_fields,
+                LiveProfile, offers_support, profile_snapshot_section, report_message_context,
+                resolve_fields,
             },
             report_groups::group_url,
             reports_list::{
@@ -190,8 +192,9 @@ pub fn report_group_page(
                         @if view.in_queue {
                             (queue_card(&config.base_path, view, &open))
                         }
+                        (group_quick_actions(config, auth, view, &open, &page_url))
                         @if can_resolve && !open.is_empty() {
-                            (resolve_all_card(&config.base_path, view, &open, &page_url))
+                            (resolve_all_card(&config.base_path, auth, view, &open, &page_url))
                         }
                     }
                 }
@@ -203,6 +206,41 @@ pub fn report_group_page(
         ))
     };
     admin_layout(config, auth, &title, "reports", None, content)
+}
+
+fn group_quick_actions(
+    config: &AdminConfig,
+    auth: &AuthContext,
+    view: &ReportGroupView<'_>,
+    open: &[&ReportEntry],
+    page_url: &str,
+) -> Markup {
+    let subject = match view.target_key.split_once(':') {
+        Some(("user", id)) => QuickSubject::User {
+            id,
+            bot: open
+                .first()
+                .is_some_and(|report| report.reported_user_bot == Some(true)),
+        },
+        Some(("guild", id)) => QuickSubject::Guild(id),
+        _ => QuickSubject::Other,
+    };
+    let contexts = view.message_reports.iter().collect::<Vec<_>>();
+    quick_actions_card(&QuickActions {
+        base: &config.base_path,
+        acls: auth.acls(),
+        csrf_token: view.csrf_token,
+        open,
+        contexts: &contexts,
+        subject,
+        resolve: ResolveTarget::Group {
+            back: page_url,
+            loaded_at: view.loaded_at,
+            in_queue: view.in_queue,
+        },
+        refresh_target: "#report-group",
+        self_hosted: config.self_hosted,
+    })
 }
 
 fn summary_card(
@@ -342,7 +380,7 @@ fn section_card_markup(
             }
             ul class="divide-y divide-neutral-200 border-neutral-200 border-t" {
                 @for report in &section.reports {
-                    (report_item(config, report, view, can_resolve, page_url))
+                    (report_item(config, auth, report, view, can_resolve, page_url))
                 }
             }
             @if can_resolve && open.len() > 1 {
@@ -351,7 +389,7 @@ fn section_card_markup(
                         "Resolve these " (open.len()) " reports"
                     }
                     div class="pt-3" {
-                        (resolve_form(base, view, &open, page_url, &format!("{}-", section.anchor), &format!("Resolve {} reports", open.len())))
+                        (resolve_form(base, auth, view, &open, page_url, &format!("{}-", section.anchor), &format!("Resolve {} reports", open.len())))
                     }
                 }
             }
@@ -361,6 +399,7 @@ fn section_card_markup(
 
 fn report_item(
     config: &AdminConfig,
+    auth: &AuthContext,
     report: &ReportEntry,
     view: &ReportGroupView<'_>,
     can_resolve: bool,
@@ -438,7 +477,7 @@ fn report_item(
                 details {
                     summary class="cursor-pointer text-neutral-700 text-sm" { "Resolve this report" }
                     div class="pt-3" {
-                        (resolve_form(base, view, &[report], page_url, &format!("report-{}-", report.report_id), "Resolve report"))
+                        (resolve_form(base, auth, view, &[report], page_url, &format!("report-{}-", report.report_id), "Resolve report"))
                     }
                 }
             }
@@ -448,6 +487,7 @@ fn report_item(
 
 fn resolve_form(
     base: &str,
+    auth: &AuthContext,
     view: &ReportGroupView<'_>,
     reports: &[&ReportEntry],
     page_url: &str,
@@ -468,7 +508,7 @@ fn resolve_form(
             @if view.in_queue {
                 input type="hidden" name="queue" value="1";
             }
-            (resolve_fields(id_prefix))
+            (resolve_fields(id_prefix, offers_support(auth.acls(), reports)))
             button type="submit"
                 class="inline-flex w-full items-center justify-center gap-2 \
                        font-medium rounded-lg bg-neutral-900 text-white \
@@ -481,6 +521,7 @@ fn resolve_form(
 
 fn resolve_all_card(
     base: &str,
+    auth: &AuthContext,
     view: &ReportGroupView<'_>,
     open: &[&ReportEntry],
     page_url: &str,
@@ -493,7 +534,7 @@ fn resolve_all_card(
                     "Resolves the " (count_noun(count, "open report", "open reports"))
                     " on this page with one outcome and one comment. Each report still gets its own audit log entry and each reporter their own notice. Reports filed after this page loaded are left open."
                 }
-                (resolve_form(base, view, open, page_url, "all-", &format!("Resolve {}", count_noun(count, "report", "reports"))))
+                (resolve_form(base, auth, view, open, page_url, "all-", &format!("Resolve {}", count_noun(count, "report", "reports"))))
             }))
         }
     }

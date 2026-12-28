@@ -151,6 +151,7 @@ export interface MasterConfig {
 			port: number;
 			host?: string;
 			metrics_port?: number;
+			admin_port?: number;
 			headers_timeout_ms: number;
 			request_timeout_ms: number;
 			max_inflight_requests: number;
@@ -173,6 +174,7 @@ export interface MasterConfig {
 			discovery_transport_endpoint: string;
 			admin_access: {
 				session_tokens: AdminAccessMode;
+				public_port: AdminAccessMode;
 				api_key_max_days: number;
 				service_api_key_ids: Array<string>;
 				operator_socket_enabled: boolean;
@@ -256,6 +258,8 @@ export interface MasterConfig {
 			scope: string;
 			display_name: string;
 			allowed_domains: Array<string>;
+			session_lifetime_mode: string;
+			session_lifetime_days: number | null;
 		};
 		passkeys: {
 			rp_name: string;

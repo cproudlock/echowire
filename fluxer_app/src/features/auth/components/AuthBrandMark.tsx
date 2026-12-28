@@ -86,7 +86,7 @@ export function AuthBrandMark({
 	if (logo == null) {
 		return null;
 	}
-	const symbol = <AuthBrandSymbol logo={logo} onLogoError={onLogoError} />;
+	const symbol = <AuthBrandSymbol logo={logo} onLogoError={onLogoError} data-flx="auth.auth-brand-mark.auth-brand-symbol" />;
 	if (!logo.named) {
 		return symbol;
 	}

@@ -3,6 +3,7 @@
 import {Channel} from '@app/features/channel/models/Channel';
 import Channels from '@app/features/channel/state/Channels';
 import Permission from '@app/features/permissions/state/Permission';
+import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import {AnnouncementChannelIcon} from '@app/features/ui/components/icons/AnnouncementChannelIcon';
 import {EncryptedVoiceChannelIcon} from '@app/features/ui/components/icons/EncryptedVoiceChannelIcon';
 import {ForumChannelIcon} from '@app/features/ui/components/icons/ForumChannelIcon';
@@ -28,7 +29,7 @@ import {TextChannelIcon} from '@app/features/ui/components/icons/TextChannelIcon
 import {ThreadChannelIcon} from '@app/features/ui/components/icons/ThreadChannelIcon';
 import {VoiceChannelIcon} from '@app/features/ui/components/icons/VoiceChannelIcon';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
-import {computeChannelE2EEStatus} from '@app/features/voice/state/ChannelE2EEStatus';
+import {computeChannelE2EEStatus, hasFluxerVoiceStates} from '@app/features/voice/state/ChannelE2EEStatus';
 import {ChannelTypes, isGuildVoiceLikeChannelType, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {AtIcon, CaretDownIcon, type Icon, type IconProps, NotePencilIcon} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
@@ -141,10 +142,14 @@ export function resolveChannelIcon(channel: ChannelIconSource, state: ChannelIco
 
 function deriveState(channel: ChannelIconSource): ChannelIconState {
 	if (!(channel instanceof Channel) || !isGuildVoiceLikeChannelType(channel.type)) return {};
+	const guildId = channel.guildId ?? null;
 	const connected = VoiceRuntime.connected && VoiceRuntime.channelId === channel.id;
 	return {
 		noConnect: !Permission.can(Permissions.CONNECT, channel),
-		e2ee: connected && computeChannelE2EEStatus(channel.guildId ?? null, channel.id) === 'encrypted',
+		e2ee:
+			connected &&
+			!hasFluxerVoiceStates(guildId, channel.id) &&
+			computeChannelE2EEStatus(guildId, channel.id) === 'encrypted',
 	};
 }
 
@@ -152,6 +157,12 @@ function stateColor(state: ChannelIconState): string | undefined {
 	if (state.live) return 'var(--status-online)';
 	if (state.archived) return 'var(--text-tertiary-muted)';
 	return undefined;
+}
+
+function resolveGlyphSize(size: ChannelIconSize | number | string | undefined): string | undefined {
+	if (typeof size === 'number') return remFromPx(size);
+	if (size != null && Object.hasOwn(SIZE_REM, size)) return SIZE_REM[size as ChannelIconSize];
+	return size;
 }
 
 interface ChannelIconProps {
@@ -178,7 +189,7 @@ export const ChannelIcon = observer(function ChannelIcon({
 		<Glyph
 			className={className}
 			style={color ? {...style, color} : style}
-			size={typeof size === 'string' && Object.hasOwn(SIZE_REM, size) ? SIZE_REM[size as ChannelIconSize] : size}
+			size={resolveGlyphSize(size)}
 			aria-hidden={true}
 			data-flx={dataFlx}
 		/>

@@ -26,6 +26,8 @@ import {selfAssignableRolesActive} from '@app/api/experiment/SelfAssignableRoles
 import {mapGuildToGuildResponse, mapGuildToPartialResponse} from '@app/api/guild/GuildModel';
 import type {GuildDiscoveryRepository} from '@app/api/guild/repositories/GuildDiscoveryRepository';
 import type {GuildRepository} from '@app/api/guild/repositories/GuildRepository';
+import {resendSoundboardSlotsAfterFeatureChange} from '@app/api/guild/SoundboardSlots';
+import type {ExpressionAssetPurger} from '@app/api/guild/services/content/ExpressionAssetPurger';
 import type {GuildDataHelpers} from '@app/api/guild/services/data/GuildDataHelpers';
 import {
 	buildTemplateThreadParentConfig,
@@ -73,6 +75,7 @@ import {mapUserSettingsToResponse} from '@app/api/user/UserMappers';
 import {addGuildToUncategorizedFolder, removeGuildFromUserFolders} from '@app/api/user/utils/GuildFolderUtils';
 import {serializeGuildForAudit} from '@app/api/utils/AuditSerializationUtils';
 import {mapWithConcurrency} from '@app/api/utils/ConcurrencyUtils';
+import {soundboardEveryonePermissions, soundboardPermissionMask} from '@app/api/voice/soundboard/SoundboardSwitch';
 import type {WebhookRepository} from '@app/api/webhook/WebhookRepository';
 import type {WorkerTaskName} from '@app/api/worker/WorkerLaneConfig';
 import {TierGatedActions} from '@fluxer/constants/src/AccountTierConstants';
@@ -249,6 +252,7 @@ export class GuildOperationsService {
 		private readonly limitConfigService: LimitConfigService,
 		private readonly discoveryRepository: GuildDiscoveryRepository,
 		private readonly workerService: IWorkerService<WorkerTaskName>,
+		private readonly expressionAssetPurger: ExpressionAssetPurger,
 	) {}
 
 	async getGuild(params: {userId: UserID; guildId: GuildID}): Promise<GuildResponse> {
@@ -266,16 +270,11 @@ export class GuildOperationsService {
 	): Promise<Array<GuildResponse>> {
 		let guilds = await this.guildRepository.listUserGuilds(userId);
 		guilds.sort((a, b) => (a.id < b.id ? -1 : 1));
-		if (options?.after) {
-			const index = guilds.findIndex((g) => g.id === options.after);
-			if (index !== -1) {
-				guilds = guilds.slice(index + 1);
-			}
-		} else if (options?.before) {
-			const index = guilds.findIndex((g) => g.id === options.before);
-			if (index !== -1) {
-				guilds = guilds.slice(0, index);
-			}
+		const {after, before} = options ?? {};
+		if (after != null) {
+			guilds = guilds.filter((g) => g.id > after);
+		} else if (before != null) {
+			guilds = guilds.filter((g) => g.id < before);
 		}
 		const limit = options?.limit ?? 200;
 		guilds = guilds.slice(0, limit);
@@ -702,6 +701,10 @@ export class GuildOperationsService {
 		}
 		await this.helpers.dispatchGuildUpdate(updatedGuild);
 		if (featuresChanged) {
+			await resendSoundboardSlotsAfterFeatureChange(
+				{limits: this.limitConfigService, guilds: this.guildRepository, gateway: this.gatewayService},
+				{guildId, before: currentGuild.features, after: updatedGuild.features},
+			);
 			emitGuildUpdated({previous: currentGuild, updated: updatedGuild, actorId: userId});
 		}
 		if (updatedGuild !== currentGuild) {
@@ -938,6 +941,9 @@ export class GuildOperationsService {
 			await this.channelRepository.threads.purgeGuild(guildId);
 			await getKVThreadAutoArchiveQueue().removeGuild(guildId);
 		}
+		for (const sound of await this.guildRepository.listSoundboardSounds(guildId)) {
+			await this.expressionAssetPurger.purgeSoundboardSound(sound.id.toString());
+		}
 		await this.guildRepository.delete(guildId, guild.ownerId);
 		await this.gatewayService.stopGuild(guildId);
 		const guildSearchService = getGuildSearchService();
@@ -1044,12 +1050,13 @@ export class GuildOperationsService {
 			0,
 			VOICE_CHANNEL_BITRATE_DEFAULT,
 		);
+		const everyoneSoundboardPermissions = await soundboardEveryonePermissions();
 		batch.addPrepared(
 			GuildRoles.insert({
 				guild_id: guildId,
 				role_id: guildIdToRoleId(guildId),
 				name: '@everyone',
-				permissions: DEFAULT_PERMISSIONS | DEFAULT_THREAD_PERMISSIONS,
+				permissions: DEFAULT_PERMISSIONS | DEFAULT_THREAD_PERMISSIONS | everyoneSoundboardPermissions,
 				position: 0,
 				hoist_position: null,
 				color: 0,
@@ -1127,12 +1134,16 @@ export class GuildOperationsService {
 			);
 		}
 		const threadsActive = true;
-		const permissionMask = threadsActive ? THREAD_AWARE_ALL_PERMISSIONS : ALL_PERMISSIONS;
+		const permissionMask = await soundboardPermissionMask(
+			threadsActive ? THREAD_AWARE_ALL_PERMISSIONS : ALL_PERMISSIONS,
+		);
 		const templateEveryonePermissions =
-			this.parseTemplatePermissionBitfield(
-				everyoneRole?.permissions_new ?? everyoneRole?.permissions,
-				permissionMask,
-			) || DEFAULT_PERMISSIONS;
+			this.withMemberListPermission(
+				this.parseTemplatePermissionBitfield(
+					everyoneRole?.permissions_new ?? everyoneRole?.permissions,
+					permissionMask,
+				),
+			) || DEFAULT_PERMISSIONS | (await soundboardEveryonePermissions());
 		const everyonePermissions =
 			threadsActive &&
 			(templateEveryonePermissions & THREAD_PERMISSIONS) === 0n &&
@@ -1167,7 +1178,9 @@ export class GuildOperationsService {
 					guild_id: guildId,
 					role_id: roleId,
 					name: normalizeString(role.name) || 'new role',
-					permissions: this.parseTemplatePermissionBitfield(role.permissions_new ?? role.permissions, permissionMask),
+					permissions: this.withMemberListPermission(
+						this.parseTemplatePermissionBitfield(role.permissions_new ?? role.permissions, permissionMask),
+					),
 					position: nextRolePosition,
 					hoist_position: null,
 					color: role.color ?? 0,
@@ -1198,8 +1211,12 @@ export class GuildOperationsService {
 					if (overwrite.type !== 0) continue;
 					const mappedRoleId = roleIdMap.get(this.getTemplateEntityKey(overwrite.id));
 					if (!mappedRoleId) continue;
-					const allow = this.parseTemplatePermissionBitfield(overwrite.allow, permissionMask);
-					const deny = this.parseTemplatePermissionBitfield(overwrite.deny, permissionMask);
+					const allow = this.withMemberListPermission(
+						this.parseTemplatePermissionBitfield(overwrite.allow, permissionMask),
+					);
+					const deny = this.withMemberListPermission(
+						this.parseTemplatePermissionBitfield(overwrite.deny, permissionMask),
+					);
 					permissionOverwrites.set(mappedRoleId, {
 						type: overwrite.type,
 						allow_: allow,
@@ -1328,6 +1345,12 @@ export class GuildOperationsService {
 		} catch {
 			throw new GuildTemplateInvalidError();
 		}
+	}
+
+	private withMemberListPermission(permissions: bigint): bigint {
+		return (permissions & Permissions.VIEW_CHANNEL) !== 0n
+			? permissions | Permissions.VIEW_CHANNEL_MEMBERS
+			: permissions;
 	}
 
 	private getTemplateEntityKey(id: number | string): string {

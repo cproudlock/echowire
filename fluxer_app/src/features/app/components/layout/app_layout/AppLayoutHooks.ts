@@ -41,6 +41,7 @@ import StatusPage from '@app/features/user/state/StatusPage';
 import UserSettings from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
 import {needsEmailConfirmation} from '@app/features/user/utils/AccountGates';
+import {activeFluxerVoiceQualityNotice} from '@app/features/voice/engine/fluxer_voice/FluxerVoiceRoomRegistry';
 import VoiceRuntime, {useVoiceRuntimeVersion} from '@app/features/voice/engine/VoiceRuntime';
 import {selectVoiceEngineV2AppConnectionWithFallback} from '@app/features/voice/engine/v2/VoiceEngineV2AppSelectors';
 import CallState from '@app/features/voice/state/CallState';
@@ -274,6 +275,7 @@ export const useNagbarConditions = (): NagbarConditions => {
 		);
 	})();
 	const canShowSoftwareEncoder = SoftwareEncoderWarning.showWarning;
+	const canShowVoiceQuality = activeFluxerVoiceQualityNotice() !== null;
 	const canShowStreamerMode = StreamerMode.shouldShowNagbar;
 	let canShowDomainMoved: boolean;
 	if (nagbarState.forceHideDomainMoved) {
@@ -377,6 +379,7 @@ export const useNagbarConditions = (): NagbarConditions => {
 		canShowVoiceSessionRestore,
 		needsTermsAcceptance,
 		canShowSoftwareEncoder,
+		canShowVoiceQuality,
 		canShowStreamerMode,
 		canShowDomainMoved,
 		canShowCustomCssOff: ThemeSettingsState.customCssOff,
@@ -509,6 +512,12 @@ export const useActiveNagbars = (conditions: NagbarConditions): Array<NagbarStat
 				type: NagbarType.SOFTWARE_ENCODER,
 				priority: -2,
 				visible: conditions.canShowSoftwareEncoder,
+				dismissible: true,
+			},
+			{
+				type: NagbarType.VOICE_QUALITY,
+				priority: -1.5,
+				visible: conditions.canShowVoiceQuality,
 				dismissible: true,
 			},
 			{

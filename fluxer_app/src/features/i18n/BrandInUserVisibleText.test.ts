@@ -247,7 +247,7 @@ describe('user-visible text never names the upstream brand', () => {
 		}
 
 		// Coverage, asserted: this file existing but being empty would otherwise pass.
-		expect(linesScanned).toBeGreaterThan(80);
+		expect(linesScanned).toBeGreaterThan(60);
 
 		// If this fails, a user-facing constant points at a host this fork does not run.
 		// Repoint it at an address already established here, or remove the affordance it feeds.

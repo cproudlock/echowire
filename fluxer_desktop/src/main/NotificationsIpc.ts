@@ -5,10 +5,12 @@ import {DESKTOP_APP_NAME} from '@electron/common/DesktopIdentity';
 import {errorMessage} from '@electron/common/ErrorMessage';
 import {createChildLogger} from '@electron/common/Logger';
 import type {NotificationOptions} from '@electron/common/Types';
+import {isHeadless} from '@electron/main/HeadlessLaunch';
 import {getNativeNotificationsMode} from '@electron/main/LaunchOptions';
 import {getLinuxDesktopId} from '@electron/main/LinuxSandbox';
 import {t} from '@electron/main/MainI18n';
 import {resolveNotificationIcon} from '@electron/main/NotificationIcon';
+import {notificationSoundAllowed} from '@electron/main/NotificationSoundPurpose';
 import {shouldPlayNotificationSound} from '@electron/main/NotificationState';
 import {NotificationTargets, readNotificationAccountKey, readNotificationUrl} from '@electron/main/NotificationTargets';
 import {requirePrivilegedRendererDocumentSender} from '@electron/main/PrivilegedRendererDocuments';
@@ -195,11 +197,38 @@ function notificationScope(sender: Electron.WebContents): string {
 	return binding === null ? '' : `${binding.viewId}|`;
 }
 
-function notificationAccountKey(sender: Electron.WebContents, requested: unknown): string | null {
+const OTHER_ACCOUNT_NOTIFICATION_LIMIT = 200;
+const otherAccountNotifications = new Map<string, string>();
+
+function otherAccountNotificationKey(sender: Electron.WebContents, rendererId: string): string {
+	return `${sender.id}|${rendererId}`;
+}
+
+export function allowOtherAccountNotification(
+	sender: Electron.WebContents,
+	rendererId: string,
+	accountKey: string,
+): void {
+	const key = otherAccountNotificationKey(sender, rendererId);
+	otherAccountNotifications.delete(key);
+	otherAccountNotifications.set(key, accountKey);
+	while (otherAccountNotifications.size > OTHER_ACCOUNT_NOTIFICATION_LIMIT) {
+		const oldest = otherAccountNotifications.keys().next().value;
+		if (oldest === undefined) break;
+		otherAccountNotifications.delete(oldest);
+	}
+}
+
+function notificationAccountKey(sender: Electron.WebContents, requested: unknown, rendererId: string): string | null {
 	if (!isTabsModeActive()) {
 		return readNotificationAccountKey(requested);
 	}
-	return tabsBindingFor(sender)?.accountKey ?? null;
+	const own = tabsBindingFor(sender)?.accountKey ?? null;
+	const key = otherAccountNotificationKey(sender, rendererId);
+	const other = otherAccountNotifications.get(key);
+	if (other === undefined || readNotificationAccountKey(requested) !== other) return own;
+	otherAccountNotifications.delete(key);
+	return own === null ? null : other;
 }
 
 function getNotificationId(options: NotificationOptions): string {
@@ -360,7 +389,11 @@ async function showLinuxNativeNotification(
 }
 
 export function registerNotificationIpcHandlers(getMainWindow: () => BrowserWindow | null): void {
-	ipcMain.handle('notification-sound-allowed', async (): Promise<boolean> => shouldPlayNotificationSound());
+	ipcMain.handle(
+		'notification-sound-allowed',
+		async (_event, purpose: unknown): Promise<boolean> =>
+			notificationSoundAllowed(purpose, shouldPlayNotificationSound),
+	);
 	ipcMain.handle(
 		'show-notification',
 		async (
@@ -372,7 +405,8 @@ export function registerNotificationIpcHandlers(getMainWindow: () => BrowserWind
 			requirePrivilegedRendererDocumentSender(event, 'show-notification');
 			const rendererId = getNotificationId(options);
 			const id = `${notificationScope(event.sender)}${rendererId}`;
-			const accountKey = notificationAccountKey(event.sender, options.accountKey);
+			if (isHeadless()) return {id: rendererId};
+			const accountKey = notificationAccountKey(event.sender, options.accountKey, rendererId);
 			if (isTabsModeActive() && accountKey === null) {
 				return {id: rendererId};
 			}

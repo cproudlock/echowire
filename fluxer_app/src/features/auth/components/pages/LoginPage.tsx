@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Routes} from '@app/app/Routes';
-import {readHashParam} from '@app/features/app/hooks/useHashParam';
+import {readHashParam} from '@app/features/app/hooks/useLinkParam';
 import {runtimeInstanceKey} from '@app/features/app/state/InstanceSnapshotStore';
 import {SignInLinkPage} from '@app/features/auth/components/pages/SignInLinkPage';
 import {AuthFloatingBackButton} from '@app/features/auth/flow/AuthFloatingBackButton';
@@ -13,6 +13,7 @@ import {DesktopHandoffMfaStep} from '@app/features/auth/flow/DesktopHandoffMfaSt
 import Authentication, {LoginState} from '@app/features/auth/state/Authentication';
 import {type AuthRuntimeTarget, useAuthRuntimeTarget} from '@app/features/auth/state/AuthRuntimeTarget';
 import {safeRedirectTarget} from '@app/features/auth/utils/SafeRedirect';
+import {isDesktopTabsAddAccountView} from '@app/features/desktop_tabs/state/DesktopTabsMode';
 import {
 	GO_BACK_DESCRIPTOR,
 	REGISTER_DESCRIPTOR,
@@ -80,7 +81,6 @@ const LoginPage = observer(function LoginPage({onBackActionChange}: LoginPagePro
 			inviteCode={null}
 			desktopHandoff={isHandoff}
 			excludeCurrentUser={false}
-			extraTopContent={null}
 			forgotPasswordAction={null}
 			showTitle={true}
 			title={
@@ -91,7 +91,7 @@ const LoginPage = observer(function LoginPage({onBackActionChange}: LoginPagePro
 			onLoginComplete={runtimeTarget.reset}
 			onBackActionChange={onBackActionChange}
 			completeLoginRedirectPath={Routes.ME}
-			startWithAddAccount={false}
+			startWithAddAccount={isDesktopTabsAddAccountView()}
 			runtimeTarget={runtimeTarget}
 			ssoRedirectPath={null}
 			suppressInlineBackButtons={true}
@@ -145,6 +145,7 @@ const LoginPageContainer = observer(() => {
 				step={loginState}
 				steps={LOGIN_PAGE_STEP_ORDER}
 				focusOnStepChange
+				crossfade
 				ariaLabel={i18n._(SIGN_IN_DESCRIPTOR)}
 				data-flx="auth.login-page.container-carousel"
 			>

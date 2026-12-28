@@ -90,17 +90,17 @@ type Send = (service: EmailService, locale: string) => Promise<boolean>;
 const EMAILS: Array<[string, string | null, Send]> = [
 	[
 		'password_reset',
-		`https://web.example.com/reset/#token=${TOKEN}`,
+		`https://web.example.com/reset/?token=${TOKEN}`,
 		(service, locale) => service.send('password_reset', USER, {resetToken: TOKEN}, locale),
 	],
 	[
 		'email_verification',
-		`https://web.example.com/verify#token=${TOKEN}`,
+		`https://web.example.com/verify?token=${TOKEN}`,
 		(service, locale) => service.send('email_verification', USER, {verificationToken: TOKEN}, locale),
 	],
 	[
 		'ip_authorization',
-		`https://web.example.com/authorize-ip#token=${TOKEN}`,
+		`https://web.example.com/authorize-ip?token=${TOKEN}`,
 		(service, locale) =>
 			service.send(
 				'ip_authorization',
@@ -111,7 +111,7 @@ const EMAILS: Array<[string, string | null, Send]> = [
 	],
 	[
 		'email_change_revert',
-		`https://web.example.com/wasntme#token=${TOKEN}`,
+		`https://web.example.com/wasntme?token=${TOKEN}`,
 		(service, locale) => service.send('email_change_revert', USER, {newEmail: 'new@example.com', token: TOKEN}, locale),
 	],
 	[
@@ -668,6 +668,42 @@ describe('email text renderer', () => {
 		expect(text('self_harm')).toContain('contact your local emergency number');
 		expect(text('other')).not.toContain('Thanks for looking out for them.');
 		expect(text('other')).toContain('Please keep reporting anything that worries you');
+	});
+
+	it.each([
+		['report_resolved', 'en-US'],
+		['report_resolved', 'en-GB'],
+		['dsa_report_resolved', 'en-US'],
+		['dsa_report_resolved', 'en-GB'],
+	] as const)('tells a %s reporter in %s that support was offered without judging the content', (template, locale) => {
+		const text = (concern: 'self_harm' | 'other') =>
+			renderEmailTemplateText(
+				template,
+				locale,
+				{
+					target: 'message',
+					concern,
+					reportedAt: new Date('2026-11-01T00:00:00Z'),
+					username: '',
+					communityName: '',
+					channelName: '',
+					outcome: 'support_offered',
+					appeals_email: null,
+				},
+				'Fluxer',
+				(slots) => reportResolvedSlots(slots, '123', ''),
+				{format: 'plain'},
+			);
+		for (const concern of ['self_harm', 'other'] as const) {
+			const rendered = text(concern);
+			expect(rendered).toContain("We didn't remove anything.");
+			expect(rendered).toContain('Please keep reporting anything that worries you.');
+			expect(rendered).not.toMatch(/broke our rules|no violation|doesn't go against|within our rules|took action/i);
+		}
+		expect(text('self_harm')).toContain('Thanks for looking out for them. Our team sent them support resources.');
+		expect(text('self_harm')).toContain('contact your local emergency number');
+		expect(text('other')).toContain('Our team sent the person support resources.');
+		expect(text('other')).not.toMatch(/looking out for them|emergency/i);
 	});
 
 	it('wraps email addresses in angle brackets in markdown text so the client links them', () => {

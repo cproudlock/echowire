@@ -76,8 +76,8 @@ const DIRECT_MESSAGE_ABBREVIATION_DESCRIPTOR = msg({
 });
 
 const EMPTY_FAVORITES_DESCRIPTOR = msg({
-	message: 'Empty favorites',
-	comment: 'Short label in the app layout favorites channel list content.',
+	message: 'No favorite channels yet',
+	comment: 'Empty state shown in the Favorite channels list when nothing has been added to it yet.',
 });
 type ChannelDragItem = {
 	type: typeof DragItemType.FAVORITES_CHANNEL;
@@ -177,6 +177,10 @@ const FavoriteChannelResolvedItem = observer(
 				if (targetIndex !== -1) {
 					if (position === 'after') {
 						targetIndex += 1;
+					}
+					const draggedIndex = channels.findIndex((ch) => ch.channelId === item.channelId);
+					if (draggedIndex !== -1 && draggedIndex < targetIndex) {
+						targetIndex -= 1;
 					}
 					Favorites.moveChannel(item.channelId, favoriteChannel.parentId, targetIndex);
 				}
@@ -344,6 +348,7 @@ const FavoriteChannelResolvedItem = observer(
 				)}
 				isSelected={shouldShowSelectedState}
 				onClick={handleClick}
+				tabRoute={Routes.favoritesChannel(favoriteChannel.channelId)}
 				onContextMenu={handleContextMenu}
 				onKeyDown={(e) => {
 					if (!isKeyboardActivationKey(e.key)) return;

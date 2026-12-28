@@ -385,7 +385,7 @@
 	height: var(--vc-icon-small-size);
 }
 
-@media (max-width: 480px) {
+@container app-viewport (max-width: 30rem) {
 	.container {
 		--vc-button-size: 2.5rem;
 		--vc-button-radius: 0.875rem;
@@ -405,7 +405,7 @@
 	}
 }
 
-@media (max-width: 360px) {
+@container app-viewport (max-width: 22.5rem) {
 	.container {
 		--vc-button-size: 2.25rem;
 		--vc-button-radius: 0.8125rem;
@@ -420,4 +420,23 @@
 		width: 0.9375rem;
 		height: 0.9375rem;
 	}
+}
+
+.containerMobile {
+	--vc-button-radius: calc(var(--vc-button-size) * 0.35);
+	--vc-icon-size: calc(var(--vc-button-size) * 0.5);
+	--vc-icon-small-size: 10px;
+
+	max-width: calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+	border-width: 1px;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.containerMobile .settingsButton {
+	top: -2px;
+	inset-inline-end: -2px;
+	width: 16px;
+	height: 16px;
+	border-width: 1px;
+	border-radius: 6px;
 }

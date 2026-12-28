@@ -9,7 +9,6 @@ import {
 	WINDOW_SHOWN_CHANGE_CHANNEL,
 } from '@electron/common/Constants';
 import {IS_OFFLINE_BUILD} from '@electron/common/OfflineBuild';
-import {readExactPlainRecord} from '@electron/common/PlainRecord';
 import type {
 	AppMetricsSnapshot,
 	ClipboardWriteFileOptions,
@@ -72,16 +71,29 @@ import {createAccountEnginePreloadAPI} from '@electron/preload/AccountEnginePrel
 import {installBootFrame} from '@electron/preload/BootFramePreload';
 import {createBootStatePreloadAPI} from '@electron/preload/BootStatePreload';
 import {createBrowserHandoffPreloadAPI} from '@electron/preload/BrowserHandoffPreload';
+import {
+	DesktopCapabilityManifestContractError,
+	readDesktopCapabilityManifestResponse,
+} from '@electron/preload/DesktopCapabilityManifestPreload';
 import {createDesktopStoragePreloadAPI} from '@electron/preload/DesktopStoragePreload';
 import {createDesktopTabsPreloadAPI} from '@electron/preload/DesktopTabsPreload';
 import {createFirstContentPaintSignal} from '@electron/preload/FirstContentPaint';
+import {renewFluxerVoiceNativeGrant, takeFluxerVoiceNativeGrant} from '@electron/preload/FluxerVoiceNativeGrantLease';
+import {createFluxerVoicePreloadAPI} from '@electron/preload/FluxerVoicePreload';
 import {applyLegacyRawLocalStorage} from '@electron/preload/LegacyRawStorageSeed';
 import {createLocalAppPreloadAPI} from '@electron/preload/LocalAppPreload';
 import {createNativeGatewayPreloadAPI} from '@electron/preload/NativeGatewayPreload';
 import {createOtherPlatformTemplatePreloadAPI} from '@electron/preload/OtherPlatformTemplatePreload';
 import {DESKTOP_API_ATTACHMENT_AUTHORIZATION_CHANNEL} from '@fluxer/desktop_ipc/src/ApiAttachmentAuthorizationContract';
-import type {DesktopCapabilityManifest} from '@fluxer/desktop_ipc/src/CapabilityManifest';
-import {DESKTOP_CAPABILITY_MANIFEST_CHANNEL} from '@fluxer/desktop_ipc/src/CapabilityManifest';
+import type {
+	DesktopCapabilityManifest,
+	DesktopCapabilityManifestRequest,
+} from '@fluxer/desktop_ipc/src/CapabilityManifest';
+import {
+	DESKTOP_APP_LAUNCH_ID_CHANNEL,
+	DESKTOP_CAPABILITY_MANIFEST_CHANNEL,
+} from '@fluxer/desktop_ipc/src/CapabilityManifest';
+import {DESKTOP_TABS_CHANNELS} from '@fluxer/desktop_ipc/src/DesktopTabsContract';
 import {DESKTOP_DIRECT_MESSAGES_AVAILABLE_CHANNEL} from '@fluxer/desktop_ipc/src/DirectMessagesContract';
 import {FAVORITES_COPIES_CHANNELS, type FavoritesCopiesStatus} from '@fluxer/desktop_ipc/src/FavoritesCopiesContract';
 import {
@@ -96,6 +108,11 @@ import {
 	type NativeTitlebarControlName,
 	type NativeTitlebarLayout,
 } from '@fluxer/desktop_ipc/src/NativeTitlebarShell';
+import {
+	DESKTOP_APP_RELAUNCH_CHANNEL,
+	DESKTOP_RESTART_REQUIRED_WORLD_KEY,
+	type DesktopRestartRequiredBridge,
+} from '@fluxer/desktop_ipc/src/RestartRequiredContract';
 import {ZOOM_PREBOOT_MIRROR_STORAGE_KEY} from '@fluxer/desktop_ipc/src/StorageContract';
 import {
 	VOICE_ENGINE_V2_HARDWARE_ENCODER_IPC_CHANNEL,
@@ -107,7 +124,7 @@ import type {
 	PublicKeyCredentialRequestOptionsJSON,
 	RegistrationResponseJSON,
 } from '@simplewebauthn/browser';
-import {contextBridge, ipcRenderer, webFrame} from 'electron';
+import {contextBridge, ipcRenderer, sharedTexture, webFrame} from 'electron';
 
 const ACCESSIBILITY_STORE_STORAGE_KEY = 'AccessibilityStore';
 const ACTIVE_ALLOW_TRANSPARENCY_RENDERER_ARG = '--fluxer-active-allow-transparency=1';
@@ -116,17 +133,11 @@ const CUSTOM_TITLEBAR_HEIGHT = '32px';
 const NATIVE_TITLEBAR_HEIGHT = '0px';
 const STARTUP_NATIVE_TITLEBAR_ID = 'fluxer-startup-native-titlebar';
 const SERVED_PRODUCT_NAME_SELECTOR = 'meta[name="apple-mobile-web-app-title"]:not([data-fluxer-branding])';
-const DESKTOP_CAPABILITY_MANIFEST_KEYS = Object.freeze([
-	'appStore',
-	'gatewaySocket',
-	'youtubeNoCookie',
-	'tabs',
-] as const);
 
-class DesktopCapabilityManifestContractError extends TypeError {
-	public constructor(reason: string, options?: ErrorOptions) {
-		super(`Desktop capability manifest contract violation: ${reason}`, options);
-		this.name = 'DesktopCapabilityManifestContractError';
+class DesktopShellUpdatedWhileRunningError extends Error {
+	public constructor() {
+		super('The desktop main process is from an earlier build than this preload. Restart to finish the update.');
+		this.name = 'DesktopShellUpdatedWhileRunningError';
 	}
 }
 
@@ -369,8 +380,14 @@ function installStartupNativeTitlebar(activeUseNativeTitleBar: boolean): void {
 	document.addEventListener('DOMContentLoaded', install, {once: true});
 }
 
+function startsUnderGlobalStrip(): boolean {
+	const mode: unknown = ipcRenderer.sendSync(DESKTOP_TABS_CHANNELS.getMode);
+	return isRecord(mode) && mode.enabled === true && mode.globalStrip === true;
+}
+
 function applyStartupDesktopWindowClasses(): void {
 	const activeUseNativeTitleBar = process.argv.includes(ACTIVE_USE_NATIVE_TITLEBAR_RENDERER_ARG);
+	const globalStrip = startsUnderGlobalStrip();
 	withDocumentElement((root) => {
 		root.classList.remove(
 			'platform-web',
@@ -385,10 +402,10 @@ function applyStartupDesktopWindowClasses(): void {
 		root.classList.toggle('native-system-titlebar', activeUseNativeTitleBar);
 		root.style.setProperty(
 			'--native-titlebar-height',
-			activeUseNativeTitleBar ? NATIVE_TITLEBAR_HEIGHT : CUSTOM_TITLEBAR_HEIGHT,
+			activeUseNativeTitleBar || globalStrip ? NATIVE_TITLEBAR_HEIGHT : CUSTOM_TITLEBAR_HEIGHT,
 		);
 	});
-	installStartupNativeTitlebar(activeUseNativeTitleBar);
+	if (!globalStrip) installStartupNativeTitlebar(activeUseNativeTitleBar);
 }
 
 function applyStartupAccessibilitySettings(): void {
@@ -400,37 +417,59 @@ function applyStartupAccessibilitySettings(): void {
 	applyReducedMotionClass(resolveReducedMotion(settings));
 }
 
-function readDesktopCapabilityManifest(): DesktopCapabilityManifest {
-	let value: unknown;
+function readDesktopAppLaunchId(): string | null {
 	try {
-		value = ipcRenderer.sendSync(DESKTOP_CAPABILITY_MANIFEST_CHANNEL);
+		const launchId: unknown = ipcRenderer.sendSync(DESKTOP_APP_LAUNCH_ID_CHANNEL);
+		return typeof launchId === 'string' && launchId.length > 0 ? launchId : null;
+	} catch {
+		return null;
+	}
+}
+
+function readDesktopCapabilityManifestRequestFromStorage(): DesktopCapabilityManifestRequest {
+	try {
+		return {fluxerVoiceNativeGrant: takeFluxerVoiceNativeGrant(window.localStorage, readDesktopAppLaunchId)};
+	} catch {
+		return {fluxerVoiceNativeGrant: false};
+	}
+}
+
+function renewFluxerVoiceNativeGrantInStorage(): void {
+	try {
+		renewFluxerVoiceNativeGrant(window.localStorage);
+	} catch {}
+}
+
+function requestDesktopCapabilityManifest(request: DesktopCapabilityManifestRequest): unknown {
+	try {
+		return ipcRenderer.sendSync(DESKTOP_CAPABILITY_MANIFEST_CHANNEL, request);
 	} catch (error) {
 		throw new DesktopCapabilityManifestContractError('the main process request failed', {cause: error});
 	}
-	const manifest = readExactPlainRecord({value, expectedKeys: DESKTOP_CAPABILITY_MANIFEST_KEYS});
-	if (manifest === null) {
+}
+
+function readDesktopCapabilityManifest(): DesktopCapabilityManifest {
+	const reading = readDesktopCapabilityManifestResponse(
+		requestDesktopCapabilityManifest({fluxerVoiceNativeGrant: false}),
+	);
+	if (reading.kind === 'shell-updated-while-running') {
+		const bridge: DesktopRestartRequiredBridge = {
+			restart: (): Promise<void> => ipcRenderer.invoke(DESKTOP_APP_RELAUNCH_CHANNEL) as Promise<void>,
+		};
+		contextBridge.exposeInMainWorld(DESKTOP_RESTART_REQUIRED_WORLD_KEY, bridge);
+		throw new DesktopShellUpdatedWhileRunningError();
+	}
+	const request = readDesktopCapabilityManifestRequestFromStorage();
+	if (!request.fluxerVoiceNativeGrant) {
+		return reading.manifest;
+	}
+	const granted = readDesktopCapabilityManifestResponse(requestDesktopCapabilityManifest(request));
+	if (granted.kind !== 'current') {
 		throw new DesktopCapabilityManifestContractError(
-			'the main process response must be a plain object with exactly appStore, gatewaySocket, youtubeNoCookie and tabs',
+			'the main process answered the granted request with an older shape',
 		);
 	}
-	if (typeof manifest.appStore !== 'boolean') {
-		throw new DesktopCapabilityManifestContractError('appStore must be a boolean');
-	}
-	if (typeof manifest.gatewaySocket !== 'boolean') {
-		throw new DesktopCapabilityManifestContractError('gatewaySocket must be a boolean');
-	}
-	if (typeof manifest.youtubeNoCookie !== 'boolean') {
-		throw new DesktopCapabilityManifestContractError('youtubeNoCookie must be a boolean');
-	}
-	if (typeof manifest.tabs !== 'boolean') {
-		throw new DesktopCapabilityManifestContractError('tabs must be a boolean');
-	}
-	return {
-		appStore: manifest.appStore,
-		gatewaySocket: manifest.gatewaySocket,
-		youtubeNoCookie: manifest.youtubeNoCookie,
-		tabs: manifest.tabs,
-	};
+	return granted.manifest;
 }
 
 function reportPrebootTheme(renderer: typeof ipcRenderer): void {
@@ -461,17 +500,30 @@ document.addEventListener('visibilitychange', () => {
 
 applyStartupAccessibilitySettings();
 
+const desktopCapabilities = readDesktopCapabilityManifest();
+
 const api: ElectronAPI = {
 	platform: process.platform,
 	buildChannel: BUILD_CHANNEL,
 	localDevelopmentInstanceUrl: LOCAL_DEVELOPMENT_INSTANCE_URL,
-	capabilities: readDesktopCapabilityManifest(),
+	capabilities: desktopCapabilities,
 	offlineBuild: IS_OFFLINE_BUILD,
 	...createDesktopStoragePreloadAPI(ipcRenderer),
 	...createLocalAppPreloadAPI(ipcRenderer),
 	...createBrowserHandoffPreloadAPI(ipcRenderer),
 	...createNativeGatewayPreloadAPI(ipcRenderer),
 	...createAccountEnginePreloadAPI(ipcRenderer),
+	...createFluxerVoicePreloadAPI(
+		ipcRenderer,
+		desktopCapabilities.fluxerVoiceNative,
+		window,
+		{
+			sharedTexture,
+			createChannel: () => new MessageChannel(),
+			rewrap: (frame, init) => new VideoFrame(frame, init),
+		},
+		renewFluxerVoiceNativeGrantInStorage,
+	),
 	...createOtherPlatformTemplatePreloadAPI(ipcRenderer),
 	...createBootStatePreloadAPI(ipcRenderer),
 	...createDesktopTabsPreloadAPI(ipcRenderer),
@@ -499,7 +551,7 @@ const api: ElectronAPI = {
 	): Promise<DesktopWindowBehaviorSettings> => ipcRenderer.invoke('desktop-window-behavior-set', settings),
 	getDesktopWindowBehaviorPendingRestart: (): Promise<boolean> =>
 		ipcRenderer.invoke('desktop-window-behavior-pending-restart'),
-	desktopAppRelaunch: (): Promise<void> => ipcRenderer.invoke('desktop-app-relaunch'),
+	desktopAppRelaunch: (): Promise<void> => ipcRenderer.invoke(DESKTOP_APP_RELAUNCH_CHANNEL),
 	pickThemeLocalFiles: () => ipcRenderer.invoke('theme-local-files-pick'),
 	readThemeLocalFiles: (paths: Array<string>) => ipcRenderer.invoke('theme-local-files-read', paths),
 	clearThemeLocalFiles: () => ipcRenderer.invoke('theme-local-files-clear'),
@@ -563,6 +615,9 @@ const api: ElectronAPI = {
 	},
 	windowClose: (): void => {
 		ipcRenderer.send('window-close');
+	},
+	windowShow: (): void => {
+		ipcRenderer.send('window-show');
 	},
 	windowIsMaximized: (): Promise<boolean> => ipcRenderer.invoke('window-is-maximized'),
 	windowIsShown: (): Promise<boolean> => ipcRenderer.invoke('window-is-shown'),
@@ -709,7 +764,8 @@ const api: ElectronAPI = {
 		ipcRenderer.invoke('set-display-media-portal-preference', preference),
 	showNotification: (options: NotificationOptions): Promise<NotificationResult> =>
 		ipcRenderer.invoke('show-notification', options),
-	shouldPlayNotificationSound: (): Promise<boolean> => ipcRenderer.invoke('notification-sound-allowed'),
+	shouldPlayNotificationSound: (purpose?: 'call-ring'): Promise<boolean> =>
+		ipcRenderer.invoke('notification-sound-allowed', purpose),
 	getStreamerModeCaptureAppStatus: (): Promise<StreamerModeCaptureAppStatus> =>
 		ipcRenderer.invoke('streamer-mode:get-capture-app-status'),
 	closeNotification: (id: string): void => {
@@ -800,6 +856,18 @@ const api: ElectronAPI = {
 	},
 	releaseStreamingPriority: (): void => {
 		ipcRenderer.send('streaming-priority-release');
+	},
+	acquireCallPriority: (): void => {
+		ipcRenderer.send('streaming-priority-call-acquire');
+	},
+	releaseCallPriority: (): void => {
+		ipcRenderer.send('streaming-priority-call-release');
+	},
+	acquireViewerDisplayAwake: (): void => {
+		ipcRenderer.send('viewer-display-awake:acquire');
+	},
+	releaseViewerDisplayAwake: (): void => {
+		ipcRenderer.send('viewer-display-awake:release');
 	},
 	getStreamingPriorityDiagnostics: (): Promise<StreamingPriorityDiagnostics> =>
 		ipcRenderer.invoke('streaming-priority-get-diagnostics'),

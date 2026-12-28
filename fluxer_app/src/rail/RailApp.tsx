@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {isolateBidi} from '@app/features/i18n/utils/BidiIsolate';
+import {FluxerIconMark} from '@app/features/ui/components/icons/FluxerIconMark';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
+import FocusRingManager from '@app/features/ui/focus_ring/FocusRingManager';
 import FocusRingScope from '@app/features/ui/focus_ring/FocusRingScope';
+import {installFocusRingKeyboardMode} from '@app/features/ui/focus_ring/KeyboardModeInput';
 import styles from '@app/rail/RailApp.module.css';
 import {splitGraphemes} from '@fluxer/constants/src/GraphemeUtils';
 import type {DesktopRailAPI, DesktopRailEntry, DesktopRailState} from '@fluxer/desktop_ipc/src/DesktopTabsContract';
@@ -123,6 +126,8 @@ interface RailEntryProps {
 	readonly onKeyDown: (event: React.KeyboardEvent) => void;
 	readonly onHint: (hint: RailHint | null) => void;
 	readonly keyboardFocus: () => boolean;
+	readonly instanceIcon: boolean;
+	readonly sharedInstance: boolean;
 }
 
 interface RailHint {
@@ -141,13 +146,16 @@ function hintLines(hint: RailHint, state: DesktopRailState, now: number): Readon
 	return entry === undefined ? null : tooltipFor(entry, state, now).split('\n');
 }
 
+function initialOf(text: string): string {
+	return (splitGraphemes(text.trim())[0] ?? '').toUpperCase();
+}
+
 function RailAvatarContent({entry}: {readonly entry: DesktopRailEntry}) {
 	if (entry.state === 'pending') {
 		return <SignInIcon size={18} weight="fill" data-flx="rail.rail-app.rail-entry.sign-in-icon" />;
 	}
 	if (entry.avatarDataUrl === null) {
-		const initial = (splitGraphemes((entry.displayName || entry.username).trim())[0] ?? '').toUpperCase();
-		return <span data-flx="rail.rail-app.rail-entry.span">{initial}</span>;
+		return <span data-flx="rail.rail-app.rail-entry.span">{initialOf(entry.displayName || entry.username)}</span>;
 	}
 	return (
 		<img
@@ -160,7 +168,37 @@ function RailAvatarContent({entry}: {readonly entry: DesktopRailEntry}) {
 	);
 }
 
-function RailEntry({entry, state, api, tabIndex, onKeyDown, onHint, keyboardFocus}: RailEntryProps) {
+function RailInstanceContent({entry}: {readonly entry: DesktopRailEntry}) {
+	if (entry.instanceIconDataUrl != null) {
+		return (
+			<img
+				className={styles.avatarImage}
+				src={entry.instanceIconDataUrl}
+				alt=""
+				draggable={false}
+				data-flx="rail.rail-app.rail-entry.instance-image"
+			/>
+		);
+	}
+	if (!entry.selfHosted) {
+		return (
+			<FluxerIconMark className={styles.avatarImage} aria-hidden data-flx="rail.rail-app.rail-entry.fluxer-mark" />
+		);
+	}
+	return <span data-flx="rail.rail-app.rail-entry.instance-initial">{initialOf(instanceShortName(entry.host))}</span>;
+}
+
+function RailEntry({
+	entry,
+	state,
+	api,
+	tabIndex,
+	onKeyDown,
+	onHint,
+	keyboardFocus,
+	instanceIcon,
+	sharedInstance,
+}: RailEntryProps) {
 	const avatarRef = useRef<HTMLSpanElement>(null);
 	const pending = entry.state === 'pending';
 	return (
@@ -200,7 +238,16 @@ function RailEntry({entry, state, api, tabIndex, onKeyDown, onHint, keyboardFocu
 					</span>
 				)}
 				<span ref={avatarRef} className={styles.avatar} aria-hidden data-flx="rail.rail-app.rail-entry.avatar">
-					<RailAvatarContent entry={entry} data-flx="rail.rail-app.rail-entry.avatar-content" />
+					{instanceIcon ? (
+						<RailInstanceContent entry={entry} data-flx="rail.rail-app.rail-entry.instance-content" />
+					) : (
+						<RailAvatarContent entry={entry} data-flx="rail.rail-app.rail-entry.avatar-content" />
+					)}
+					{instanceIcon && sharedInstance && (
+						<span className={styles.accountBadge} data-flx="rail.rail-app.rail-entry.account-badge">
+							<RailAvatarContent entry={entry} data-flx="rail.rail-app.rail-entry.account-badge-content" />
+						</span>
+					)}
 					{entry.voiceSince !== null && (
 						<span className={styles.voice} data-flx="rail.rail-app.rail-entry.voice">
 							<SpeakerHighIcon size={10} weight="fill" data-flx="rail.rail-app.rail-entry.speaker-high-icon" />
@@ -266,6 +313,7 @@ export function RailApp({api}: {readonly api: DesktopRailAPI}) {
 	const listRef = useRef<HTMLDivElement>(null);
 	const [scrollEdges, setScrollEdges] = useState<ScrollEdges>(NO_SCROLL_EDGES);
 	const keyboardNavigatingRef = useRef(false);
+	useEffect(() => installFocusRingKeyboardMode(window), []);
 	useEffect(() => {
 		const onKeyDown = () => {
 			keyboardNavigatingRef.current = true;
@@ -312,6 +360,7 @@ export function RailApp({api}: {readonly api: DesktopRailAPI}) {
 		() =>
 			api.onKeyboardFocus(() => {
 				keyboardNavigatingRef.current = true;
+				FocusRingManager.setRingsEnabled(true);
 				const target = containerRef.current?.querySelector<HTMLElement>('[data-rail-id][tabindex="0"]');
 				if (target == null) return;
 				if (document.activeElement === target) target.blur();
@@ -332,6 +381,7 @@ export function RailApp({api}: {readonly api: DesktopRailAPI}) {
 	const selectedId = state.entries.find((entry) => entry.selected)?.railId ?? state.entries[0]?.railId;
 	const groupLabels = instanceGroupLabels(state.entries);
 	const hasPending = state.entries.some((entry) => entry.state === 'pending');
+	const instanceIcons = state.instanceIcons === true;
 	return (
 		<div ref={containerRef} className={styles.rail} data-flx="rail.rail-app.rail">
 			<FocusRingScope containerRef={containerRef} data-flx="rail.rail-app.focus-ring-scope">
@@ -368,6 +418,8 @@ export function RailApp({api}: {readonly api: DesktopRailAPI}) {
 										onKeyDown={onKeyDown}
 										onHint={setHint}
 										keyboardFocus={keyboardFocus}
+										instanceIcon={instanceIcons && entry.state !== 'pending'}
+										sharedInstance={group.length > 1}
 										data-flx="rail.rail-app.rail-entry.key-down"
 									/>
 								))}

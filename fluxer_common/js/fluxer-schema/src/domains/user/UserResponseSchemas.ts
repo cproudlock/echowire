@@ -22,6 +22,7 @@ import {AccountTierSchema, AccountVerificationNeedSchema} from '@fluxer/schema/s
 import {ConnectionResponse} from '@fluxer/schema/src/domains/connection/ConnectionSchemas';
 import {GuildMemberResponse} from '@fluxer/schema/src/domains/guild/GuildMemberSchemas';
 import {MessageResponseSchema} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
+import {JoinSound} from '@fluxer/schema/src/domains/user/JoinSoundSchemas';
 import {ProfileBadgeListResponse} from '@fluxer/schema/src/domains/user/ProfileBadgeSchemas';
 import {LocaleSchema, RegionalFormatSchema} from '@fluxer/schema/src/primitives/LocaleSchema';
 import {
@@ -193,6 +194,11 @@ export const UserPrivateResponse = UserPartialResponse.extend({
 		.describe(
 			'Information about a pending bulk message deletion request. Only populated when the legacy delayed-deletion flow is in progress; the new immediate-deletion flow does not surface a pending state here.',
 		),
+	pending_deletion_at: z
+		.string()
+		.nullable()
+		.optional()
+		.describe('ISO8601 timestamp of when the account is scheduled to be permanently deleted, if a deletion is pending'),
 	mature_content_unlocked: z
 		.boolean()
 		.optional()
@@ -515,6 +521,9 @@ export const UserGuildSettingsResponse = z.object({
 	unread_badges: withFieldDescription(UserNotificationSettingsSchema, 'Default unread badges level for the guild')
 		.nullish()
 		.describe('Default unread badges level for the guild (null = follows message_notifications)'),
+	join_sound: JoinSound.nullish().describe(
+		'Soundboard sound played when joining a voice channel in this guild, or in every guild for the null guild row, left out when none is set',
+	),
 	version: Int32Type.describe('The version number of these settings for sync'),
 });
 
@@ -603,6 +612,7 @@ export interface UserPrivate extends UserPartial, UserProfile {
 	readonly required_actions: ReadonlyArray<string>;
 	readonly nsfw_allowed: boolean;
 	readonly pending_bulk_message_deletion: PendingBulkMessageDeletion | null;
+	readonly pending_deletion_at?: string | null;
 	readonly has_dismissed_premium_onboarding: boolean;
 	readonly has_ever_purchased: boolean;
 	readonly has_unread_gift_inventory: boolean;

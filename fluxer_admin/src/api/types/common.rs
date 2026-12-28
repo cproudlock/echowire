@@ -129,6 +129,8 @@ pub struct AdminUser {
     pub temp_banned_until: Option<String>,
     pub pending_deletion_at: Option<String>,
     pub pending_bulk_message_deletion_at: Option<String>,
+    #[serde(default)]
+    pub content_hidden_since: Option<String>,
     pub deletion_reason_code: Option<i32>,
     pub deletion_public_reason: Option<String>,
     #[serde(default)]
@@ -198,6 +200,13 @@ pub struct GuildInfo {
     pub content_warning_text: Option<String>,
     pub description: Option<String>,
     pub vanity_url_code: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+pub struct GuildFluxerVoiceReadiness {
+    pub member_count: u64,
+    pub bot_member_count: u64,
+    pub bot_count_complete: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

@@ -5,6 +5,7 @@ import {resolveModalBackdropMotionSpec, resolveModalMotionSpec} from '@app/featu
 import {useModalResizePin, useWindowLiveResize} from '@app/features/app/components/dialogs/useModalResizePin';
 import {useModalBackHandler} from '@app/features/app/hooks/useModalBackHandler';
 import {CLOSE_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
+import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import {Button} from '@app/features/ui/button/Button';
 import * as PopoutCommands from '@app/features/ui/commands/PopoutCommands';
 import {Scroller, type ScrollerHandle} from '@app/features/ui/components/Scroller';
@@ -26,6 +27,7 @@ import {
 	useModalLogic,
 	useScreenReaderLabelLogic,
 } from '@app/features/ui/utils/ModalUtils';
+import {isFluxerVoiceSwitchOn} from '@app/features/voice/state/FluxerVoiceSwitch';
 import {wasPointerDownInside} from '@app/lib/overlay/DismissGuard';
 import {useDirection} from '@base-ui/react/direction-provider';
 import {FloatingFocusManager, FloatingOverlay, FloatingPortal, useFloating} from '@floating-ui/react';
@@ -65,9 +67,6 @@ const RootComponent = React.forwardRef<HTMLDivElement, ModalProps>(
 		const modalSurfaceRef = useRef<HTMLDivElement | null>(null);
 		const backdropContaminatedRef = useRef<boolean>(false);
 		const [labelRegistry, setLabelRegistry] = useState<Partial<Record<'header' | 'screen-reader', string>>>({});
-		const {refs, context} = useFloating({
-			open: true,
-		});
 		const portalHost = usePortalHost();
 		const modalDocument = portalHost?.ownerDocument ?? document;
 		const {stackIndex, isVisible, needsBackdrop, isTopmost, restoreFocusOnClose, focusReturnHandledByStack} =
@@ -86,6 +85,12 @@ const RootComponent = React.forwardRef<HTMLDivElement, ModalProps>(
 			centered,
 			onClose,
 			onAnimationComplete,
+		});
+		const {refs, context} = useFloating({
+			open: true,
+			onOpenChange: (open) => {
+				if (!open && isFluxerVoiceSwitchOn()) handleClose();
+			},
 		});
 		const isWindowLiveResizing = useWindowLiveResize();
 		const setResizePinRef = useModalResizePin(isWindowLiveResizing, prefersReducedMotion);
@@ -345,7 +350,7 @@ export const Header = React.forwardRef<HTMLDivElement, HeaderProps>(
 								onClick={handleClose}
 								data-flx="app.modal.header.button.close"
 							>
-								<XIcon weight="bold" width={24} height={24} data-flx="app.modal.header.x-icon" />
+								<XIcon weight="bold" width={remFromPx(24)} height={remFromPx(24)} data-flx="app.modal.header.x-icon" />
 							</button>
 						</FocusRing>
 					)}
@@ -462,7 +467,12 @@ export const InsetCloseButton = React.forwardRef<HTMLButtonElement, InsetCloseBu
 						data-flx="app.modal.inset-close-button.inset-close-button"
 						{...props}
 					>
-						<XIcon weight="bold" width={22} height={22} data-flx="app.modal.inset-close-button.x-icon" />
+						<XIcon
+							weight="bold"
+							width={remFromPx(22)}
+							height={remFromPx(22)}
+							data-flx="app.modal.inset-close-button.x-icon"
+						/>
 					</button>
 				</FocusRing>
 			</div>

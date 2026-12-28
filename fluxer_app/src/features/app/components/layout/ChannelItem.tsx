@@ -2,6 +2,7 @@
 
 import {Routes} from '@app/app/Routes';
 import Accessibility, {ChannelTypingIndicatorMode} from '@app/features/accessibility/state/Accessibility';
+import {showVoiceMoveFailedModal} from '@app/features/app/components/alerts/VoiceMemberModerationFailedModal';
 import {ChannelSettingsModal} from '@app/features/app/components/dialogs/LoadableSettingsModals';
 import styles from '@app/features/app/components/layout/ChannelItem.module.css';
 import {ChannelItemContent} from '@app/features/app/components/layout/ChannelItemContent';
@@ -36,8 +37,6 @@ import {ChannelCreateModal} from '@app/features/channel/components/modals/Channe
 import {getTypingText, usePresentableTypingUsers} from '@app/features/channel/components/TypingUsers';
 import type {Channel} from '@app/features/channel/models/Channel';
 import Channels from '@app/features/channel/state/Channels';
-import {openRouteInLocationTab} from '@app/features/desktop_tabs/state/DesktopTabsCommands';
-import {isDesktopTabsActive} from '@app/features/desktop_tabs/state/DesktopTabsMode';
 import {ForumNewPostsPill} from '@app/features/forum/components/ForumNewPostsPill';
 import {hasForumUnread} from '@app/features/forum/state/ForumReadState';
 import type {Guild} from '@app/features/guild/models/Guild';
@@ -71,9 +70,13 @@ import {CHANNEL_SETTINGS_LABEL_DESCRIPTOR} from '@app/features/user/components/s
 import type {User} from '@app/features/user/models/User';
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import Users from '@app/features/user/state/Users';
+import {selectChannelVoiceUserCount} from '@app/features/voice/engine/ChannelVoiceMembers';
+import type {VoiceJoinInputEvent} from '@app/features/voice/engine/VoiceJoinGuards';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import {usePendingVoiceConnection} from '@app/features/voice/hooks/usePendingVoiceConnection';
+import {useVoicePrewarmIntent} from '@app/features/voice/hooks/useVoicePrewarmIntent';
 import CompactVoiceCallHeight, {getGuildVoiceCallExpansionKey} from '@app/features/voice/state/CompactVoiceCallHeight';
+import {isFluxerVoiceSwitchOn} from '@app/features/voice/state/FluxerVoiceSwitch';
 import StageChannels from '@app/features/voice/state/StageChannels';
 import StagePanel from '@app/features/voice/state/StagePanel';
 import StageStartDraft from '@app/features/voice/state/StageStartDraft';
@@ -81,6 +84,7 @@ import {
 	STAGE_ENDED_DESCRIPTOR,
 	STAGE_WAITING_TITLE_DESCRIPTOR,
 } from '@app/features/voice/utils/StageMessageDescriptors';
+import {canPickVoiceMoveTarget} from '@app/features/voice/utils/VoiceModerationRules';
 import {ChannelTypes, isGuildVoiceLikeChannelType, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -223,6 +227,18 @@ export interface ChannelItemProps {
 	grouped?: boolean;
 }
 
+function dropVoiceParticipantWithoutFluxerVoice(guildId: string, channelId: string, item: DragItem): void {
+	if (!Permission.can(Permissions.MOVE_MEMBERS, {guildId}) || item.currentChannelId === channelId) return;
+	const currentUserId = Users.getCurrentUser()?.id ?? null;
+	if (currentUserId && item.userId === currentUserId) {
+		void VoiceRuntime.withEngine('join', (engine) => engine.connectToVoiceChannel(guildId, channelId));
+		return;
+	}
+	const targetChannel = Channels.getChannel(channelId);
+	if (targetChannel && !PermissionUtils.can(Permissions.CONNECT, item.userId!, targetChannel.toJSON())) return;
+	void GuildMemberCommands.update(guildId, item.userId!, {channel_id: channelId});
+}
+
 export const ChannelItem = observer(
 	({
 		guild,
@@ -267,7 +283,7 @@ export const ChannelItem = observer(
 		const isChannelDirectlyMuted = UserGuildSettings.isChannelDirectlyMuted(guild.id, channel.id);
 		const currentUserCount =
 			channelType === ChannelTypes.GUILD_VOICE && channel.userLimit != null && channel.userLimit > 0
-				? Object.keys(VoiceRuntime.getAllVoiceStatesInChannel(guild.id, channel.id)).length
+				? selectChannelVoiceUserCount(channel.id, guild.id)
 				: 0;
 		const isMobileLayout = mobileLayout.enabled;
 		const allowHoverAffordances = !isMobileLayout;
@@ -369,27 +385,31 @@ export const ChannelItem = observer(
 						setDropIndicator(null);
 						return;
 					}
+					if (item.type === DragItemType.VOICE_PARTICIPANT && channelIsVoice && !isFluxerVoiceSwitchOn()) {
+						dropVoiceParticipantWithoutFluxerVoice(guild.id, channel.id, item);
+						setDropIndicator(null);
+						return;
+					}
 					if (item.type === DragItemType.VOICE_PARTICIPANT && channelIsVoice) {
-						const canMove = Permission.can(Permissions.MOVE_MEMBERS, {guildId: guild.id});
+						const currentUserId = Users.getCurrentUser()?.id ?? null;
+						const isSelf = currentUserId !== null && item.userId === currentUserId;
+						const canMove = canPickVoiceMoveTarget({
+							isSelf,
+							canConnect: Permission.can(Permissions.CONNECT, {guildId: guild.id, channelId: channel.id}),
+							canMoveMembers: Permission.can(Permissions.MOVE_MEMBERS, {guildId: guild.id, channelId: channel.id}),
+						});
 						if (!canMove || item.currentChannelId === channel.id) {
 							setDropIndicator(null);
 							return;
 						}
-						const currentUserId = Users.getCurrentUser()?.id ?? null;
-						if (currentUserId && item.userId === currentUserId) {
-							void VoiceRuntime.withEngine('join', (engine) => engine.connectToVoiceChannel(guild.id, channel.id));
+						if (isSelf) {
+							void VoiceRuntime.joinVoiceChannel(guild.id, channel.id, {navigate: false});
 							setDropIndicator(null);
 							return;
 						}
-						const targetChannel = Channels.getChannel(channel.id);
-						if (targetChannel) {
-							const canTargetConnect = PermissionUtils.can(Permissions.CONNECT, item.userId!, targetChannel.toJSON());
-							if (!canTargetConnect) {
-								setDropIndicator(null);
-								return;
-							}
-						}
-						void GuildMemberCommands.update(guild.id, item.userId!, {channel_id: channel.id});
+						GuildMemberCommands.update(guild.id, item.userId!, {channel_id: channel.id}).catch(
+							showVoiceMoveFailedModal,
+						);
 						setDropIndicator(null);
 						return;
 					}
@@ -438,26 +458,32 @@ export const ChannelItem = observer(
 			if (!channelIsVoice) return;
 			CompactVoiceCallHeight.setExpandedForKey(getGuildVoiceCallExpansionKey(channel.id), false);
 		}, [channelIsVoice, channel.id]);
-		const handleSelect = useCallback(() => {
-			markDirectSelection(DirectSelectionSurface.CHANNEL_LIST);
-			if (channel.type === ChannelTypes.GUILD_CATEGORY) {
-				onToggle?.();
-				return;
-			}
-			if (LinkChannelCommands.openLinkChannel(channel)) {
-				return;
-			}
-			if (singleClickConnectsToVoice && Permission.can(Permissions.CONNECT, channel)) {
-				startVoiceConnection();
-				return;
-			}
-			navigateToChannel();
-		}, [channel, onToggle, singleClickConnectsToVoice, startVoiceConnection, navigateToChannel]);
-		const handleDoubleClick = useCallback(() => {
-			if (!channelIsVoice || isVoiceSelected) return;
-			if (!Permission.can(Permissions.CONNECT, channel)) return;
-			startVoiceConnection({skipConfirm: true});
-		}, [channelIsVoice, isVoiceSelected, channel, startVoiceConnection]);
+		const handleSelect = useCallback(
+			(event: VoiceJoinInputEvent) => {
+				markDirectSelection(DirectSelectionSurface.CHANNEL_LIST);
+				if (channel.type === ChannelTypes.GUILD_CATEGORY) {
+					onToggle?.();
+					return;
+				}
+				if (LinkChannelCommands.openLinkChannel(channel)) {
+					return;
+				}
+				if (singleClickConnectsToVoice && Permission.can(Permissions.CONNECT, channel)) {
+					startVoiceConnection({navigate: true, inputTimeStamp: event.timeStamp});
+					return;
+				}
+				navigateToChannel();
+			},
+			[channel, onToggle, singleClickConnectsToVoice, startVoiceConnection, navigateToChannel],
+		);
+		const handleDoubleClick = useCallback(
+			(event: React.MouseEvent) => {
+				if (!channelIsVoice || isVoiceSelected) return;
+				if (!Permission.can(Permissions.CONNECT, channel)) return;
+				startVoiceConnection({skipConfirm: true, navigate: true, inputTimeStamp: event.timeStamp});
+			},
+			[channelIsVoice, isVoiceSelected, channel, startVoiceConnection],
+		);
 		const handleContextMenu = useCallback(
 			(event: React.MouseEvent) => {
 				event.preventDefault();
@@ -535,14 +561,39 @@ export const ChannelItem = observer(
 		}
 		const ariaLabel = ariaLabelParts.join(', ');
 		const [isPointerHovered, setIsPointerHovered] = useState(false);
+		const prewarmVoice = useVoicePrewarmIntent(
+			channelIsVoice && !isVoiceSelected
+				? () => VoiceRuntime.prewarmVoiceTarget('channelRow', guild.id, channel.id)
+				: null,
+		);
 		const handleMouseEnter = useCallback(() => {
 			setIsPointerHovered(true);
 			scheduleChannelPreload();
-		}, [scheduleChannelPreload]);
+			prewarmVoice.onPointerEnter();
+		}, [scheduleChannelPreload, prewarmVoice]);
 		const handleMouseLeave = useCallback(() => {
 			setIsPointerHovered(false);
 			cancelChannelPreload();
-		}, [cancelChannelPreload]);
+			prewarmVoice.onPointerLeave();
+		}, [cancelChannelPreload, prewarmVoice]);
+		const rowCanDrag = dndEnabled && canManageChannels;
+		const warmJoinOutput = useCallback(() => {
+			if (channelIsVoice && !isVoiceSelected) VoiceRuntime.warmJoinActivation();
+		}, [channelIsVoice, isVoiceSelected]);
+		const handlePointerDown = useCallback(
+			(event: React.PointerEvent) => {
+				if (event.button !== 0 || rowCanDrag) return;
+				warmJoinOutput();
+			},
+			[rowCanDrag, warmJoinOutput],
+		);
+		const handlePointerUp = useCallback(
+			(event: React.PointerEvent) => {
+				if (event.button !== 0 || !rowCanDrag) return;
+				warmJoinOutput();
+			},
+			[rowCanDrag, warmJoinOutput],
+		);
 		const hoverAffordancesActive =
 			allowHoverAffordances &&
 			(contextMenuOpen || showKeyboardAffordances || shouldShowSelectedState || isPointerHovered);
@@ -601,18 +652,24 @@ export const ChannelItem = observer(
 			(e: React.KeyboardEvent) => {
 				if (!isKeyboardActivationKey(e.key)) return;
 				e.preventDefault();
-				handleSelect();
+				warmJoinOutput();
+				handleSelect(e);
 			},
-			[handleSelect],
+			[handleSelect, warmJoinOutput],
 		);
 		const handleFocus = useCallback(() => {
 			setIsFocused(true);
 			setActionModalOpen(false);
-		}, []);
-		const handleBlur = useCallback((e: React.FocusEvent<HTMLElement>) => {
-			if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-			setIsFocused(false);
-		}, []);
+			prewarmVoice.onFocus();
+		}, [prewarmVoice]);
+		const handleBlur = useCallback(
+			(e: React.FocusEvent<HTMLElement>) => {
+				if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+				setIsFocused(false);
+				prewarmVoice.onBlur();
+			},
+			[prewarmVoice],
+		);
 		const armActionModalReturn = useCallback(() => {
 			if (KeyboardMode.keyboardModeEnabled) {
 				setActionModalOpen(true);
@@ -838,11 +895,7 @@ export const ChannelItem = observer(
 				aria-expanded={channelIsCategory ? !isCollapsed : undefined}
 				className={channelItemClassName}
 				onClick={handleSelect}
-				onOpenInBackground={
-					isDesktopTabsActive() && !channelIsCategory && !channelIsVoice
-						? () => openRouteInLocationTab(Routes.guildChannel(guild.id, channel.id), {background: true})
-						: undefined
-				}
+				tabRoute={channelIsCategory || channelIsVoice ? null : Routes.guildChannel(guild.id, channel.id)}
 				onDoubleClick={handleDoubleClick}
 				onContextMenu={handleContextMenu}
 				onKeyDown={handleKeyDown}
@@ -851,6 +904,8 @@ export const ChannelItem = observer(
 				onLongPress={handleLongPress}
 				onMouseEnter={handleMouseEnter}
 				onMouseLeave={handleMouseLeave}
+				onPointerDown={handlePointerDown}
+				onPointerUp={handlePointerUp}
 				data-flx="app.channel-item.generic-channel-item.select"
 			>
 				<ChannelItemContent

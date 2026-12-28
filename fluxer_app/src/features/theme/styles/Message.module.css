@@ -64,7 +64,7 @@
 	background-color: var(--text-selection);
 }
 
-@media (min-width: 768px) {
+@container app-viewport (min-width: 48rem) {
 	.message {
 		--message-inline-bleed: var(--chat-horizontal-padding, var(--chat-horizontal-padding-default));
 		margin-inline: calc(-1 * var(--message-inline-bleed));
@@ -173,7 +173,7 @@
 	margin-inline: calc(-1 * var(--message-inline-bleed));
 }
 
-@media (min-width: 768px) {
+@container app-viewport (min-width: 48rem) {
 	.messageCompact {
 		padding-inline-end: calc(var(--message-compact-horizontal-padding) + var(--message-action-bar-offset));
 	}
@@ -1172,6 +1172,38 @@
 
 .messageRoleIcon {
 	margin-inline-start: 0.25rem;
+}
+
+.mobileLayout:not(.messagePreview) .messageAuthorInfo {
+	display: flex;
+	align-items: baseline;
+}
+
+.mobileLayout:not(.messagePreview) .messageAuthorRow {
+	display: flex;
+	flex: 0 1 auto;
+	flex-wrap: nowrap;
+}
+
+.mobileLayout:not(.messagePreview) .messageAuthorPart {
+	display: flex;
+	flex: 0 1 auto;
+	align-items: baseline;
+	min-inline-size: 0;
+}
+
+.mobileLayout:not(.messagePreview) .messageAuthorName > :first-child {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mobileLayout:not(.messagePreview) .messageAuthorPart > :not(.messageAuthorName),
+.mobileLayout:not(.messagePreview) .messageAuthorName > :not(:first-child),
+.mobileLayout:not(.messagePreview) .messageTimestamp,
+.mobileLayout:not(.messagePreview) .silentMessageIcon {
+	flex-shrink: 0;
 }
 
 .editedTimestamp {

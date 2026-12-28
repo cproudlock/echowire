@@ -26,6 +26,7 @@ import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import RuntimeCrash from '@app/features/app/state/RuntimeCrash';
 import {afterBootReveal} from '@app/features/boot_state/BootReveal';
 import BootStateRestore from '@app/features/boot_state/BootStateRestore';
+import {isDesktopTabsView, isTitlebarStripActive} from '@app/features/desktop_tabs/state/DesktopTabsMode';
 import {showMyselfTypingHelper} from '@app/features/devtools/utils/ShowMyselfTypingHelper';
 import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
 import {AppI18nProvider} from '@app/features/i18n/components/AppI18nProvider';
@@ -62,7 +63,6 @@ import {VoiceLiveKitRoot} from '@app/features/voice/components/VoiceLiveKitRoot'
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import {useNativeTitleBar} from '@app/features/window/hooks/useNativeTitleBar';
 import {useWindowEventListeners} from '@app/features/window/hooks/useWindowEventListeners';
-import {ThemeTypes} from '@fluxer/constants/src/UserConstants';
 import {i18n} from '@lingui/core';
 import {useLingui} from '@lingui/react/macro';
 import {IconContext} from '@phosphor-icons/react';
@@ -212,7 +212,7 @@ export const AppWrapper = observer(({children}: AppWrapperProps) => {
 	}, [quickCssEditorAllowed]);
 	const instanceBrandStyle = getInstanceBrandStyle();
 	useThemeCssVariables({
-		effectiveTheme: isAuthLayout ? ThemeTypes.DARK : Theme.effectiveTheme,
+		effectiveTheme: isAuthLayout ? Theme.authTheme : Theme.effectiveTheme,
 		saturationFactor: Accessibility.saturationFactor,
 		alwaysUnderlineLinks: Accessibility.alwaysUnderlineLinks,
 		dimStrikethroughText: Accessibility.dimStrikethroughText,
@@ -241,9 +241,11 @@ export const AppWrapper = observer(({children}: AppWrapperProps) => {
 		<LayoutVariantProvider value={layoutVariantContextValue} data-flx="app.app.app-wrapper.layout-variant-provider">
 			<SVGMasks data-flx="app.app.app-wrapper.svg-masks" />
 			<VoiceLiveKitRoot data-flx="app.app.app-wrapper.voice-live-kit-root">
-				{isNative && !useSystemTitleBar && !isRootDocumentFullscreen && (
-					<NativeTitlebar platform={platform} data-flx="app.app.app-wrapper.native-titlebar" />
-				)}
+				{isNative &&
+					(!useSystemTitleBar || isDesktopTabsView() || isTitlebarStripActive()) &&
+					!isRootDocumentFullscreen && (
+						<NativeTitlebar platform={platform} data-flx="app.app.app-wrapper.native-titlebar" />
+					)}
 				<div ref={ringsContainerRef} className={styles.appContainer} data-flx="app.app.app-wrapper.app-container">
 					<FocusRingScope containerRef={ringsContainerRef} data-flx="app.app.app-wrapper.focus-ring-scope">
 						{isAuthLayout ? (

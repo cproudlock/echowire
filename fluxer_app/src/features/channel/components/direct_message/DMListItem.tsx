@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {Routes} from '@app/app/Routes';
 import Accessibility, {DMMessagePreviewMode} from '@app/features/accessibility/state/Accessibility';
 import {LongPressable} from '@app/features/app/components/LongPressable';
 import {getChannelUnreadState} from '@app/features/app/components/layout/utils/ChannelUnreadState';
@@ -15,6 +16,7 @@ import {buildMobileMenuGroups} from '@app/features/channel/components/direct_mes
 import {useDMListItemHandlers} from '@app/features/channel/components/direct_message/useDMListItemHandlers';
 import type {Channel} from '@app/features/channel/models/Channel';
 import * as ChannelUtils from '@app/features/channel/utils/ChannelUtils';
+import {locationTabLinkProps} from '@app/features/desktop_tabs/utils/OpenInLocationTab';
 import {useLeaveGroup} from '@app/features/guild/hooks/useLeaveGroup';
 import Guilds from '@app/features/guild/state/Guilds';
 import {MENTION_COUNT_ARIA_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
@@ -27,6 +29,7 @@ import {getPollSummary} from '@app/features/messaging/utils/PollUtils';
 import {SystemMessageUtils} from '@app/features/messaging/utils/SystemMessageUtils';
 import ReadStates from '@app/features/read_state/state/ReadStates';
 import Relationships from '@app/features/relationship/state/Relationships';
+import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import RollingTypingStore from '@app/features/typing/rolling/RollingTypingStore';
 import {DMContextMenu} from '@app/features/ui/action_menu/DMContextMenu';
 import {GroupDMContextMenu} from '@app/features/ui/action_menu/GroupDMContextMenu';
@@ -82,6 +85,7 @@ const MUTED_DESCRIPTOR = msg({
 });
 const PINNED_DESCRIPTOR = msg({
 	message: 'pinned',
+	context: 'pinned DM',
 	comment: 'Screen-reader fragment announcing that the DM list row is pinned. Lowercase fragment.',
 });
 const CLOSE_DIRECT_MESSAGE_WITH_DESCRIPTOR = msg({
@@ -220,7 +224,7 @@ const ResolvedDMListItem = observer(function ResolvedDMListItem({
 		}
 	}, [isSelected]);
 	const displayName = ChannelUtils.getDMDisplayName(channel);
-	const animationSettings = {opacity: 1, height: 8};
+	const animationSettings = {opacity: 1, height: remFromPx(8)};
 	const motionSettings = {
 		animate: animationSettings,
 		exit: {opacity: 0},
@@ -500,6 +504,7 @@ const ResolvedDMListItem = observer(function ResolvedDMListItem({
 				ref={setDesktopRef}
 				className={clsx(itemClassName, isMuted && styles.dmItemMuted, contextMenuOpen && styles.contextMenuActive)}
 				onClick={handleNavigate}
+				{...locationTabLinkProps(Routes.dmChannel(channel.id))}
 				onContextMenu={handleContextMenu}
 				onMouseEnter={scheduleChannelPreload}
 				onMouseLeave={cancelChannelPreload}

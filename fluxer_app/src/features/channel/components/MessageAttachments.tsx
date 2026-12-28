@@ -25,6 +25,8 @@ import {
 	EXPRESSION_INFO_SURFACE_OPEN_IS_INTERACTION,
 	STICKER_PREVIEW_SIZE,
 } from '@app/features/expressions/utils/ExpressionPreviewConstants';
+import {FavoriteToggleMenuItem} from '@app/features/favorites/components/FavoriteItemMenu';
+import {embedFavoriteTarget} from '@app/features/favorites/utils/FavoriteTargets';
 import * as GiftCodeUtils from '@app/features/gift/utils/GiftCodeUtils';
 import {GuildIcon} from '@app/features/guild/components/popouts/GuildIcon';
 import * as InviteUtils from '@app/features/invite/utils/InviteUtils';
@@ -37,6 +39,7 @@ import {useForwardedMessageContext} from '@app/features/messaging/utils/Forwarde
 import {buildMessageSnapshotCopyText} from '@app/features/messaging/utils/MessageCopyTextUtils';
 import {goToMessage} from '@app/features/messaging/utils/MessageNavigator';
 import {canonicalizeMediaUrl, useSpoilerState} from '@app/features/messaging/utils/SpoilerUtils';
+import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import markupStyles from '@app/features/theme/styles/Markup.module.css';
 import messageStyles from '@app/features/theme/styles/Message.module.css';
 import * as ThemeUtils from '@app/features/theme/utils/ThemeUtils';
@@ -240,7 +243,7 @@ const ForwardedFromSource = observer(({message}: {message: Message}) => {
 				<CaretRightIcon
 					className={styles.forwardedSourceChevron}
 					weight="bold"
-					size={12}
+					size={remFromPx(12)}
 					data-flx="channel.message-attachments.forwarded-from-source.forwarded-source-chevron"
 				/>
 				{renderChannelIcon()}
@@ -490,13 +493,27 @@ const StickerItem = observer(({sticker, message, sourceChannel, handleDelete}: S
 				sourceChannel={sourceChannel}
 				onClose={onClose}
 				onDelete={handleDelete!}
-				stickerFavorite={{url: stickerUrl, name: sticker.name}}
 				inlineStickerOrEmojiItems={
 					<StickerInlineMenuItems
 						sticker={stickerForMenu}
 						onClose={onClose}
 						data-flx="channel.message-attachments.handle-context-menu.sticker-inline-menu-items"
-					/>
+					>
+						<FavoriteToggleMenuItem
+							target={embedFavoriteTarget({
+								channelId: message.channelId,
+								messageId: message.id,
+								kind: 'sticker',
+								kindHint: 'sticker',
+								url: stickerUrl,
+								name: sticker.name,
+								isGifv: false,
+								contentType: 'image/webp',
+							})}
+							onClose={onClose}
+							data-flx="channel.message-attachments.handle-context-menu.sticker-favorite"
+						/>
+					</StickerInlineMenuItems>
 				}
 				data-flx="channel.message-attachments.handle-context-menu.message-context-menu"
 			/>

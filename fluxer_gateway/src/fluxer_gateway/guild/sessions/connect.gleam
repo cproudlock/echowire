@@ -405,9 +405,12 @@ pub fn promote_user(state: GuildState, user: Int) -> GuildState {
 
 pub fn promoted_flags(found: visitor_table.Visitor) -> IdentifyFlags {
   session.IdentifyFlags(
-    ..session.no_flags(),
-    guild_visits: True,
+    debounce_message_reactions: found.flags.debounce_message_reactions,
     channel_threads: found.thread_viewer,
+    guild_visits: True,
+    stage_channels: session.stage_channels(found.flags),
+    favorites: session.favorites_capable(found.flags),
+    stage_voice_states: session.stage_voice_states(found.flags),
   )
 }
 
@@ -425,8 +428,8 @@ fn promote(state: GuildState, found: visitor_table.Visitor) -> GuildState {
     Some(_), False -> {
       let flags = promoted_flags(found)
       let mode = case found.focus {
-        Some(_) -> entry.Active
-        None -> entry.Passive
+        [] -> entry.Passive
+        _ -> entry.Active
       }
       let state =
         add_session(

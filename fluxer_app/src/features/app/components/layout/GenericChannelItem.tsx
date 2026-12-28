@@ -5,6 +5,7 @@ import channelItemStyles from '@app/features/app/components/layout/ChannelItem.m
 import channelItemSurfaceStyles from '@app/features/app/components/layout/ChannelItemSurface.module.css';
 import {DropIndicator} from '@app/features/app/components/layout/DropIndicator';
 import type {ScrollIndicatorSeverity} from '@app/features/app/components/layout/ScrollIndicatorOverlay';
+import {openInLocationTabFromEvent} from '@app/features/desktop_tabs/utils/OpenInLocationTab';
 import {isKeyboardActivationKey} from '@app/features/input/utils/KeyboardUtils';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {CaretDownIcon} from '@phosphor-icons/react';
@@ -21,8 +22,8 @@ interface GenericChannelItemProps {
 	isDragging?: boolean;
 	isOver?: boolean;
 	dropIndicator?: {position: 'top' | 'bottom'; isValid: boolean} | null;
-	onClick?: () => void;
-	onOpenInBackground?: () => void;
+	onClick?: (event: React.MouseEvent | React.KeyboardEvent) => void;
+	tabRoute?: string | null;
 	onDoubleClick?: (event: React.MouseEvent) => void;
 	onContextMenu?: (event: React.MouseEvent) => void;
 	onKeyDown?: (event: React.KeyboardEvent) => void;
@@ -52,6 +53,8 @@ interface GenericChannelItemProps {
 	dataScrollId?: string;
 	onMouseEnter?: (event: React.MouseEvent) => void;
 	onMouseLeave?: (event: React.MouseEvent) => void;
+	onPointerDown?: (event: React.PointerEvent) => void;
+	onPointerUp?: (event: React.PointerEvent) => void;
 }
 
 export const GenericChannelItem = React.forwardRef<HTMLDivElement, GenericChannelItemProps>(
@@ -65,7 +68,7 @@ export const GenericChannelItem = React.forwardRef<HTMLDivElement, GenericChanne
 			isOver,
 			dropIndicator,
 			onClick,
-			onOpenInBackground,
+			tabRoute,
 			onDoubleClick,
 			onContextMenu,
 			onKeyDown,
@@ -94,6 +97,8 @@ export const GenericChannelItem = React.forwardRef<HTMLDivElement, GenericChanne
 			dataScrollId,
 			onMouseEnter,
 			onMouseLeave,
+			onPointerDown,
+			onPointerUp,
 		},
 		ref,
 	) => {
@@ -102,7 +107,7 @@ export const GenericChannelItem = React.forwardRef<HTMLDivElement, GenericChanne
 			if (event.defaultPrevented || onKeyDown || disabled || !onClick) return;
 			if (!isKeyboardActivationKey(event.key)) return;
 			event.preventDefault();
-			onClick();
+			onClick(event);
 		};
 		const focusTargetProps = {
 			className: channelItemSurfaceStyles.channelItemFocusTarget,
@@ -141,17 +146,11 @@ export const GenericChannelItem = React.forwardRef<HTMLDivElement, GenericChanne
 					)}
 					pressedClassName={pressedClassName ?? channelItemStyles.channelItemPressed}
 					onClick={(event: React.MouseEvent) => {
-						if (onOpenInBackground !== undefined && (event.metaKey || event.ctrlKey)) {
-							event.preventDefault();
-							onOpenInBackground();
-							return;
-						}
-						onClick?.();
+						if (openInLocationTabFromEvent(event, tabRoute)) return;
+						onClick?.(event);
 					}}
 					onAuxClick={(event: React.MouseEvent) => {
-						if (onOpenInBackground === undefined || event.button !== 1) return;
-						event.preventDefault();
-						onOpenInBackground();
+						openInLocationTabFromEvent(event, tabRoute);
 					}}
 					onDoubleClick={onDoubleClick}
 					onContextMenu={onContextMenu}
@@ -159,6 +158,8 @@ export const GenericChannelItem = React.forwardRef<HTMLDivElement, GenericChanne
 					onBlur={onBlur}
 					onMouseEnter={onMouseEnter}
 					onMouseLeave={onMouseLeave}
+					onPointerDown={onPointerDown}
+					onPointerUp={onPointerUp}
 					onLongPress={onLongPress}
 					data-dnd-name={dataDndName}
 					data-scroll-indicator={dataScrollIndicator}

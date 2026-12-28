@@ -182,10 +182,13 @@ const FALLBACK_STRINGS: Readonly<Record<string, string>> = Object.freeze({
 	'desktop.tabs.inCall': 'In a call',
 	'desktop.tabs.crashed': 'Stopped working',
 	'desktop.tabs.menu.open': 'Open',
+	'desktop.tabs.menu.markAllRead': 'Mark all as read',
 	'desktop.tabs.menu.moveUp': 'Move up',
 	'desktop.tabs.menu.moveDown': 'Move down',
 	'desktop.tabs.menu.unload': 'Unload',
 	'desktop.tabs.menu.signOut': 'Sign out',
+	'desktop.tabs.menu.hideRail': 'Hide account bar',
+	'desktop.tabs.menu.showRail': 'Show account bar',
 	'desktop.tabs.cancel': 'Cancel',
 	'desktop.tabs.notNow': 'Not now',
 	'desktop.tabs.cancelSignIn': 'Cancel sign-in',
@@ -202,6 +205,7 @@ const FALLBACK_STRINGS: Readonly<Record<string, string>> = Object.freeze({
 	'desktop.tabs.switchCall': 'Switch call',
 	'desktop.tabs.windowMinimize': 'Minimize window',
 	'desktop.tabs.windowMaximize': 'Maximize window',
+	'desktop.tabs.windowRestore': 'Restore window',
 	'desktop.tabs.windowClose': 'Close window',
 	'desktop.tabs.crashTitle': 'This account stopped working',
 	'desktop.tabs.crashBody': 'Your other accounts are fine.',
@@ -211,8 +215,8 @@ const FALLBACK_STRINGS: Readonly<Record<string, string>> = Object.freeze({
 	'desktop.tabs.updateRestart': 'Restart',
 	'desktop.tabs.updateLater': 'Later',
 	'desktop.tabs.restartTitle': 'Restart echowire?',
-	'desktop.tabs.turnOffBody': 'echowire needs to restart to turn tabs off.',
-	'desktop.tabs.turnOffBodyWithCall': 'echowire needs to restart to turn tabs off. Your call will end.',
+	'desktop.tabs.turnOffBody': 'echowire needs to restart to apply this change.',
+	'desktop.tabs.turnOffBodyWithCall': 'echowire needs to restart to apply this change. Your call will end.',
 });
 const STORAGE_FILE_NAME = 'native-strings.json';
 const LOCALE_TAG_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/;

@@ -94,6 +94,8 @@ Settings for the instance's OpenID Connect provider.
 | redirect_uri<sup>1</sup> | ?string | Redirect URI to register with the provider |
 | groups_claim | ?string | The claim that lists a person's groups, or null for `groups` (up to 128 characters) |
 | group_role_mappings<sup>2</sup> | array[[SSO group role mapping](#sso-group-role-mapping-object) object] | Groups whose members get a role in the single community (up to 100 entries) |
+| session_lifetime_mode | string | `inactivity` ends single sign-on sessions after `session_lifetime_days` without use, `fixed` ends them that many days after sign-in, `never` keeps them until someone signs out |
+| session_lifetime_days | integer | Days before a single sign-on session ends (1 to 3650) |
 
 <sup>1</sup> The web app URL followed by `/auth/sso/callback`, which mobile sign-in also uses. You can't change it
 
@@ -160,6 +162,10 @@ The rollout that lets small calls connect people directly, without the voice ser
 | max_participants | integer | Most people in one peer-to-peer call (2-4, default 2) |
 
 Selection decides who can start a peer-to-peer call, and anyone can join one while `enabled` is true. Setting `enabled` to false makes new calls use the voice servers, and a running peer-to-peer call keeps going until it ends.
+
+:::note[Fluxer voice server]
+The `fluxer_voice` settings and the `FLUXER_VOICE` [guild feature](/http-api/guilds/#guild-features) need a Fluxer voice server, which self-hosting doesn't support yet. They do nothing until `fluxer_voice.enabled` is true.
+:::
 
 ## Captcha configuration object
 

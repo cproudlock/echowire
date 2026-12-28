@@ -24,6 +24,7 @@ import {usePresentableTypingUsers} from '@app/features/channel/components/Typing
 import {UploadManager} from '@app/features/channel/components/UploadManager';
 import type {Channel} from '@app/features/channel/models/Channel';
 import * as ChannelDisplayUtils from '@app/features/channel/utils/ChannelUtils';
+import {useSplitPane} from '@app/features/desktop_tabs/components/SplitPaneContext';
 import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
 import GuildVerification from '@app/features/guild/state/GuildVerification';
 import {TRY_AGAIN_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
@@ -49,6 +50,7 @@ import {
 	getCollapsedMessageGroupKey,
 } from '@app/features/messaging/utils/MessageGroupingUtils';
 import {findMessageElement, getMessageSelector} from '@app/features/messaging/utils/MessageNodeSelectors';
+import LocationSplit from '@app/features/navigation/state/LocationSplit';
 import Navigation from '@app/features/navigation/state/Navigation';
 import SelectedChannel from '@app/features/navigation/state/SelectedChannel';
 import Permission from '@app/features/permissions/state/Permission';
@@ -66,6 +68,7 @@ import FocusRingScope from '@app/features/ui/focus_ring/FocusRingScope';
 import KeyboardMode from '@app/features/ui/state/KeyboardMode';
 import MediaViewer from '@app/features/ui/state/MediaViewer';
 import Modal from '@app/features/ui/state/Modal';
+import {appZoomPx} from '@app/features/ui/utils/AppZoomUtils';
 import type {User} from '@app/features/user/models/User';
 import AdvancedSettings from '@app/features/user/state/AdvancedSettings';
 import UserSettings from '@app/features/user/state/UserSettings';
@@ -219,6 +222,8 @@ const CachedMessages = observer(function CachedMessages({channel, allowAutoAck =
 	const isModalOpen = Modal.hasModalOpen();
 	const isGatewayConnected = GatewaySessions.foregroundConnection.isConnected;
 	const selectedChannelId = SelectedChannel.currentChannelId;
+	const splitChannelId = LocationSplit.visibleChannelId;
+	const {visible: paneVisible} = useSplitPane();
 	const openThreadPanelId = Navigation.threadId;
 	const placeholderSpecs = useMessageListPlaceholderSpecs({
 		channelId: channel.id,
@@ -238,7 +243,7 @@ const CachedMessages = observer(function CachedMessages({channel, allowAutoAck =
 	const windowBar = selectChannelMessagesWindowBar(windowStatus, MessagesState.isRestoredWindowPending(channel.id));
 	const windowNeedsPage = windowStatus.needsPage;
 	const canAutoAck = shouldAutoAck({
-		channelActive: allowAutoAck,
+		channelActive: allowAutoAck && paneVisible,
 		windowFocused: isWindowFocused,
 		atBottom: true,
 		textChatVisible: true,
@@ -328,7 +333,7 @@ const CachedMessages = observer(function CachedMessages({channel, allowAutoAck =
 			if (isAbove || isBelow) {
 				scrollManager.ref.current?.revealElement({
 					node: targetNode,
-					padding: 80,
+					padding: appZoomPx(80, targetNode.ownerDocument),
 					animate: false,
 				});
 				scrollManager.scrollHandle();
@@ -625,7 +630,7 @@ const CachedMessages = observer(function CachedMessages({channel, allowAutoAck =
 		if (
 			!windowNeedsPage ||
 			!isGatewayConnected ||
-			(selectedChannelId !== channel.id && openThreadPanelId !== channel.id)
+			(selectedChannelId !== channel.id && splitChannelId !== channel.id && openThreadPanelId !== channel.id)
 		) {
 			if (recoveryFetchChannelIdRef.current === channel.id) {
 				recoveryFetchChannelIdRef.current = null;
@@ -641,7 +646,15 @@ const CachedMessages = observer(function CachedMessages({channel, allowAutoAck =
 				recoveryFetchChannelIdRef.current = null;
 			}
 		});
-	}, [channel.id, isGatewayConnected, selectedChannelId, openThreadPanelId, windowNeedsPage, state.messageVersion]);
+	}, [
+		channel.id,
+		isGatewayConnected,
+		selectedChannelId,
+		splitChannelId,
+		openThreadPanelId,
+		windowNeedsPage,
+		state.messageVersion,
+	]);
 	useMessageListKeyboardNavigation({
 		containerRef: scrollManager.ref,
 		channelId: channel.id,

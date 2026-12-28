@@ -97,6 +97,8 @@ const NAMED_FLUXER_ENV_OVERRIDES: Record<string, NamedEnvOverride> = {
 	FLUXER_API_PORT: {path: ['services', 'api', 'port'], parse: parseInteger},
 	FLUXER_API_METRICS_PORT: {path: ['services', 'api', 'metrics_port'], parse: parseInteger},
 	FLUXER_API_ADMIN_SESSION_TOKENS: {path: ['services', 'api', 'admin_access', 'session_tokens']},
+	FLUXER_API_ADMIN_PORT: {path: ['services', 'api', 'admin_port'], parse: parseInteger},
+	FLUXER_API_ADMIN_ON_PUBLIC_PORT: {path: ['services', 'api', 'admin_access', 'public_port']},
 	FLUXER_API_ADMIN_KEY_MAX_DAYS: {path: ['services', 'api', 'admin_access', 'api_key_max_days'], parse: parseInteger},
 	FLUXER_API_ADMIN_SERVICE_KEY_IDS: {path: ['services', 'api', 'admin_access', 'service_api_key_ids'], parse: parseCsv},
 	FLUXER_OPERATOR_SOCKET_ENABLED: {
@@ -212,6 +214,8 @@ const NAMED_FLUXER_ENV_OVERRIDES: Record<string, NamedEnvOverride> = {
 	FLUXER_SSO_CLIENT_SECRET: {path: ['auth', 'sso', 'client_secret']},
 	FLUXER_SSO_SCOPE: {path: ['auth', 'sso', 'scope']},
 	FLUXER_SSO_DISPLAY_NAME: {path: ['auth', 'sso', 'display_name']},
+	FLUXER_SSO_SESSION_LIFETIME_MODE: {path: ['auth', 'sso', 'session_lifetime_mode']},
+	FLUXER_SSO_SESSION_LIFETIME_DAYS: {path: ['auth', 'sso', 'session_lifetime_days'], parse: parseInteger},
 	FLUXER_SSO_ALLOWED_DOMAINS: {path: ['auth', 'sso', 'allowed_domains'], parse: parseCsv},
 	FLUXER_VAPID_PUBLIC_KEY: {path: ['auth', 'vapid', 'public_key']},
 	FLUXER_VAPID_PRIVATE_KEY: {path: ['auth', 'vapid', 'private_key']},

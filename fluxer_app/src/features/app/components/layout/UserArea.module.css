@@ -37,6 +37,7 @@
 	display: flex;
 	align-items: center;
 	box-sizing: border-box;
+	height: var(--layout-voice-connection-height);
 	padding: 0 var(--spacing-3);
 }
 
@@ -195,7 +196,20 @@
 	opacity: 1;
 }
 
-@media (pointer: coarse), (max-width: 767px) {
+@media (pointer: coarse) {
+	.hoverRoll .defaultState,
+	.hoverRoll .hovered {
+		transform: none;
+		opacity: 1;
+		position: static;
+	}
+
+	.hoverRoll .hovered {
+		display: none;
+	}
+}
+
+@container app-viewport (max-width: 47.9375rem) {
 	.hoverRoll .defaultState,
 	.hoverRoll .hovered {
 		transform: none;

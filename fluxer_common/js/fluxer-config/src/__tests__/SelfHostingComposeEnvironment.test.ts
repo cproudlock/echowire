@@ -42,6 +42,12 @@ const API_SETTINGS_NOT_FORWARDED: Record<string, string> = {
 		'upstream setting added after this stack was written; the loader default applies',
 	FLUXER_DISCOVERY_APPLICATIONS_PAUSED:
 		'upstream setting added after this stack was written; the loader default applies',
+	// Echowire: added by upstream up to 2026-12-28; unset keeps admin routes on the public port and the
+	// default SSO session lifetime.
+	FLUXER_API_ADMIN_PORT: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_API_ADMIN_ON_PUBLIC_PORT: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_SSO_SESSION_LIFETIME_MODE: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_SSO_SESSION_LIFETIME_DAYS: 'upstream setting added after this stack was written; the loader default applies',
 	// Echowire: added by upstream fa41fdb62 (#setup seeding), not passed by our compose.
 	FLUXER_SSO_ENABLED: 'upstream fluxerd seeds SSO from settings; this stack configures SSO in the admin panel',
 	FLUXER_SSO_ENFORCED: 'upstream fluxerd seeds SSO from settings; this stack configures SSO in the admin panel',

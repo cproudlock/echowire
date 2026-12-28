@@ -43,8 +43,9 @@ export const KEEP_NEKO_STILL_DESCRIPTOR = msg({
 		'Toggle label and settings search entry for stopping Pickles, the cat sprite, from chasing the cursor. Pickles is a proper name; do not translate it.',
 });
 export const ENABLE_FAVORITES_DESCRIPTOR = msg({
-	message: 'Enable favorites',
-	comment: 'Toggle label and settings search entry for controlling whether favorites are visible throughout the app.',
+	message: 'Show Favorite channels',
+	comment:
+		'Toggle label and settings search entry for showing the Favorite channels list in the community list and its buttons and menu items.',
 });
 export const SHOW_PLUTONIUM_BUTTON_DESCRIPTOR = msg({
 	message: 'Show {premiumProductName} button',
@@ -403,26 +404,6 @@ export const PASSKEYS_DESCRIPTOR = msg({
 
 export const PASSKEY_DESCRIPTOR = msg({
 	message: 'Passkey',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
-export const PASSWORDLESS_DESCRIPTOR = msg({
-	message: 'Passwordless',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
-export const BIOMETRIC_DESCRIPTOR = msg({
-	message: 'Biometric',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
-export const BIOMETRICS_DESCRIPTOR = msg({
-	message: 'Biometrics',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
-export const FINGERPRINT_DESCRIPTOR = msg({
-	message: 'Fingerprint',
 	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
 });
 

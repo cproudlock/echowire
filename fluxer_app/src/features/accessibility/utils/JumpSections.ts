@@ -8,12 +8,13 @@ import {
 } from '@app/features/accessibility/utils/FocusableElements';
 import KeyboardMode from '@app/features/ui/state/KeyboardMode';
 
-type JumpSection = 'communities' | 'channels' | 'user-area' | 'messages' | 'composer' | 'side-panel';
+type JumpSection = 'communities' | 'channels' | 'user-area' | 'call' | 'messages' | 'composer' | 'side-panel';
 
 const JUMP_SECTION_ORDER: ReadonlyArray<JumpSection> = [
 	'communities',
 	'channels',
 	'user-area',
+	'call',
 	'messages',
 	'composer',
 	'side-panel',
@@ -99,6 +100,15 @@ export function focusJumpSectionIfFocusLost(name: JumpSection): void {
 	};
 	window.requestAnimationFrame(focusIfLost);
 	window.setTimeout(focusIfLost, 300);
+}
+
+export function isAtJumpSectionEdge(direction: 1 | -1): boolean {
+	const sections = collectJumpSections();
+	const active = document.activeElement;
+	const current = active instanceof Element ? active.closest<HTMLElement>(JUMP_SECTION_SELECTOR) : null;
+	if (current === null) return false;
+	const index = sections.findIndex((section) => section === current || section.contains(current));
+	return index === (direction > 0 ? sections.length - 1 : 0);
 }
 
 export function moveToAdjacentJumpSection(direction: 1 | -1): boolean {

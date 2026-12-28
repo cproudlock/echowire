@@ -12,6 +12,7 @@ import {decisionAuditMetadata, type EnforcementDecisionService} from '@app/api/e
 import type {GuildRepository} from '@app/api/guild/repositories/GuildRepository';
 import type {DiscriminatorService} from '@app/api/infrastructure/DiscriminatorService';
 import type {EntityAssetService, PreparedAssetUpload} from '@app/api/infrastructure/EntityAssetService';
+import {emitProductEvent} from '@app/api/infrastructure/events/ProductEvents';
 import {getEmailDeliveryState} from '@app/api/instance/AccountsConfigCache';
 import {requireGrantedTargetACLs} from '@app/api/middleware/AdminMiddleware';
 import {getInstanceConfigRepository, getKVAccountDeletionQueue} from '@app/api/middleware/ServiceSingletons';
@@ -160,7 +161,7 @@ export class AdminUserProfileService {
 		if (!current || current.isExpired()) return {...customStatusResponse(current), cleared: false};
 		const value = customStatusValue(current);
 		const clear = async () => {
-			await settingsService.updateSettings({userId, data: {custom_status: null}, ageUser: user, flags: user.flags});
+			await settingsService.updateSettings({userId, data: {custom_status: null}, user, flags: user.flags});
 		};
 		let decision: EnforcementDecisionRow | null = null;
 		if (basis.type === 'enforcement') {
@@ -417,6 +418,13 @@ export class AdminUserProfileService {
 			actorUserId: adminUserId,
 		});
 		await enqueueStripeCustomerEmailSync(workerService, user, updatedUser);
+		if (user.email?.toLowerCase() !== updatedUser.email?.toLowerCase()) {
+			emitProductEvent('user.email.changed', {
+				user_id: userId.toString(),
+				was_unclaimed: user.email === null && user.passwordHash === null,
+				origin: 'admin',
+			});
+		}
 		await auditService.createAuditLog({
 			adminUserId,
 			targetType: 'user',

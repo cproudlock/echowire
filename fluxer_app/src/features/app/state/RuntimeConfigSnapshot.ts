@@ -23,6 +23,7 @@ import {
 	AGE_POLICY_GEOS_MAX,
 	LIMIT_RULES_MAX,
 	parseInstanceDomainMigration,
+	readStatusPageFormat,
 } from '@fluxer/instance_bootstrap/src/Discovery';
 import {InstanceEndpointKind, normalizeInstanceEndpoint} from '@fluxer/instance_bootstrap/src/EndpointNormalization';
 import {CanonicalNetworkProtocol} from '@fluxer/instance_bootstrap/src/NetworkOrigin';
@@ -289,6 +290,8 @@ function readFeatures(value: unknown): InstanceFeatures {
 		'discovery_enabled',
 		'discovery_applications_paused',
 		'proxy_attachments_through_api',
+		'soundboard',
+		'fluxer_voice',
 	] as const) {
 		const value = readOptionalBoolean(source, key, `features.${key}`);
 		if (value !== undefined) {
@@ -509,6 +512,8 @@ function readAppPublic(value: unknown): InstanceAppPublic {
 	const setupTokenRequired = readOptionalBoolean(setup, 'setup_token_required', 'appPublic.setup.setup_token_required');
 	const accountIdentityLockReason = readOptionalLockReason(setup);
 	const installMethod = readOptionalInstallMethod(setup);
+	const statusPageInstatus =
+		readOptionalBoolean(branding, 'status_page_instatus', 'appPublic.branding.status_page_instatus') ?? false;
 	return {
 		branding: {
 			product_name: readNonEmptyString(branding, 'product_name', 'appPublic.branding.product_name'),
@@ -522,8 +527,8 @@ function readAppPublic(value: unknown): InstanceAppPublic {
 				: null,
 			theme_color: normalizeThemeColor(branding.theme_color),
 			status_page_url: readOptionalText(branding, 'status_page_url'),
-			status_page_instatus:
-				readOptionalBoolean(branding, 'status_page_instatus', 'appPublic.branding.status_page_instatus') ?? false,
+			status_page_instatus: statusPageInstatus,
+			status_page_format: readStatusPageFormat(branding, statusPageInstatus),
 			status_page_incident_history_url: readOptionalText(branding, 'status_page_incident_history_url'),
 			premium_product_name: readOptionalText(branding, 'premium_product_name') ?? DEFAULT_PREMIUM_PRODUCT_NAME,
 			premium_info_url: Object.hasOwn(branding, 'premium_info_url')

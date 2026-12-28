@@ -19,6 +19,7 @@ import {
 	BellSlashIcon,
 	BookmarkSimpleIcon,
 	BootIcon,
+	BrowsersIcon,
 	BugBeetleIcon,
 	BugIcon,
 	CameraIcon,
@@ -156,10 +157,10 @@ export const RemoveAllReactionsIcon: React.FC<IconProps> = observer(({size = 16}
 		data-flx="ui.action-menu.context-menu-icons.remove-all-reactions-icon.x-icon"
 	/>
 ));
-export const BookmarkIcon: React.FC<IconProps> = observer(({size = 16}) => (
+export const BookmarkIcon: React.FC<IconProps & {saved: boolean}> = observer(({size = 16, saved}) => (
 	<BookmarkSimpleIcon
 		size={remFromPx(size)}
-		weight="fill"
+		weight={saved ? 'fill' : 'bold'}
 		data-flx="ui.action-menu.context-menu-icons.bookmark-icon.bookmark-simple-icon"
 	/>
 ));
@@ -194,10 +195,17 @@ export const CopyIcon: React.FC<IconProps> = observer(({size = 16}) => (
 		data-flx="ui.action-menu.context-menu-icons.copy-icon.copy-simple-icon"
 	/>
 ));
+export const OpenInNewTabIcon: React.FC<IconProps> = observer(({size = 16}) => (
+	<BrowsersIcon
+		size={remFromPx(size)}
+		weight="fill"
+		data-flx="ui.action-menu.context-menu-icons.open-in-new-tab-icon.browsers-icon"
+	/>
+));
 export const OpenLinkIcon: React.FC<IconProps> = observer(({size = 16}) => (
 	<ArrowSquareOutIcon
 		size={remFromPx(size)}
-		weight="regular"
+		weight="bold"
 		data-flx="ui.action-menu.context-menu-icons.open-link-icon.arrow-square-out-icon"
 	/>
 ));
@@ -489,13 +497,6 @@ export const RevokeBanIcon: React.FC<IconProps> = observer(({size = 16}) => (
 		size={remFromPx(size)}
 		weight="bold"
 		data-flx="ui.action-menu.context-menu-icons.revoke-ban-icon.prohibit-icon"
-	/>
-));
-export const RemoveFromFavoritesIcon: React.FC<IconProps> = observer(({size = 16}) => (
-	<StarIcon
-		size={remFromPx(size)}
-		weight="fill"
-		data-flx="ui.action-menu.context-menu-icons.remove-from-favorites-icon.star-icon"
 	/>
 ));
 export const OpenInCommunityIcon: React.FC<IconProps> = observer(({size = 16}) => (

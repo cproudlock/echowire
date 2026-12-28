@@ -29,6 +29,7 @@ import {hasActiveDesktopTray, refreshDesktopTrayMenu} from '@electron/main/Deskt
 import {wakeDesktopUpdatePoll} from '@electron/main/DesktopUpdatePoll';
 import {drainPendingDisplayMediaRequests, registerDisplayMediaRequestHandler} from '@electron/main/DisplayMedia';
 import {isNativeGatewayPermitted} from '@electron/main/GatewaySocketNativeBoundary';
+import {isHeadless, withHeadlessWindowOptions} from '@electron/main/HeadlessLaunch';
 import {armHiddenWindowMemoryRelease} from '@electron/main/HiddenWindowMemory';
 import {shouldDisableV8CodeCache} from '@electron/main/LaunchOptions';
 import {reemitLinuxLauncherBadge} from '@electron/main/LinuxLauncherBadge';
@@ -54,6 +55,7 @@ import {
 	sendToAppContentsOf,
 	tabsBindingFor,
 } from '@electron/main/TabsViewLookup';
+import {resetViewerDisplayAwake, trackViewerDisplayWindow} from '@electron/main/ViewerDisplayAwake';
 import {getMainWindowRendererGoneAction} from '@electron/main/WindowRendererLifecycle';
 import {forwardWindowShownChanges} from '@electron/main/WindowShown';
 import {refreshWindowsBadgeOverlay} from '@electron/main/WindowsBadge';
@@ -96,10 +98,15 @@ const VOICE_POPOUT_MIN_HEIGHT = 240;
 const VOICE_POPOUT_WINDOWS_MAX = 8;
 const CUSTOM_TITLEBAR_HEIGHT_MAC = 32;
 const CUSTOM_TITLEBAR_TRAFFIC_LIGHT_DIAMETER = 14;
-const CUSTOM_TITLEBAR_TRAFFIC_LIGHT_POSITION = {
-	x: 12,
-	y: Math.round((CUSTOM_TITLEBAR_HEIGHT_MAC - CUSTOM_TITLEBAR_TRAFFIC_LIGHT_DIAMETER) / 2),
-};
+function macTrafficLightPosition(titlebarHeight: number): Electron.Point {
+	return {x: 12, y: Math.max(0, Math.round((titlebarHeight - CUSTOM_TITLEBAR_TRAFFIC_LIGHT_DIAMETER) / 2))};
+}
+const CUSTOM_TITLEBAR_TRAFFIC_LIGHT_POSITION = macTrafficLightPosition(CUSTOM_TITLEBAR_HEIGHT_MAC);
+
+export function applyTitlebarScale(window: BrowserWindow, scale: number): void {
+	if (process.platform !== 'darwin' || window.isDestroyed()) return;
+	window.setWindowButtonPosition(macTrafficLightPosition(CUSTOM_TITLEBAR_HEIGHT_MAC * scale));
+}
 const webAuthnDeviceTypes = new Set(['hid', 'usb', 'serial', 'bluetooth']);
 const webAuthnPermissionTypes = new Set(['hid', 'usb', 'serial', 'bluetooth']);
 const trustedRendererPermissionTypes = new Set([
@@ -473,6 +480,7 @@ function getQuickCssEditorWindow(ownerId: number): BrowserWindow | null {
 }
 
 export function focusWindow(window: BrowserWindow): void {
+	if (isHeadless()) return;
 	if (window.isMinimized()) {
 		window.restore();
 	}
@@ -565,6 +573,7 @@ function trackVoicePopoutWindow(key: string, window: BrowserWindow): void {
 	voicePopoutWindows.set(key, window);
 	window.setMinimumSize(VOICE_POPOUT_MIN_WIDTH, VOICE_POPOUT_MIN_HEIGHT);
 	forwardMaximizeChanges(window);
+	trackViewerDisplayWindow(window);
 	window.once('closed', () => {
 		if (voicePopoutWindows.get(key) === window) {
 			voicePopoutWindows.delete(key);
@@ -615,11 +624,15 @@ function getEffectiveUseNativeTitleBar(settings: DesktopWindowBehaviorSettings):
 	return settings.useNativeTitleBar && !settings.allowTransparency;
 }
 
-function getWindowBackgroundColor(allowTransparency: boolean): string {
+function getWindowBackgroundColor(allowTransparency: boolean, theme: string | null = getPrebootTheme()): string {
 	if (allowTransparency) {
 		return TRANSPARENT_WINDOW_BACKGROUND_COLOR;
 	}
-	return THEME_WINDOW_BACKGROUND_COLORS[getPrebootTheme() ?? ''] ?? DEFAULT_WINDOW_BACKGROUND_COLOR;
+	return THEME_WINDOW_BACKGROUND_COLORS[theme ?? ''] ?? DEFAULT_WINDOW_BACKGROUND_COLOR;
+}
+
+export function getAppViewBackgroundColor(theme: string | null): string {
+	return getWindowBackgroundColor(getActiveAllowTransparency(), theme);
 }
 
 function getLaunchTitleWindowOptions(): Pick<Electron.BrowserWindowConstructorOptions, 'title'> {
@@ -662,7 +675,7 @@ function restoreWindowsHtmlFullscreenBounds(
 	saveWindowBounds();
 }
 
-function leaveWindowsHtmlFullscreenChromeGuard(window: BrowserWindow): void {
+export function leaveWindowsHtmlFullscreenChromeGuard(window: BrowserWindow): void {
 	if (process.platform !== 'win32') return;
 	const previous = windowsHtmlFullscreenStates.get(window);
 	if (!previous) return;
@@ -911,7 +924,7 @@ export function createWindow(options: CreateWindowOptions = {}): BrowserWindow {
 	} else {
 		windowOptions.center = true;
 	}
-	mainWindow = new BrowserWindow(windowOptions);
+	mainWindow = new BrowserWindow(withHeadlessWindowOptions(windowOptions, isHeadless()));
 	armHiddenWindowMemoryRelease(mainWindow);
 	forwardWindowShownChanges(mainWindow);
 	signalMainWindowCreated(mainWindow);
@@ -927,7 +940,7 @@ export function createWindow(options: CreateWindowOptions = {}): BrowserWindow {
 	};
 	const createdWindow = mainWindow;
 	createdWindow.once('show', () => applyPendingMaximize(createdWindow));
-	let revealShowsWindow = !options.startHidden;
+	let revealShowsWindow = !options.startHidden && !isHeadless();
 	const releasePendingReveal = (): void => {
 		if (pendingMainWindowReveal?.window === createdWindow) {
 			pendingMainWindowReveal = null;
@@ -967,7 +980,7 @@ export function createWindow(options: CreateWindowOptions = {}): BrowserWindow {
 	pendingMainWindowReveal = {
 		window: createdWindow,
 		requestShow: () => {
-			revealShowsWindow = true;
+			revealShowsWindow = !isHeadless();
 		},
 	};
 	const isTopFrameOfCreatedWindow = (event: Electron.IpcMainEvent): boolean =>
@@ -1165,6 +1178,7 @@ export function createWindow(options: CreateWindowOptions = {}): BrowserWindow {
 		logger.error('Render process gone', {url: webContents.getURL(), details});
 		drainPendingDisplayMediaRequests(`render-process-gone:${details.reason}`);
 		resetStreamingPriority();
+		resetViewerDisplayAwake();
 		const now = Date.now();
 		const repeated = now - lastRendererGoneAt < RENDERER_GONE_REPEAT_WINDOW_MS;
 		lastRendererGoneAt = now;
@@ -1198,6 +1212,7 @@ export function createWindow(options: CreateWindowOptions = {}): BrowserWindow {
 		if (isMainFrame && !isSameDoc) {
 			drainPendingDisplayMediaRequests('did-start-navigation');
 			resetStreamingPriority();
+			resetViewerDisplayAwake();
 			if (firstDocumentLoaded) {
 				allowRememberedRuntimePlans();
 				void prepareBootStateReload();
@@ -1465,6 +1480,7 @@ export function attachAppContentsHandlers(webContents: Electron.WebContents): vo
 }
 
 export function showWindow(): void {
+	if (isHeadless()) return;
 	if (mainWindow && pendingMainWindowReveal?.window === mainWindow && !mainWindow.isVisible()) {
 		pendingMainWindowReveal.requestShow();
 		return;

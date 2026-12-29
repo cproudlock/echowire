@@ -29005,7 +29005,7 @@
 				},
 				"summary": "Report how a voice session ended",
 				"description": "Records which voice engine a session ran on, why the desktop native engine was not used or stopped, how the session ended and how smooth it was. The report identifies the voice connection it is about, which must come from a Fluxer voice server grant given to the caller in the last 24 hours, and each connection is counted by how its session ended: a later report for the same connection replaces one that reported a failure, and a connection whose session ended cleanly takes no further report. It has no user content and no per-user audio levels, and Fluxer counts it by engine, reason, outcome and operating system with no connection or user in the counts.",
-				"security": [{"sessionToken": []}],
+				"security": [{"botToken": []}, {"sessionToken": []}],
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -29066,7 +29066,7 @@
 				},
 				"summary": "Check whether a voice server is up",
 				"description": "Checks the health of the Fluxer voice server a voice connection is resuming to, within one second, so a client whose resume does not open can distinguish a slow server from one that is gone. A server found down is no longer used for new placements, so a rejoin goes to another server. The connection must come from a Fluxer voice server grant given to the caller in the last 24 hours, and the endpoint must be the server that grant placed it on, the server that last reported it joined, or a server it was given a Go Live stream connection on in the last 24 hours. The check changes nothing about the connection or its voice state.",
-				"security": [{"sessionToken": []}],
+				"security": [{"botToken": []}, {"sessionToken": []}],
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -31981,6 +31981,7 @@
 						"items": {"$ref": "#/components/schemas/VoiceTurnServer"},
 						"description": "TURN servers of the instance, for the LiveKit configuration of the voice server"
 					},
+					"direct_turn": {"$ref": "#/components/schemas/VoiceDirectTurn"},
 					"features": {
 						"type": "array",
 						"items": {"type": "string"},
@@ -32116,7 +32117,8 @@
 						"type": "array",
 						"items": {"$ref": "#/components/schemas/VoiceTurnServer"},
 						"description": "TURN servers of the instance, for the LiveKit configuration of the voice server"
-					}
+					},
+					"direct_turn": {"$ref": "#/components/schemas/VoiceDirectTurn"}
 				},
 				"required": [
 					"server_id",
@@ -32199,7 +32201,8 @@
 						"type": "array",
 						"items": {"$ref": "#/components/schemas/VoiceTurnServer"},
 						"description": "TURN servers of the instance, for the LiveKit configuration of the voice server"
-					}
+					},
+					"direct_turn": {"$ref": "#/components/schemas/VoiceDirectTurn"}
 				},
 				"required": ["server_id", "region_id", "endpoint", "webhook_url", "node_url", "turn_servers"],
 				"additionalProperties": false
@@ -33020,7 +33023,7 @@
 										"type": "string",
 										"pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?$"
 									},
-									{"type": "integer", "minimum": 0, "maximum": 8640000000000000}
+									{"type": "integer", "minimum": 0, "maximum": 253402300799999}
 								]
 							},
 							{"type": "null"}
@@ -34825,7 +34828,7 @@
 														"type": "string",
 														"pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?$"
 													},
-													{"type": "integer", "minimum": 0, "maximum": 8640000000000000}
+													{"type": "integer", "minimum": 0, "maximum": 253402300799999}
 												]
 											},
 											{"type": "null"}
@@ -34876,7 +34879,7 @@
 																			"type": "string",
 																			"pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?$"
 																		},
-																		{"type": "integer", "minimum": 0, "maximum": 8640000000000000}
+																		{"type": "integer", "minimum": 0, "maximum": 253402300799999}
 																	]
 																},
 																{"type": "null"}
@@ -41502,7 +41505,7 @@
 														"type": "string",
 														"pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?$"
 													},
-													{"type": "integer", "minimum": 0, "maximum": 8640000000000000}
+													{"type": "integer", "minimum": 0, "maximum": 253402300799999}
 												]
 											},
 											{"type": "null"}
@@ -46512,7 +46515,7 @@
 										"type": "string",
 										"pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?$"
 									},
-									{"type": "integer", "minimum": 0, "maximum": 8640000000000000}
+									{"type": "integer", "minimum": 0, "maximum": 253402300799999}
 								]
 							},
 							{"type": "null"}
@@ -47891,9 +47894,14 @@
 					"enabled": {
 						"type": "boolean",
 						"description": "Whether the fluxer_voice experiment is on, so the client asks the gateway for stage voice states"
+					},
+					"soundboard": {
+						"default": false,
+						"description": "Whether the soundboard and join sounds are on for this user as a forced user of the fluxer_voice experiment",
+						"type": "boolean"
 					}
 				},
-				"required": ["enabled"],
+				"required": ["enabled", "soundboard"],
 				"additionalProperties": false
 			},
 			"FavoritesAssignmentResponse": {
@@ -52354,7 +52362,7 @@
 										"type": "string",
 										"pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?$"
 									},
-									{"type": "integer", "minimum": 0, "maximum": 8640000000000000}
+									{"type": "integer", "minimum": 0, "maximum": 253402300799999}
 								]
 							},
 							{"type": "null"}
@@ -52483,6 +52491,32 @@
 				"enum": ["up", "down", "unknown"],
 				"type": "string"
 			},
+			"VoiceDirectTurn": {
+				"type": "object",
+				"properties": {
+					"urls": {
+						"minItems": 1,
+						"maxItems": 4,
+						"type": "array",
+						"items": {"type": "string", "maxLength": 256, "pattern": "^turn:(.+):(\\d{1,5})(\\?transport=udp)?$"},
+						"description": "turn: URLs of the relay server with an IP literal and a port, over UDP, IPv4, IPv6 or both"
+					},
+					"secret": {
+						"type": "string",
+						"minLength": 1,
+						"description": "Shared secret the voice server mints per-attempt relay credentials with"
+					},
+					"stun_urls": {
+						"description": "stun: URLs with an IP literal and a port",
+						"maxItems": 4,
+						"type": "array",
+						"items": {"type": "string", "maxLength": 256, "pattern": "^stun:(.+):(\\d{1,5})$"}
+					}
+				},
+				"required": ["urls", "secret"],
+				"additionalProperties": false,
+				"description": "Relay server for direct calls between apps, separate from turn_servers. Apps never get it, only credentials the voice server mints for one attempt"
+			},
 			"VoiceTurnServer": {
 				"type": "object",
 				"properties": {
@@ -52585,6 +52619,7 @@
 					"BAD_REQUEST",
 					"BLUESKY_OAUTH_AUTHORIZATION_FAILED",
 					"BLUESKY_OAUTH_NOT_ENABLED",
+					"ACCOUNT_DELETION_UNAVAILABLE",
 					"ACCOUNT_LIMITED",
 					"ACCOUNT_IDENTITY_LOCKED",
 					"ACCOUNT_SUSPENDED_PERMANENTLY",
@@ -53017,6 +53052,7 @@
 					"Bad request.",
 					"We couldn't resolve that Bluesky handle. Please check it and try again.",
 					"Bluesky connections are not enabled on this instance.",
+					"{target, select, messages {Your messages can't be deleted right now. Contact support.} other {Your account can't be deleted right now. Contact support.}}",
 					"Messaging is paused on your account. Check your email for a quick step to continue.",
 					"The sign-in method is already set and can't be changed.",
 					"This account has been permanently suspended.",

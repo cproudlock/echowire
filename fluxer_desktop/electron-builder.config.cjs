@@ -1811,7 +1811,7 @@ module.exports = {
 			NSScreenCaptureUsageDescription: 'echowire captures the screen or window you choose to share.',
 			CFBundleIconName: 'AppIcon',
 			NSLocalNetworkUsageDescription:
-				'echowire needs local network access to reach an echowire instance you host on your own network. It never scans your network or connects to devices you have not pointed it at.',
+				'echowire needs local network access to reach an echowire instance you host on your own network, and to connect a direct call to someone on the same network. It never scans your network, and it only connects to an instance you chose or to the person in a call you joined.',
 		},
 	},
 	dmg: {

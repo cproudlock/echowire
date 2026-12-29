@@ -322,10 +322,10 @@ export async function commitPasswordReset(
 		authenticatorTypes.add(UserAuthenticatorTypes.WEBAUTHN);
 		updates.authenticator_types = authenticatorTypes;
 	}
-	const updatedUser = await users.patchUpsert(user.id, updates, user.toRow());
+	const updatedUser = await users.overrideCredentials(user, updates);
 	onPasswordWritten?.();
 	if (updates.authenticator_types) {
-		await users.deleteAllAuthorizedIps(user.id);
+		await users.deleteAllAuthorizedIps(user);
 		await ctx.services.botMfaMirror.syncAuthenticatorTypesForOwner(updatedUser);
 	}
 	await revokeAllAuthSessions(ctx.services, user.id);

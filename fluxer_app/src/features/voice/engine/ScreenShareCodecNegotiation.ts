@@ -11,6 +11,13 @@ import {
 	VIDEO_CODEC_NAMES,
 } from '@app/features/voice/engine/ScreenShareCodecDecodeSupport';
 import {
+	type LocalTrackPublication,
+	type Participant,
+	type Room,
+	RoomEvent,
+	type VideoCodec,
+} from '@app/features/voice/call/CallModel';
+import {
 	getVoiceConnectionContextFromMediaEngine,
 	getVoiceStateByConnectionIdFromMediaEngine,
 } from '@app/features/voice/engine/VoiceMediaEngineBridge';
@@ -49,8 +56,6 @@ import {
 	loadVideoDecoderExclusions,
 } from '@app/features/voice/utils/VideoDecoderCapabilities';
 import {parseVoiceParticipantIdentity} from '@app/features/voice/utils/VoiceParticipantIdentity';
-import type {LocalTrackPublication, Participant, Room, VideoCodec} from 'livekit-client';
-import {RoomEvent} from 'livekit-client';
 import {assign, initialTransition, type SnapshotFrom, setup, transition} from 'xstate';
 
 const logger = new Logger('ScreenShareCodecNegotiation');

@@ -5,13 +5,17 @@ set -euo pipefail
 PREFIX="${1:-/usr/local}"
 BUNDLE="${FLUXER_NATIVE_BUNDLE:-0}"
 
-FFMPEG_VERSION=9.0.2
-FFMPEG_SHA256=8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e
+FFMPEG_VERSION=9.0.3
+FFMPEG_SHA256=ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da
 FFMPEG_URL="https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz"
 
 LIBHEIF_VERSION=1.23.7
 LIBHEIF_SHA256=f7483e818503ea6224c8863e4a56ac02c7089021a98472c811c12aa19faf2475
 LIBHEIF_URL="https://github.com/strukturag/libheif/releases/download/v${LIBHEIF_VERSION}/libheif-${LIBHEIF_VERSION}.tar.gz"
+
+LIBDE265_VERSION=1.1.3
+LIBDE265_SHA256=554228bd17788c99a7e63b37ab5634722190e6e2bf60c1dcb01cef328e133905
+LIBDE265_URL="https://github.com/strukturag/libde265/releases/download/v${LIBDE265_VERSION}/libde265-${LIBDE265_VERSION}.tar.gz"
 
 DAV1D_VERSION=1.5.3
 DAV1D_SHA256=e099f53253f6c247580c554d53a13f1040638f2066edc3c740e4c2f15174ce22
@@ -191,6 +195,11 @@ build_dav1d() {
     meson_build dav1d -Denable_tools=false -Denable_examples=false -Denable_tests=false -Denable_docs=false
 }
 
+build_libde265() {
+    fetch_source "$LIBDE265_URL" "$LIBDE265_SHA256" "${WORKDIR}/libde265.tar.gz" "${WORKDIR}/libde265"
+    cmake_build libde265 -DENABLE_DECODER=OFF -DENABLE_ENCODER=OFF -DENABLE_SDL=OFF
+}
+
 build_highway() {
     fetch_source "$HIGHWAY_URL" "$HIGHWAY_SHA256" "${WORKDIR}/highway.tar.gz" "${WORKDIR}/highway"
     cmake_build highway -DHWY_ENABLE_CONTRIB=OFF -DHWY_ENABLE_EXAMPLES=OFF -DHWY_ENABLE_TESTS=OFF
@@ -330,6 +339,11 @@ require_listed() {
     done
 }
 
+ffmpeg_version_installed() {
+    [ -x "${PREFIX}/bin/ffmpeg" ] \
+        && grep -qF "ffmpeg version ${FFMPEG_VERSION} " <<<"$(ffmpeg_listing "${PREFIX}/bin/ffmpeg" -version)"
+}
+
 verify_ffmpeg_codecs() {
     local binary="${PREFIX}/bin/ffmpeg" listing
     [ -x "$binary" ] || die "expected an ffmpeg binary at ${binary}"
@@ -368,10 +382,17 @@ if [ "$BUNDLE" = 1 ]; then
         log "building dav1d ${DAV1D_VERSION} into ${PREFIX}"
         build_dav1d
     fi
+    if installed_here libde265 && pc --exact-version="$LIBDE265_VERSION" libde265; then
+        log "libde265 ${LIBDE265_VERSION} already installed under ${PREFIX}"
+    else
+        log "building libde265 ${LIBDE265_VERSION} into ${PREFIX}"
+        build_libde265
+        rm -f "${PREFIX}/lib/pkgconfig/libheif.pc"
+    fi
 fi
 
-if installed_here libavfilter && pc --atleast-version="$LIBAVFILTER_FLOOR" libavfilter && [ -x "${PREFIX}/bin/ffmpeg" ]; then
-    log "libavfilter $(pc --modversion libavfilter) already installed under ${PREFIX}"
+if installed_here libavfilter && ffmpeg_version_installed; then
+    log "FFmpeg ${FFMPEG_VERSION} already installed under ${PREFIX}"
 else
     log "building FFmpeg ${FFMPEG_VERSION} into ${PREFIX}"
     build_ffmpeg
@@ -423,6 +444,7 @@ register_library_path
 
 installed_here libavfilter || die "libavfilter must resolve from ${PREFIX}"
 atleast libavfilter "$LIBAVFILTER_FLOOR" "FFmpeg >= 8.0 must resolve from ${PREFIX}"
+ffmpeg_version_installed || die "FFmpeg ${FFMPEG_VERSION} must resolve from ${PREFIX}"
 installed_here libheif || die "libheif must resolve from ${PREFIX}"
 pc --exact-version="$LIBHEIF_VERSION" libheif \
     || die "libheif ${LIBHEIF_VERSION} must resolve from ${PREFIX}, got $(pc --modversion libheif): ${LIBHEIF_FLOOR_REASON}"

@@ -1261,14 +1261,14 @@ msgstr "{channelName} v komunite {communityName} na účte {accountName}"
 msgid "{channelName} on {accountName}"
 msgstr "{channelName} na účte {accountName}"
 
+#. Heading above the list of permissions on the app consent screen. clientLabel is the app name. Each row title below completes it as a noun phrase, such as Your profile or Your email address.
+#: src/features/auth/components/pages/oauth_authorize_page/OAuthScopesStep.tsx
+msgid "{clientLabel} wants access to"
+msgstr "{clientLabel} žiada o prístup:"
+
 #: src/features/auth/components/pages/oauth_authorize_page/OAuthScopesStep.tsx
 msgid "{clientLabel} wants to connect"
 msgstr "{clientLabel} sa chce pripojiť"
-
-#. Heading above the list of permissions on the app consent screen. clientLabel is the app name.
-#: src/features/auth/components/pages/oauth_authorize_page/OAuthScopesStep.tsx
-msgid "{clientLabel} will be able to"
-msgstr "{clientLabel} bude môcť:"
 
 #. OAuth authorization account step description. {clientName} is the OAuth application name requesting access.
 #: src/features/auth/components/pages/oauth_authorize_page/OAuthAccountStep.tsx
@@ -2147,11 +2147,6 @@ msgstr "Stav: {effectiveStatusLabel}"
 #: src/features/app/config/TimeWindowPresets.ts
 msgid "{eightHours} hours"
 msgstr "{eightHours} hodín"
-
-#. Error message in the messaging emoji renderer.
-#: src/features/messaging/components/markdown/renderers/EmojiRenderer.tsx
-msgid "{emojiName} (failed to load)"
-msgstr "{emojiName} (nepodarilo sa načítať)"
 
 #. Screen reader fragment for one reaction on a message, such as "thumbsup, 2 reactions". emojiName is the emoji name, count is how many people reacted with it.
 #: src/features/messaging/utils/MessageAccessibleName.ts
@@ -3950,6 +3945,11 @@ msgstr "kanál"
 msgid "A community that is either invite-only or unavailable."
 msgstr "Komunita, ktorá je len na pozvánky alebo nie je dostupná."
 
+#. Title of the bot scope row on the app consent screen. Must read as a noun phrase.
+#: src/features/app/constants/AppConstants.ts
+msgid "A community you pick"
+msgstr "Komunita podľa tvojho výberu"
+
 #. Description of a custom emoji in the emoji info card when the viewer can use it outside the community. productName is the Fluxer product name.
 #: src/features/expressions/components/ExpressionInfoCard.tsx
 msgid "A custom emoji from this community. You can use it anywhere on {productName}."
@@ -3984,6 +3984,11 @@ msgstr "Predvolené emoji. Môžeš ho používať kdekoľvek v aplikácii {prod
 #: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
 msgid "A description is required."
 msgstr "Popis je povinný."
+
+#. Explains why a call goes through the voice server: connecting directly to the other person did not work.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "A direct connection couldn't be made. The app will try again."
+msgstr ""
 
 #. Body of the dialog shown when a direct connection to a participant of a peer-to-peer call failed.
 #: src/features/voice/utils/VoiceMessageDescriptors.ts
@@ -4034,6 +4039,11 @@ msgstr "minúta"
 #: src/features/voice/utils/StageMessageDescriptors.ts
 msgid "A moderator moved you back to listening."
 msgstr "Moderátor ťa vrátil medzi poslucháčov."
+
+#. Explains why a call goes through the voice server: someone in the call was server muted, deafened or had video turned off by a moderator.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "A moderator setting keeps this call on the voice server."
+msgstr ""
 
 #. Title of the invite dialog and message of the strip at the top of the stage when a stage moderator asks you to come on stage. Shown at the same time as the invite dialog. Both have the Go on stage and Keep listening buttons.
 #: src/features/voice/utils/StageMessageDescriptors.ts
@@ -8672,6 +8682,11 @@ msgstr "Hovor začatý bez zvonenia"
 msgid "Calls"
 msgstr "Hovory"
 
+#. Shown when the voice server ended a call in a channel that connects people directly (peer to peer), because the instance turned that kind of call off. A channel here is a voice channel in a community.
+#: src/features/voice/components/alerts/FluxerVoiceRefusalModal.tsx
+msgid "Calls that connect people directly are turned off right now, so this channel disconnected you. You can join again once they are back on."
+msgstr ""
+
 #: src/features/user/components/modals/tabs/privacy_safety_tab/CommunicationTab.tsx
 msgid "Calls you allow still come through, but they don't ring."
 msgstr "Povolené hovory sa stále spoja, ale nezvonia."
@@ -8855,7 +8870,16 @@ msgstr "Sem sa nedá vložiť obrázok"
 msgid "Can't play this video on your device. Switching to a format that works."
 msgstr "Toto video sa v tvojom zariadení nedá prehrať. Prepíname na formát, ktorý funguje."
 
+<<<<<<< HEAD
 #. Status line in the desktop update window when the update server cannot be reached. {appName} is the desktop app name (typically echowire).
+=======
+#. Shown in a voice channel that connects everyone directly when your app cannot reach one person, even through a relay. {name} is that person.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "Can't reach {name} directly."
+msgstr ""
+
+#. Status line in the desktop update window when the update server cannot be reached. {appName} is the desktop app name (typically Fluxer).
+>>>>>>> upstream/main
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Can't reach the {appName} update server"
 msgstr "Server aktualizácií aplikácie {appName} je nedostupný"
@@ -8926,6 +8950,11 @@ msgstr "Nemôžeš použiť nič z toho? Kontaktuj podporu z e-mailovej adresy s
 #: src/features/voice/components/modals/CameraPreviewModal.tsx
 msgid "Cancel"
 msgstr "Zrušiť"
+
+#. Text under the sign-in heading when someone chose a subscription on the website. User settings is the name of the settings screen.
+#: src/features/auth/components/pages/LoginPage.tsx
+msgid "Cancel any time in User settings."
+msgstr "Zrušiť ho môžeš kedykoľvek v Nastaveniach používateľa."
 
 #. Stops an in-progress download and deletes the partial file.
 #: src/features/app/components/layout/DownloadsMessages.ts
@@ -15899,6 +15928,37 @@ msgstr "Rôzne veľkosti a počty členov"
 msgid "Dim strikethrough text"
 msgstr "Menej výrazný prečiarknutý text"
 
+#. Short status in a call on the new voice server when your voice and video go directly to the other person instead of through the voice server. Keep it short, it is shown as a small badge.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgctxt "voice-direct-status"
+msgid "Direct"
+msgstr ""
+
+#. Explains why a call goes through the voice server: the service has turned direct calls off for now.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "Direct calls are turned off right now."
+msgstr ""
+
+#. Description under the switch that hides your IP address in direct calls.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "Direct calls go through a relay server. This can add a little delay."
+msgstr ""
+
+#. Explains why a call on the web app goes through the voice server: browsers cannot connect directly to other people.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "Direct calls need the desktop app."
+msgstr ""
+
+#. Label of a switch in the call details. When on, your voice and video go directly to the other person when you are both on the desktop app.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "Direct connection"
+msgstr ""
+
+#. Explains why a call goes through the voice server: you or the other person turned direct connection off.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "Direct connection is off."
+msgstr ""
+
 #. Tooltip on the P2P indicator of a peer-to-peer call. Do not say or suggest that the call is end-to-end encrypted.
 #: src/features/voice/utils/VoiceMessageDescriptors.ts
 msgid "Direct connection. Audio and video go directly between the people in the call, who can see each other's IP address."
@@ -15978,6 +16038,12 @@ msgstr "Súkromné správy od priateľov"
 #: src/features/user/components/modals/tabs/privacy_safety_tab/SensitiveContentTab.tsx
 msgid "Direct messages from others"
 msgstr "Súkromné správy od ostatných"
+
+#. Short status in a call when your voice and video go to the other person through a relay server that hides both IP addresses, still end-to-end encrypted. Keep it short, it is shown as a small badge.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgctxt "voice-direct-status"
+msgid "Direct through relay"
+msgstr ""
 
 #. Status pill shown in the upload drop modal when shift is currently held.
 #: src/features/messaging/components/modals/UploadDropModal.tsx
@@ -17979,6 +18045,11 @@ msgstr "Zapnuté"
 #: src/features/user/utils/UserMessageDescriptors.ts
 msgid "Encoder path"
 msgstr "Cesta kódovania"
+
+#. Settings search entry description. One-line summary of what the settings search entry controls.
+#: src/features/user/components/settings_utils/search_index/VoiceVideoIndex.ts
+msgid "Encoder path and content hint"
+msgstr ""
 
 #. Settings search entry description. One-line summary of what the settings search entry controls.
 #: src/features/user/components/settings_utils/search_index/VoiceVideoIndex.ts
@@ -20130,14 +20201,18 @@ msgstr "Formuláre"
 msgid "Forum"
 msgstr "Fórum"
 
-#. Desktop tabs. Button that goes forward in the history of the current tab.
 #. Message context menu item that opens the forward-to-channel picker.
 #. Tooltip on the forward button in the inline message hover action bar.
 #: src/features/channel/components/MessageActionBar.tsx
 #: src/features/channel/components/MessageActionMenu.tsx
-#: src/features/desktop_tabs/components/TabStripMessages.ts
 msgid "Forward"
 msgstr "Preposlať"
+
+#. Desktop tabs. Button that goes forward in the history of the current tab.
+#: src/features/desktop_tabs/components/TabStripMessages.ts
+msgctxt "desktop-tab-history"
+msgid "Forward"
+msgstr "Dopredu"
 
 #. Tooltip / aria label on the forward / fast-forward button in the standalone audio player. {defaultSeekAmount} is an integer second count.
 #: src/features/voice/components/media_player/components/AudioPlayer.tsx
@@ -21751,6 +21826,11 @@ msgstr "Predvolene skryť stlmené kanály"
 #: src/features/user/components/modals/tabs/advanced_settings_tab/AdvancedChatControls.tsx
 msgid "Hide muted channels by default?"
 msgstr "Predvolene skryť stlmené kanály?"
+
+#. Label of a switch in the call details. When on, direct calls go through a relay server so the other person never sees your IP address.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "Hide my IP address in direct calls"
+msgstr ""
 
 #. Short label for an advanced stream privacy preference.
 #: src/features/user/components/modals/tabs/advanced_settings_tab/AdvancedVideoControls.tsx
@@ -23610,8 +23690,6 @@ msgid "Join {labsName}"
 msgstr "Pripojiť sa ku komunite {labsName}"
 
 #. Action button label in the add community modal. Starts the join-by-invite-code flow.
-#. Title of the bot scope row on the app consent screen.
-#: src/features/app/constants/AppConstants.ts
 #: src/features/guild/components/modals/add_guild_modal/shared.ts
 msgid "Join a community"
 msgstr "Pripojiť sa ku komunite"
@@ -24326,6 +24404,11 @@ msgstr "Nechaj prázdne pre náhodné používateľské meno"
 #: src/features/voice/utils/VoiceSharedMessageDescriptors.ts
 msgid "Leave call"
 msgstr "Opustiť hovor"
+
+#. Button on the dialog shown after turning off direct connections in a peer-to-peer channel. Leaves the voice channel.
+#: src/features/voice/components/modals/MeshConsentWithdrawnModal.tsx
+msgid "Leave channel"
+msgstr ""
 
 #. Destructive action label that removes the current user from a community.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
@@ -29547,6 +29630,12 @@ msgstr "Na platobnej stránke pridaj názov firmy, adresu a IČ DPH."
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/SelfAssignableRoleListDecorations.tsx
 msgid "On the Roles page, in section {sectionNumber}"
 msgstr "Na stránke Roly, v sekcii {sectionNumber}"
+
+#. Short status in a call that could connect people directly but is going through the voice server right now. Keep it short, it is shown as a small badge.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgctxt "voice-direct-status"
+msgid "On the voice server"
+msgstr ""
 
 #. Label in front of the name and avatar the Operators' wall shows for this account right now.
 #: src/features/user/components/modals/tabs/operator_pass_tab/OperatorPassWallSettings.tsx
@@ -36436,6 +36525,11 @@ msgstr "Začiatok zdieľania obrazovky"
 msgid "Screen share stop"
 msgstr "Koniec zdieľania obrazovky"
 
+#. Shown in a direct call when someone shares their screen: the screen share still goes through the voice server.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "Screen shares in this call go through the voice server."
+msgstr ""
+
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #. Status badge label shown on a live tile when the participant is sharing their screen.
 #: src/features/ui/components/LiveBadge.tsx
@@ -39340,10 +39434,25 @@ msgstr "Namiesto toho sa prihlásiť v tomto zariadení"
 msgid "Sign in or create an account to continue."
 msgstr "Ak chceš pokračovať, prihlás sa alebo si vytvor účet."
 
-#. Heading of the sign-in screen when someone came from a purchase button. premiumProductName is the subscription name.
+#. Heading of the sign-in screen when someone chose the monthly subscription on the website. premiumProductName is the subscription name.
 #: src/features/auth/components/pages/LoginPage.tsx
-msgid "Sign in or create an account to get {premiumProductName}"
-msgstr "Prihlás sa alebo si vytvor účet a získaj {premiumProductName}"
+msgid "Sign in or create an account to get {premiumProductName} monthly"
+msgstr "Prihlás sa alebo si vytvor účet a získaj {premiumProductName} s mesačnou platbou"
+
+#. Heading of the sign-in screen when someone chose the yearly subscription on the website. premiumProductName is the subscription name.
+#: src/features/auth/components/pages/LoginPage.tsx
+msgid "Sign in or create an account to get {premiumProductName} yearly"
+msgstr "Prihlás sa alebo si vytvor účet a získaj {premiumProductName} s ročnou platbou"
+
+#. Heading of the sign-in screen when someone chose to buy a 1 month gift on the website. premiumProductName is the subscription name.
+#: src/features/auth/components/pages/LoginPage.tsx
+msgid "Sign in or create an account to give 1 month of {premiumProductName}"
+msgstr "Prihlás sa alebo si vytvor účet a daruj 1 mesiac {premiumProductName}"
+
+#. Heading of the sign-in screen when someone chose to buy a 1 year gift on the website. premiumProductName is the subscription name.
+#: src/features/auth/components/pages/LoginPage.tsx
+msgid "Sign in or create an account to give 1 year of {premiumProductName}"
+msgstr "Prihlás sa alebo si vytvor účet a daruj 1 rok {premiumProductName}"
 
 #. Shown in the desktop app while it waits for the browser. instanceName is the server name, such as Fluxer.
 #: src/features/auth/flow/auth_login_core/AuthLoginBrowserStep.tsx
@@ -39957,6 +40066,11 @@ msgstr "Časť tohto textu nie je povolená. Uprav ho a skús to znova."
 #: src/features/channel/components/modals/UnaddableRecipientsConfirmModal.tsx
 msgid "Some users can't be added"
 msgstr "Niektorých používateľov nemožno pridať"
+
+#. Explains why a direct call moved back to the voice server: a third person is joining the call.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "Someone else is joining."
+msgstr ""
 
 #. Plutonium page hero subtitle for gifted members. date is a formatted calendar date.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
@@ -40851,6 +40965,8 @@ msgid "Status:"
 msgstr "Stav:"
 
 #. Button in the peer-to-peer connection failure dialog that closes the dialog and keeps the user in the call with the participants they can reach.
+#. Button on the dialog shown after turning off direct connections in a peer-to-peer channel. Keeps the user in the channel without audio or video.
+#: src/features/voice/components/modals/MeshConsentWithdrawnModal.tsx
 #: src/features/voice/utils/VoiceMessageDescriptors.ts
 msgid "Stay"
 msgstr "Zostať"
@@ -42489,6 +42605,11 @@ msgstr "Bot bol pridaný do: <0>{destinationName}</0>."
 msgid "The bot has been added."
 msgstr "Bot bol pridaný."
 
+#. Explains why a direct call moved back to the voice server for a moment: the call is being moved between servers.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "The call is moving to another voice server."
+msgstr ""
+
 #. Status shown when a device preview has not released the camera before the bounded handoff deadline.
 #: src/features/voice/components/modals/ScreenSharePickerModal.tsx
 msgid "The camera preview is still stopping. Try streaming again in a moment."
@@ -42552,10 +42673,17 @@ msgstr "Desktopová aplikácia môže uchovávať kópiu každej obľúbenej pol
 msgid "The desktop update could not be downloaded. Try again from the update button when your connection is stable."
 msgstr "Aktualizáciu desktopovej aplikácie sa nepodarilo stiahnuť. Keď budeš mať stabilné pripojenie, skús to znova tlačidlom aktualizácie."
 
+<<<<<<< HEAD
 #. Helper text under "Images and videos in 18+ channels show without the blur" in the sensitive content settings.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
 msgid "The echowire app sent us the age on your Apple or Google account, and it says you're an adult, so you don't have to click each image or video to show it. This doesn't change your date of birth."
 msgstr "Aplikácia echowire nám poslala vek uvedený v tvojom účte Apple alebo Google a podľa neho si dospelý, takže nemusíš klikať na každý obrázok či video, aby sa zobrazilo. Tvoj dátum narodenia sa tým nemení."
+=======
+#. Explains why a call moved back to the voice server: the direct connection to the other person stopped working.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "The direct connection dropped. The app will try again."
+msgstr ""
+>>>>>>> upstream/main
 
 #. Activity log detail line under a deleted emoji, shown only when someone other than the person who deleted it had uploaded it. {user} is the user who uploaded the emoji, shown as a clickable user chip.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogExpressionMessageMessages.ts
@@ -42727,6 +42855,21 @@ msgstr "Počet passov sa zmenil, takže znova začiarkni políčko doručenia."
 #: src/features/premium/components/operator_pass/checkout/OperatorPassShowcaseSlides.ts
 msgid "The Operator badge"
 msgstr "Odznak Operator"
+
+#. Description under the direct connection switch in the call details.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "The other person can see your IP address in a direct call unless you hide it."
+msgstr ""
+
+#. Explains why a call goes through the voice server: the other person uses the web app, which cannot connect directly.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "The other person is on the web."
+msgstr ""
+
+#. Explains why a call goes through the voice server: the other person uses an app version without direct calls.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "The other person's app can't connect directly."
+msgstr ""
 
 #. Activity log detail row under a removed channel permission override, listing the permissions it explicitly allowed before it was removed. It describes the removed override. It does not mean these permissions are allowed now. A permission override is a channel-level exception to the permissions of a role or member. It allows or denies chosen permissions in one channel or category only. Use the same word for override as the channel permissions settings, such as Add override. {permissions} is a list of permission names joined into one phrase, for example "View channel and Send messages". A long list ends with a count, for example "View channel, Send messages, and 3 more permissions".
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogChannelMessages.ts
@@ -43462,6 +43605,15 @@ msgstr "Tento kanál môže publikovať 10 správ za sebou a potom jednu ďalši
 #: src/features/messaging/components/alerts/MessageCrosspostLimitModal.tsx
 msgid "This channel can publish 10 messages in a row, then one more every 6 minutes. Try again in a few minutes."
 msgstr "Tento kanál môže publikovať 10 správ za sebou a potom jednu ďalšiu každých 6 minút. Skús to znova o niekoľko minút."
+
+#. Error shown when someone on the web app tries to join a voice channel that is set to peer-to-peer on the new voice server. Browsers cannot connect directly to other people, so only the desktop app can join.
+#: src/features/voice/utils/VoiceMessageDescriptors.ts
+msgid "This channel connects people directly. Join it from the desktop app."
+msgstr ""
+
+#: src/features/voice/components/modals/MeshConsentWithdrawnModal.tsx
+msgid "This channel connects people directly. With direct connections off, you stay in the channel but nobody can hear or see you, and you can't hear or see them, until you turn direct connections back on or leave."
+msgstr ""
 
 #: src/features/channel/components/modals/channel_tabs/ChannelWebhooksTab.tsx
 msgid "This channel does not support webhooks."
@@ -45689,6 +45841,11 @@ msgstr "Zapnúť alebo vypnúť komentár"
 #: src/features/theme_settings/utils/ThemeSettingsMessageDescriptors.ts
 msgid "Turn custom CSS on or off"
 msgstr "Zapnúť alebo vypnúť vlastné CSS"
+
+#. Button on the dialog shown after turning off direct connections in a peer-to-peer channel. Restores direct connections so the user hears people again.
+#: src/features/voice/components/modals/MeshConsentWithdrawnModal.tsx
+msgid "Turn direct connections back on"
+msgstr ""
 
 #. Button label that turns off streaming privacy.
 #. Security settings: confirm button for turning off passkey-based two-factor authentication.
@@ -50755,6 +50912,10 @@ msgstr "Nemôžeš prideliť oprávnenie, ktoré v tomto kanáli nemáš."
 msgid "You can't have more than {maxBackgroundImages} backgrounds. Remove one to add a new background."
 msgstr "Nemôžeš mať viac ako {maxBackgroundImages} pozadí. Ak chceš pridať nové, jedno odstráň."
 
+#: src/features/voice/components/modals/MeshConsentWithdrawnModal.tsx
+msgid "You can't hear anyone right now"
+msgstr ""
+
 #. Title of the error modal shown when the user is banned from a community in Explore.
 #: src/features/discovery/commands/DiscoveryJoinCommands.tsx
 msgid "You can't join this community"
@@ -51267,6 +51428,11 @@ msgstr "Pomocou jednotného prihlásenia sa už nebudeš môcť prihlásiť. Ost
 #: src/features/user/components/modals/tabs/account_security_tab/SecurityTab.tsx
 msgid "You won't be asked for a passkey after your password anymore. Your authenticator app stays as your second factor."
 msgstr "Po zadaní hesla sa už nebude vyžadovať prístupový kľúč. Druhým faktorom zostáva tvoja overovacia aplikácia."
+
+#. Shown in a voice channel that connects everyone directly after you turned direct connection off. Nobody can reach you until you turn it back on or leave the channel.
+#: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
+msgid "You won't hear anyone in this channel until you turn direct connection back on or leave."
+msgstr ""
 
 #: src/features/app/components/floating/UserAreaPopout.tsx
 #: src/features/user/components/modals/StatusChangeBottomSheet.tsx

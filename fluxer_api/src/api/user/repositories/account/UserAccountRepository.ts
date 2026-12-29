@@ -16,7 +16,9 @@ import {
 } from '@app/api/user/repositories/account/crud/UserEmailOwnershipRepository';
 import {UserIndexRepository} from '@app/api/user/repositories/account/crud/UserIndexRepository';
 import {UserSearchRepository} from '@app/api/user/repositories/account/crud/UserSearchRepository';
+import {isUnderLegalHold} from '@app/api/user/UserHelpers';
 import {ValidationErrorCodes} from '@fluxer/constants/src/ValidationErrorCodes';
+import {ConflictError} from '@fluxer/errors/src/domains/core/ConflictError';
 import {InputValidationError} from '@fluxer/errors/src/domains/core/InputValidationError';
 import type {IKVProvider} from '@pkgs/kv_client/src/IKVProvider';
 
@@ -37,6 +39,7 @@ export interface UserDeletionScheduleUpdate {
 }
 
 const USER_FLAGS_WRITE_ATTEMPTS = 3;
+const CREDENTIAL_OVERRIDE_ATTEMPTS = 10;
 
 function emitPremiumChanged(previous: UserRow | null, updated: UserRow): void {
 	const before = previous?.premium_type ?? 0;
@@ -139,6 +142,28 @@ export class UserAccountRepository {
 		return this.patchAccount(userId, patchData, oldData);
 	}
 
+	async patchCredentials(user: User, patchData: Partial<UserRow>): Promise<User> {
+		const row = user.toRow();
+		return this.patchAccount(user.id, patchData, row, undefined, {
+			username: row.username,
+			password_hash: row.password_hash,
+			password_last_changed_at: row.password_last_changed_at,
+			email: row.email,
+		});
+	}
+
+	async overrideCredentials(user: User, patchData: Partial<UserRow>): Promise<User> {
+		let current = user;
+		for (let attempt = 1; ; attempt++) {
+			try {
+				return await this.patchCredentials(current, patchData);
+			} catch (error) {
+				if (!(error instanceof ConflictError) || attempt === CREDENTIAL_OVERRIDE_ATTEMPTS) throw error;
+				current = await this.findUniqueAssert(user.id);
+			}
+		}
+	}
+
 	async compareAndSetFlags(user: User, flags: bigint): Promise<User | null> {
 		const result = await this.dataRepo.compareAndSetFlags(user, flags);
 		if (!result) return null;
@@ -185,6 +210,9 @@ export class UserAccountRepository {
 	}
 
 	async anonymizeForDeletion(user: User, patch: Partial<UserRow>): Promise<User> {
+		if (isUnderLegalHold(user)) {
+			throw new Error(`User ${user.id} is under legal hold and can't be anonymised`);
+		}
 		return this.patchAccount(user.id, patch, user.toRow(), 'anonymise');
 	}
 
@@ -198,6 +226,7 @@ export class UserAccountRepository {
 		patchData: Partial<UserRow>,
 		oldData?: UserRow | null,
 		deletionTransition?: UserDeletionTransition,
+		expected?: Partial<UserRow>,
 	): Promise<User> {
 		if (!oldData) {
 			const existingUser = await this.findUniqueAssert(userId);
@@ -224,7 +253,7 @@ export class UserAccountRepository {
 		try {
 			const result = deletionTransition
 				? await this.dataRepo.patchDeletion(new User(oldData), userPatch, deletionTransition)
-				: await this.dataRepo.patchUser(userId, userPatch, oldData);
+				: await this.dataRepo.patchUser(userId, userPatch, oldData, expected);
 			if (result.finalVersion === null) {
 				throw new Error(`Failed to update user ${userId} due to concurrent modification`);
 			}

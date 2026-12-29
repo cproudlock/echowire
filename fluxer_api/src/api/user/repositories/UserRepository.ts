@@ -69,6 +69,7 @@ import {
 } from '@app/api/user/repositories/UserChannelRepository';
 import {type RelationshipKey, UserRelationshipRepository} from '@app/api/user/repositories/UserRelationshipRepository';
 import {UserSettingsRepository} from '@app/api/user/repositories/UserSettingsRepository';
+import {isUnderLegalHold} from '@app/api/user/UserHelpers';
 import type {IKVProvider} from '@pkgs/kv_client/src/IKVProvider';
 
 export class UserRepository {
@@ -104,6 +105,14 @@ export class UserRepository {
 
 	async patchUpsert(userId: UserID, patchData: Partial<UserRow>, oldData?: UserRow | null): Promise<User> {
 		return this.accountRepo.patchUpsert(userId, patchData, oldData);
+	}
+
+	async patchCredentials(user: User, patchData: Partial<UserRow>): Promise<User> {
+		return this.accountRepo.patchCredentials(user, patchData);
+	}
+
+	async overrideCredentials(user: User, patchData: Partial<UserRow>): Promise<User> {
+		return this.accountRepo.overrideCredentials(user, patchData);
 	}
 
 	async compareAndSetFlags(user: User, flags: bigint): Promise<User | null> {
@@ -375,8 +384,9 @@ export class UserRepository {
 		return this.ipAuthorizationRepository.listAuthorizedNetworks(userId);
 	}
 
-	async deleteAllAuthorizedIps(userId: UserID): Promise<void> {
-		return this.ipAuthorizationRepository.deleteAllAuthorizedIps(userId);
+	async deleteAllAuthorizedIps(user: Pick<User, 'id' | 'flags'>): Promise<void> {
+		if (isUnderLegalHold(user)) return;
+		return this.ipAuthorizationRepository.deleteAllAuthorizedIps(user.id);
 	}
 
 	async listWebAuthnCredentials(userId: UserID): Promise<Array<WebAuthnCredential>> {

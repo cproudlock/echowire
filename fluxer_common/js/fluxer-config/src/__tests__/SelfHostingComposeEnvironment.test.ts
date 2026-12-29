@@ -5,6 +5,9 @@ import {NAMED_FLUXER_ENV_NAMES} from '@fluxer/config/src/config_loader/Environme
 import {describe, expect, test} from 'vitest';
 
 const API_SETTINGS_NOT_FORWARDED: Record<string, string> = {
+	FLUXER_VOICE_DIRECT_TURN_URLS: 'direct calls for the new voice engine, which this stack leaves off',
+	FLUXER_VOICE_DIRECT_TURN_SECRET: 'direct calls for the new voice engine, which this stack leaves off',
+	FLUXER_VOICE_DIRECT_TURN_STUN_URLS: 'direct calls for the new voice engine, which this stack leaves off',
 	// Echowire: added by upstream between 2026-12-04 and 2026-12-15, not passed by our compose. The
 	// loader default applies; the media proxy key rings fall back to FLUXER_MEDIA_PROXY_SECRET_KEY.
 	FLUXER_API_ADMIN_SESSION_TOKENS: 'upstream setting added after this stack was written; the loader default applies',

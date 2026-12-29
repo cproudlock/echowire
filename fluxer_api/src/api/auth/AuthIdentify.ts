@@ -450,24 +450,20 @@ async function takeOverUnconfirmedAccount(ctx: ApiContext, user: User): Promise<
 	const {users, gateway, botMfaMirror} = ctx.services;
 	const traits = withoutSsoIdentityTraits(user.traits);
 	traits.delete(UserTraits.PASSKEY);
-	const updated = await users.patchUpsert(
-		user.id,
-		{
-			email_verified: true,
-			email_bounced: false,
-			totp_secret: null,
-			authenticator_types: null,
-			password_hash: null,
-			password_last_changed_at: new Date(),
-			traits: traits.size > 0 ? traits : null,
-		},
-		user.toRow(),
-	);
+	const updated = await users.patchCredentials(user, {
+		email_verified: true,
+		email_bounced: false,
+		totp_secret: null,
+		authenticator_types: null,
+		password_hash: null,
+		password_last_changed_at: new Date(),
+		traits: traits.size > 0 ? traits : null,
+	});
 	await users.deleteAllWebAuthnCredentials(user.id);
 	await users.deleteAllMfaBackupCodes(user.id);
 	await new SsoIdentityRepository().releaseIdentitiesForUser(user.id);
 	await new RecoveryKitRepository().delete(user.id);
-	await users.deleteAllAuthorizedIps(user.id);
+	await users.deleteAllAuthorizedIps(user);
 	await revokeAppGrants(user.id);
 	await revokeAllAuthSessions(ctx.services, user.id);
 	await dispatchUserUpdate(gateway, updated);

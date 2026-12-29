@@ -10,6 +10,7 @@ export const AppStorageKey = Object.freeze({
 	ACCOUNT_THEME: 'AccountTheme',
 	ACCOUNT_THEME_MODE: 'AccountThemeMode',
 	APP_FONT: 'AppFont',
+	ATTACHMENT_URL_SIGNATURES: 'fluxer:attachments:url-signatures',
 	AUTH_ACCOUNT_KEY: AuthSessionStorageKey.ActiveAccountKey,
 	AUTH_DESKTOP_CLIENT_INTRO_COMPLETED: 'fluxer:auth:desktop-client-intro:completed',
 	AUTH_DESKTOP_CLIENT_PERMISSIONS_SKIPPED: 'fluxer:auth:desktop-client-intro:permissions-skipped',
@@ -49,6 +50,7 @@ export const AppStorageKey = Object.freeze({
 	UI_INCOMING_CALL_POSITION: 'fluxer:ui:incoming-call-position',
 	UI_INBOX_POPOUT_SIZE: 'fluxer:ui:inbox-popout-size',
 	UI_SIDEBAR_WIDTH: 'fluxer:ui:sidebar-width',
+	VOICE_DIRECT_RELAY_ONLY: 'fluxer:voice:direct-relay-only',
 	VOICE_SETTINGS: 'VoiceSettings',
 	WINDOWS_FONT_LEGACY: 'WindowsFont',
 } as const);

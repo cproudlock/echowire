@@ -27,6 +27,7 @@ import fluxer_gateway/voice/geo.{type Geo}
 import fluxer_gateway/voice/guild_state
 import fluxer_gateway/voice/metrics as voice_metrics
 import fluxer_gateway/voice/p2p
+import fluxer_gateway/voice/permission_sync
 import fluxer_gateway/voice/registry
 import fluxer_gateway/voice/store.{type Store}
 import fluxer_gateway/voice/stream_key
@@ -78,6 +79,7 @@ pub type DmUpdate {
     e2ee_capable: Bool,
     bot: Bool,
     p2p: Option(Bool),
+    p2p_seq: Option(Int),
     country_code: Option(String),
     fluxer_voice: Bool,
     client_os: Option(engine.ClientOs),
@@ -91,6 +93,7 @@ pub opaque type Message {
   ForceDisconnect(channel: ChannelId, connection_id: Option(ConnectionId))
   Converted(connection_id: ConnectionId)
   CallJoined(channel: ChannelId, call: Pid)
+  CallMoved(channel: ChannelId, call: Pid)
   Down(process.Down)
   Adopted(view: call_state.View, session: SessionRef, reply: Subject(Bool))
   Detach(session: SessionRef)
@@ -354,6 +357,7 @@ fn handle(dm: Dm, message: Message) -> actor.Next(Dm, Message) {
       hold_orphans(dm, channel)
       actor.continue(dm)
     }
+    CallMoved(channel, call) -> actor.continue(call_moved(dm, channel, call))
     Down(process.ProcessDown(monitor:, ..))
       if Some(monitor) == dm.session_monitor
     -> session_gone(dm, True)
@@ -499,6 +503,36 @@ fn watch_call(dm: Dm, channel: ChannelId, call: Pid) -> Dm {
   }
 }
 
+fn call_moved(dm: Dm, channel: ChannelId, call: Pid) -> Dm {
+  let #(moved, kept) =
+    dm.watched
+    |> dict.to_list
+    |> list.partition(fn(pair) {
+      { pair.1 }.channel == channel && pair.0 != call
+    })
+  list.each(moved, fn(pair) {
+    process.demonitor_process({ pair.1 }.monitor)
+    process.send(dm.calls, MovedCall(from: pair.0, to: call))
+  })
+  let connections =
+    list.fold(moved, set.new(), fn(acc, pair) {
+      set.union(acc, { pair.1 }.connections)
+    })
+  let dm = Dm(..dm, watched: dict.from_list(kept))
+  case moved, dict.get(dm.watched, call) {
+    [], _ -> dm
+    _, Ok(watch) -> {
+      let watch =
+        Watch(..watch, connections: set.union(watch.connections, connections))
+      Dm(..dm, watched: dict.insert(dm.watched, call, watch))
+    }
+    _, Error(Nil) -> {
+      let watch = Watch(channel:, monitor: process.monitor(call), connections:)
+      Dm(..dm, watched: dict.insert(dm.watched, call, watch))
+    }
+  }
+}
+
 fn held_by(dm: Dm, channel: ChannelId, call: Pid) -> Set(ConnectionId) {
   let mine =
     store.in_channel(dm.states, channel)
@@ -532,7 +566,8 @@ fn call_down(
     Ok(watch) if watch.monitor == monitor -> {
       let dm = Dm(..dm, watched: dict.delete(dm.watched, call))
       let gone = held_in(dm, watch.channel, watch.connections)
-      let exit = case is_handoff(reason), is_noproc(reason), reason {
+      let vanished = is_noproc(reason) || call_server.soft_exit(reason)
+      let exit = case is_handoff(reason), vanished, reason {
         True, _, _ -> HandedOff
         False, True, _ -> Vanished
         False, False, process.Normal -> Ended(watch.connections)
@@ -1216,14 +1251,7 @@ fn engine_admission(
   ))
   engine.join_decision(update.fluxer_voice, facts.room_engine)
   |> result.replace(facts)
-  |> result.replace_error(engine.refusal(update.bot))
-}
-
-fn declined(reason: GatewayError, bot: Bool) -> GatewayError {
-  case reason {
-    error.VoiceEngineUnsupported -> engine.refusal(bot)
-    other -> other
-  }
+  |> result.replace_error(error.VoiceEngineUnsupported)
 }
 
 fn join_decision(
@@ -1284,7 +1312,14 @@ fn admit(
       facts: Some(facts),
       client_os: update.client_os,
     )
-  use outcome <- result.try(token.fetch(request, False))
+  let direct =
+    p2p.direct_consent(
+      agreed: p2p.agreed(update.p2p, update.bot),
+      fluxer_voice: update.fluxer_voice,
+      enabled: rollout.fluxer_voice_direct(),
+    )
+    |> p2p.direct_fields(decision)
+  use outcome <- result.try(token.fetch_with(request, False, direct))
   use #(admission, granted) <- result.try(case outcome {
     token.Granted(granted) ->
       Ok(#(p2p.admit(decision, p2p.SfuGrant), SfuToken(granted)))
@@ -1293,9 +1328,9 @@ fn admit(
       case existing, update.fluxer_voice {
         None, True ->
           Ok(#(p2p.admit(decision, p2p.SfuGrant), FluxerVoiceToken(grant)))
-        _, _ -> Error(engine.refusal(update.bot))
+        _, _ -> Error(error.VoiceEngineUnsupported)
       }
-    token.Declined(reason) -> Error(declined(reason, update.bot))
+    token.Declined(reason) -> Error(reason)
   })
   use Nil <- result.try(case granted {
     FluxerVoiceToken(_) -> Ok(Nil)
@@ -1549,7 +1584,7 @@ fn move_admission(
   let moving = entry.connection_id(current)
   use <- bool.guard(
     entry.is_fluxer_voice(current) || update.fluxer_voice,
-    Error(engine.refusal(update.bot)),
+    Error(error.VoiceEngineUnsupported),
   )
   engine_admission(
     dm,
@@ -1668,6 +1703,22 @@ fn update_in_place(
   let updated =
     refreshed(dm, channel, current, update, keys)
     |> entry.set_p2p(entry.is_p2p(current) && !p2p.declined(update.p2p))
+  case
+    p2p.declined(update.p2p)
+    && entry.is_fluxer_voice(current)
+    && rollout.fluxer_voice_direct()
+  {
+    True ->
+      permission_sync.enqueue_direct_consent(
+        None,
+        channel,
+        user(dm),
+        entry.connection_id(current),
+        False,
+        update.p2p_seq,
+      )
+    False -> Nil
+  }
   let dm = case entry.is_fluxer_voice(current) {
     True -> store_entry(dm, updated)
     False -> keep(dm, channel, updated)
@@ -1753,6 +1804,7 @@ type CallOp {
     member: call_state.Member,
   )
   CallExited(channel: ChannelId, call: Pid, exit: Exit)
+  MovedCall(from: Pid, to: Pid)
   OwnerGone
   Stray
 }
@@ -1837,6 +1889,7 @@ fn run_op(worker: Worker, op: CallOp) -> Worker {
         Error(Nil) -> worker
       }
     CallExited(channel, call, exit) -> settle(worker, channel, call, exit)
+    MovedCall(from:, to:) -> moved(worker, from, to)
     AnnounceCall(channel, recipients, value) ->
       case lookup_call(channel, join_retries) {
         Ok(call) ->
@@ -1940,6 +1993,24 @@ fn run_op(worker: Worker, op: CallOp) -> Worker {
         }
         Error(Nil) -> worker
       }
+  }
+}
+
+fn moved(worker: Worker, from: Pid, to: Pid) -> Worker {
+  case dict.get(worker.joined, from) {
+    Error(Nil) -> worker
+    Ok(found) -> {
+      let held = case dict.get(worker.joined, to) {
+        Ok(existing) -> existing.connections
+        Error(Nil) -> set.new()
+      }
+      let found =
+        Joined(..found, connections: set.union(found.connections, held))
+      Worker(
+        ..worker,
+        joined: worker.joined |> dict.delete(from) |> dict.insert(to, found),
+      )
+    }
   }
 }
 
@@ -2203,6 +2274,7 @@ fn noted(note: call_state.MemberNote) -> Message {
     call_state.ForceDisconnect(channel:, connection:) ->
       ForceDisconnect(channel, connection)
     call_state.Converted(connection:) -> Converted(connection)
+    call_state.Moved(channel:, call:) -> CallMoved(channel, call)
   }
 }
 

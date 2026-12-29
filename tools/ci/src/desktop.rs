@@ -2808,6 +2808,7 @@ fn validate_macos_signing_env() -> Result<Option<PathBuf>> {
         &certificate,
         &certificate_password,
     )
+    .map(Some)
 }
 
 const SIGNING_KEYCHAIN: &str = "signing.keychain-db";
@@ -2916,7 +2917,7 @@ fn create_signing_keychain(
         identities.contains("Developer ID Application"),
         "APPLE_CERTIFICATE holds no valid Developer ID Application identity."
     );
-    Ok(Some(keychain))
+    Ok(keychain)
 }
 
 fn remove_signing_keychain(security: &OsStr, dir: &Path) -> Result<()> {

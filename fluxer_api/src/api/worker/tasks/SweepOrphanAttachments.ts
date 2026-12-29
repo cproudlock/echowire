@@ -83,7 +83,8 @@ export async function queueOrphanAttachmentSweep(
 	try {
 		await workerService.addJob(
 			'sweepOrphanAttachments',
-			{dry_run: false, run_id: AUTO_RUN_ID},
+			// Echowire: the automatic run only reports. It deletes nothing until the log has been reviewed.
+			{dry_run: true, run_id: AUTO_RUN_ID},
 			{jobKey: sweepJobKey(AUTO_RUN_ID, 0), skipLedger: true},
 		);
 	} catch (error) {

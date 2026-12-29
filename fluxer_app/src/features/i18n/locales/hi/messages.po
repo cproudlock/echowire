@@ -8876,16 +8876,12 @@ msgstr "यहाँ इमेज पेस्ट नहीं कर सकत�
 msgid "Can't play this video on your device. Switching to a format that works."
 msgstr "यह वीडियो आपके डिवाइस पर नहीं चल सकता। काम करने वाले फ़ॉर्मैट पर स्विच किया जा रहा है।"
 
-<<<<<<< HEAD
-#. Status line in the desktop update window when the update server cannot be reached. {appName} is the desktop app name (typically echowire).
-=======
 #. Shown in a voice channel that connects everyone directly when your app cannot reach one person, even through a relay. {name} is that person.
 #: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
 msgid "Can't reach {name} directly."
 msgstr ""
 
-#. Status line in the desktop update window when the update server cannot be reached. {appName} is the desktop app name (typically Fluxer).
->>>>>>> upstream/main
+#. Status line in the desktop update window when the update server cannot be reached. {appName} is the desktop app name (typically echowire).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Can't reach the {appName} update server"
 msgstr "{appName} के अपडेट सर्वर तक नहीं पहुँचा जा सका"
@@ -42679,17 +42675,15 @@ msgstr "डेस्कटॉप ऐप हर पसंदीदा की क�
 msgid "The desktop update could not be downloaded. Try again from the update button when your connection is stable."
 msgstr "डेस्कटॉप अपडेट डाउनलोड नहीं किया जा सका। जब आपका कनेक्शन स्थिर हो, तो अपडेट बटन से फिर से कोशिश करें।"
 
-<<<<<<< HEAD
-#. Helper text under "Images and videos in 18+ channels show without the blur" in the sensitive content settings.
-#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "The echowire app sent us the age on your Apple or Google account, and it says you're an adult, so you don't have to click each image or video to show it. This doesn't change your date of birth."
-msgstr "echowire ऐप ने हमें आपके Apple या Google अकाउंट में दर्ज उम्र भेजी है, और उसके अनुसार आप वयस्क हैं, इसलिए आपको हर इमेज या वीडियो देखने के लिए उस पर क्लिक नहीं करना पड़ेगा। इससे आपकी जन्मतिथि नहीं बदलती।"
-=======
 #. Explains why a call moved back to the voice server: the direct connection to the other person stopped working.
 #: src/features/voice/components/voice_connection_status/VoiceConnectionStatusMessages.ts
 msgid "The direct connection dropped. The app will try again."
 msgstr ""
->>>>>>> upstream/main
+
+#. Helper text under "Images and videos in 18+ channels show without the blur" in the sensitive content settings.
+#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
+msgid "The echowire app sent us the age on your Apple or Google account, and it says you're an adult, so you don't have to click each image or video to show it. This doesn't change your date of birth."
+msgstr "echowire ऐप ने हमें आपके Apple या Google अकाउंट में दर्ज उम्र भेजी है, और उसके अनुसार आप वयस्क हैं, इसलिए आपको हर इमेज या वीडियो देखने के लिए उस पर क्लिक नहीं करना पड़ेगा। इससे आपकी जन्मतिथि नहीं बदलती।"
 
 #. Activity log detail line under a deleted emoji, shown only when someone other than the person who deleted it had uploaded it. {user} is the user who uploaded the emoji, shown as a clickable user chip.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogExpressionMessageMessages.ts

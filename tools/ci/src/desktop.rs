@@ -221,7 +221,7 @@ const PLATFORMS: &[Platform] = &[
         platform: "macos",
         arch: MACOS_UNIVERSAL_ARCH,
         desktop_variant: DEFAULT_DESKTOP_VARIANT,
-        os: "xcode-27",
+        os: "macos-26",
         electron_arch: MACOS_UNIVERSAL_ARCH,
     },
     Platform {

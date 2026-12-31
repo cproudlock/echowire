@@ -180,6 +180,8 @@ function defaultConfig(): MasterConfig {
 				admin_access: {
 					session_tokens: 'allow',
 					public_port: 'allow',
+					api_keys_enabled: true,
+					service_accounts_file: '',
 					api_key_max_days: 0,
 					service_api_key_ids: [],
 					operator_socket_enabled: true,
@@ -636,7 +638,12 @@ function assertIntegerInRange(value: unknown, envName: string, min: number, max:
 }
 
 function validateAdminApiKeyLimits(config: MasterConfig): void {
-	const {api_key_max_days, service_api_key_ids} = config.services.api.admin_access;
+	const {api_key_max_days, service_api_key_ids, api_keys_enabled, service_accounts_file} =
+		config.services.api.admin_access;
+	assertBoolean(api_keys_enabled, 'FLUXER_API_ADMIN_KEYS_ENABLED');
+	if (typeof service_accounts_file !== 'string' || (service_accounts_file && !config.services.api.admin_port)) {
+		throw new Error('FLUXER_API_ADMIN_SERVICE_ACCOUNTS_FILE needs FLUXER_API_ADMIN_PORT');
+	}
 	assertIntegerInRange(api_key_max_days, 'FLUXER_API_ADMIN_KEY_MAX_DAYS', 0, 365);
 	if (!Array.isArray(service_api_key_ids) || service_api_key_ids.some((id) => !/^[1-9][0-9]{0,19}$/.test(id))) {
 		throw new Error('FLUXER_API_ADMIN_SERVICE_KEY_IDS must be admin API key IDs separated by commas');
@@ -987,6 +994,15 @@ function validateDomain(value: string, envName: string): void {
 	}
 }
 
+function trimEndpointSlashes(endpoints: DerivedEndpoints): DerivedEndpoints {
+	const trimmed = {...endpoints};
+	for (const key of Object.keys(trimmed) as Array<keyof DerivedEndpoints>) {
+		const value = trimmed[key];
+		if (typeof value === 'string') trimmed[key] = value.replace(/\/+$/u, '');
+	}
+	return trimmed;
+}
+
 function validatePublicEndpoints(endpoints: DerivedEndpoints): void {
 	for (const [key, value] of Object.entries(endpoints)) {
 		const envName = `FLUXER_${key.toUpperCase()}_ENDPOINT`;
@@ -1249,7 +1265,7 @@ export async function loadConfig(): Promise<MasterConfig> {
 	);
 	const normalized = normalizeConfig(merged);
 	const derived = deriveEndpointsFromDomain(normalized.domain);
-	const endpoints = {...derived, ...(normalized.endpoint_overrides ?? {})};
+	const endpoints = trimEndpointSlashes({...derived, ...(normalized.endpoint_overrides ?? {})});
 	validatePublicEndpoints(endpoints);
 	const withPublicPort = applyPublicPort(normalized, endpoints);
 	normalizePasskeys(

@@ -530,12 +530,7 @@ export class ReportService {
 		if (reporter.id && reportedUserId === reporter.id) {
 			throw new CannotReportYourselfError();
 		}
-		const reportedUser = isSyntheticUserId(reportedUserId)
-			? null
-			: await this.userRepository.findUnique(reportedUserId);
-		if (!reportedUser || reportedUser.isSystem) {
-			throw new UnknownUserError();
-		}
+		const reportedUser = this.reportableUser(await this.userRepository.findUnique(reportedUserId));
 		const reportId = createReportID(await this.snowflakeService.generate());
 		const guild = guildId ? await this.getGuildContextForReporter(reporter.id, guildId) : null;
 		const contentWarningSnapshot = await this.buildContentWarningSnapshot(guild, null);
@@ -694,6 +689,13 @@ export class ReportService {
 			}
 			throw error;
 		}
+	}
+
+	private reportableUser(user: User | null): User {
+		if (!user || isSyntheticUserId(user.id) || user.isSystem) {
+			throw new UnknownUserError();
+		}
+		return user;
 	}
 
 	private async getGuildContextForReporter(reporterId: UserID | null, guildId: GuildID): Promise<Guild> {
@@ -1265,10 +1267,7 @@ export class ReportService {
 
 	private async resolveDsaUser(userId?: bigint, userTag?: string | null): Promise<User> {
 		if (userId != null) {
-			const user = await this.userRepository.findUnique(createUserID(userId));
-			if (!user) {
-				throw new UnknownUserError();
-			}
+			const user = this.reportableUser(await this.userRepository.findUnique(createUserID(userId)));
 			if (userTag) {
 				const taggedUser = await this.findUserByTag(userTag);
 				if (taggedUser.id !== user.id) {
@@ -1278,7 +1277,7 @@ export class ReportService {
 			return user;
 		}
 		if (userTag) {
-			return this.findUserByTag(userTag);
+			return this.reportableUser(await this.findUserByTag(userTag));
 		}
 		throw new InvalidDsaReportTargetError();
 	}

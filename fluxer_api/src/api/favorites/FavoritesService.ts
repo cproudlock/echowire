@@ -35,7 +35,6 @@ import {
 import {FAVORITES_RAM_LIMIT, FAVORITES_SEARCH_SCAN_LIMIT} from '@app/api/favorites/FavoritesConfig';
 import {FavoritesCopyDecay, favoriteCopyGraceFloor} from '@app/api/favorites/FavoritesCopyDecay';
 import {
-	enqueueFavoritesGifMirror,
 	enqueueFavoritesReindex,
 	enqueueFavoritesResolve,
 	enqueueFavoritesSourceCheck,
@@ -391,7 +390,6 @@ export class FavoritesService {
 		if ((added & FavoritesSurface.MEMES) !== 0) {
 			await this.dispatch(row.user_id, 'FAVORITE_MEME_CREATE', mapFavoriteItemToFavoriteMeme(row));
 		}
-		if ((added & FavoritesSurface.GIFS) !== 0) enqueueFavoritesGifMirror(row.user_id);
 	}
 
 	private async draftFromSource(user: User, input: FavoriteInput): Promise<Partial<FavoriteItemRow>> {
@@ -566,6 +564,9 @@ export class FavoritesService {
 	}
 
 	private async resolvePatch(row: FavoriteItemRow): Promise<Partial<FavoriteItemRow>> {
+		if (row.source_type === 'provider' && row.provider === 'tenor' && row.provider_slug) {
+			return this.tenorPatch(row, row.provider_slug);
+		}
 		if (row.source_type === 'provider' && row.provider && row.provider_slug) {
 			const gif = await this.deps.gifService
 				.resolveByUrl({
@@ -600,6 +601,25 @@ export class FavoritesService {
 		const patch = await this.mediaPatch(row, row.source_url);
 		if (patch.status === 'unavailable' && neverHadFile(row)) return this.pagePatch(row, row.source_url);
 		return patch;
+	}
+
+	private async tenorPatch(row: FavoriteItemRow, slug: string): Promise<Partial<FavoriteItemRow>> {
+		if (hasStoredFile(row)) return {status: 'ready'};
+		const sources = [() => Promise.resolve(tenorUrlFromFilename(row.filename)), () => this.tenorPageMediaUrl(slug)];
+		for (const source of sources) {
+			const mediaUrl = await source();
+			if (!mediaUrl) continue;
+			const patch = await this.mediaPatch({...row, source_url: mediaUrl, proxy_url: null}, mediaUrl);
+			if (patch.status === 'ready') return {...patch, source_url: mediaUrl, is_gifv: true};
+		}
+		return {status: row.proxy_url ? 'ready' : 'unavailable'};
+	}
+
+	private async tenorPageMediaUrl(slug: string): Promise<string | null> {
+		const path = slug.startsWith('view/') ? slug : `view/${slug}`;
+		const [embed] = await this.deps.unfurler.unfurl(`https://tenor.com/${path}`, 'allow').catch(() => []);
+		if (embed?.type !== 'gifv') return null;
+		return (embed.video ?? embed.image ?? embed.thumbnail)?.url ?? null;
 	}
 
 	private async pagePatch(row: FavoriteItemRow, url: string): Promise<Partial<FavoriteItemRow>> {
@@ -1016,7 +1036,6 @@ export class FavoritesService {
 		if ((removed & FavoritesSurface.MEMES) !== 0) {
 			await this.dispatch(row.user_id, 'FAVORITE_MEME_DELETE', {meme_id: row.item_id.toString()});
 		}
-		if ((removed & FavoritesSurface.GIFS) !== 0) enqueueFavoritesGifMirror(row.user_id);
 	}
 
 	async recordUse(userId: UserID, row: FavoriteItemRow): Promise<void> {
@@ -1346,6 +1365,13 @@ export class FavoritesService {
 
 function neverHadFile(row: FavoriteItemRow): boolean {
 	return row.source_type === 'url' && row.kind !== 'link' && !row.content_type && !hasStoredFile(row);
+}
+
+function tenorUrlFromFilename(filename: string | null): string | null {
+	const encoded = filename?.replace(/\.[^.]*$/, '');
+	if (!encoded || !/^[\w-]+$/.test(encoded)) return null;
+	const url = Buffer.from(encoded, 'base64url').toString('utf8');
+	return url.startsWith('https://media.tenor.com/') ? url : null;
 }
 
 function defaultSurfaces(kind: FavoriteInput['kind'], draft: Partial<FavoriteItemRow>): number {

@@ -25,7 +25,7 @@ export interface VoicePlayoutHandle {
 
 export interface VoicePlayoutOptions {
 	readonly context: AudioContext;
-	readonly module: WebAssembly.Module;
+	readonly wasm: ArrayBuffer;
 	readonly onSpeakingEdges: (edges: ReadonlyArray<VoicePlayoutSpeakingEdge>) => void;
 	readonly onProcessorError: (error: Error) => void;
 	readonly clock?: VoicePlayoutClock;
@@ -55,7 +55,7 @@ export function playoutClockOffsetSeconds(context: VoicePlayoutClockContext, clo
 }
 
 export async function createVoicePlayoutNode(options: VoicePlayoutOptions): Promise<VoicePlayoutHandle> {
-	const {context, module, onSpeakingEdges, onProcessorError} = options;
+	const {context, wasm, onSpeakingEdges, onProcessorError} = options;
 	const clock = options.clock ?? performanceClock;
 	await ensureWorkletModule(context, VOICE_PLAYOUT_WORKLET_SOURCE);
 	const node = new AudioWorkletNode(context, VOICE_PLAYOUT_PROCESSOR_NAME, {
@@ -86,7 +86,9 @@ export async function createVoicePlayoutNode(options: VoicePlayoutOptions): Prom
 			edges.add(edge.stream, edge);
 		}
 	};
-	node.port.postMessage({type: VoicePlayoutMessageKind.MODULE, module});
+	// Send bytes, not a compiled module: on the desktop app's fluxer-app:// pages a
+	// WebAssembly.Module posted to an AudioWorklet is dropped as a messageerror.
+	node.port.postMessage({type: VoicePlayoutMessageKind.MODULE, wasm});
 	syncClock();
 	const clockTimer = setInterval(syncClock, VOICE_PLAYOUT_CLOCK_INTERVAL_MS);
 	context.addEventListener('statechange', syncClock);

@@ -183,6 +183,7 @@ export class FluxerVoicePlayout extends AudioWorkletProcessor {
 		this.outView = null;
 		this.quantumClock = quantumClock();
 		this.quantumTimer = new QuantumTimer();
+		this.port.onmessageerror = () => console.error('voice playout: a control message could not be read');
 		this.port.onmessage = (event) => this.guard(() => this.handleControl(event.data));
 	}
 
@@ -203,7 +204,7 @@ export class FluxerVoicePlayout extends AudioWorkletProcessor {
 		}
 		switch (message.type) {
 			case VOICE_PLAYOUT_MESSAGE_KIND.MODULE:
-				this.instantiate(message.module);
+				this.instantiate(message.wasm);
 				return;
 			case VOICE_PLAYOUT_MESSAGE_KIND.CLOCK:
 				if (Number.isFinite(message.offsetSeconds)) {
@@ -219,11 +220,11 @@ export class FluxerVoicePlayout extends AudioWorkletProcessor {
 		}
 	}
 
-	instantiate(module) {
-		if (this.exports !== null || !(module instanceof WebAssembly.Module)) {
+	instantiate(wasm) {
+		if (this.exports !== null || !(wasm instanceof ArrayBuffer)) {
 			return;
 		}
-		const instance = new WebAssembly.Instance(module, {});
+		const instance = new WebAssembly.Instance(new WebAssembly.Module(wasm), {});
 		this.exports = instance.exports;
 		this.host = this.exports.fluxplayout_new(this.capacity);
 		this.packetPointer = this.exports.fluxplayout_packet(this.host);

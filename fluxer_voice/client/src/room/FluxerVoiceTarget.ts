@@ -166,19 +166,19 @@ async function probeDecode(codec: VoiceVideoCodecInternalName): Promise<boolean>
 }
 
 let fluxerVoiceCodecs: Promise<ReadonlyArray<CodecParameters>> | null = null;
-let fluxerVoicePlayoutModule: Promise<WebAssembly.Module> | null = null;
+let fluxerVoicePlayoutModule: Promise<ArrayBuffer> | null = null;
 
-async function compileFluxerVoicePlayout(url: string): Promise<WebAssembly.Module> {
+async function fetchFluxerVoicePlayout(url: string): Promise<ArrayBuffer> {
 	const response = await fetch(url);
 	if (!response.ok) {
 		throw new Error(`libfluxplayout fetch failed with ${response.status}`);
 	}
-	return WebAssembly.compile(await response.arrayBuffer());
+	return response.arrayBuffer();
 }
 
-export function loadFluxerVoicePlayoutModule(): Promise<WebAssembly.Module> {
+export function loadFluxerVoicePlayoutModule(): Promise<ArrayBuffer> {
 	if (fluxerVoicePlayoutModule === null) {
-		const loading = compileFluxerVoicePlayout(FluxerVoiceAssets.libfluxplayoutWasmUrl);
+		const loading = fetchFluxerVoicePlayout(FluxerVoiceAssets.libfluxplayoutWasmUrl);
 		fluxerVoicePlayoutModule = loading;
 		loading.catch(() => {
 			if (fluxerVoicePlayoutModule === loading) {

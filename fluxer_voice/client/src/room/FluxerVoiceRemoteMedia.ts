@@ -44,7 +44,7 @@ export interface FluxerVoiceRemoteMediaOptions {
 	readonly pump: FluxerVoiceRemoteMediaPump;
 	readonly logger: VoiceClientLogger;
 	readonly videoSurfaceKind: RemoteVideoSurfaceKind;
-	readonly loadPlayoutModule: () => Promise<WebAssembly.Module>;
+	readonly loadPlayoutModule: () => Promise<ArrayBuffer>;
 	readonly now?: () => number;
 }
 
@@ -319,10 +319,10 @@ export class FluxerVoiceRemoteMedia {
 		this.playout = attachment;
 		context.addEventListener('statechange', attachment.onStateChange);
 		const handle = (async () => {
-			const module = await loadPlayoutModule();
+			const wasm = await loadPlayoutModule();
 			const created = await createVoicePlayoutNode({
 				context,
-				module,
+				wasm,
 				onSpeakingEdges: (edges) => this.deliverSpeakingEdges(edges),
 				onProcessorError: (error) => this.restartPlayout(attachment, error),
 			});

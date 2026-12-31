@@ -85,6 +85,7 @@ import {installThumbButtonGuard} from '@app/features/input/utils/MouseThumbButto
 import {showPushToTalkKeyMissing} from '@app/features/input/utils/PushToTalkHint';
 import {jsKeyToUiohookKeycode} from '@app/features/input/utils/UiohookKeycodes';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
+import Favorites from '@app/features/messaging/state/Favorites';
 import MessageFocus from '@app/features/messaging/state/MessageFocus';
 import {focusChannelTextareaIfFocusLost} from '@app/features/messaging/utils/ChannelTextareaFocusUtils';
 import {getSortedDmChannels} from '@app/features/messaging/utils/DmChannelUtils';
@@ -122,7 +123,7 @@ import type {
 	GlobalShortcutsApi,
 	GlobalShortcutsSyncPayload,
 } from '@app/types/electron.d';
-import {ME} from '@fluxer/constants/src/AppConstants';
+import {FAVORITES_GUILD_ID, ME} from '@fluxer/constants/src/AppConstants';
 import {ChannelTypes, isGuildVoiceLikeChannelType} from '@fluxer/constants/src/ChannelConstants';
 import {shouldPreferLayoutKey} from '@fluxer/desktop_ipc/src/GlobalShortcutKeyNames';
 import type {I18n} from '@lingui/core';
@@ -423,6 +424,24 @@ class KeybindManager {
 		return flat;
 	}
 
+	private flattenFavoriteChannelsByDisplayOrder(): Array<Channel> {
+		const flat: Array<Channel> = [];
+		for (const categoryId of [null, ...Favorites.sortedCategories.map((category) => category.id)]) {
+			for (const {channelId} of Favorites.getChannelsInCategory(categoryId)) {
+				const channel = Channels.getChannel(channelId);
+				if (channel && Favorites.isChannelAccessible(channelId) && this.isNavigableChannel(channel)) flat.push(channel);
+			}
+		}
+		return flat;
+	}
+
+	private cycleFavoriteChannelContext(direction: 1 | -1, predicate?: (channel: Channel) => boolean): void {
+		const target = this.getNextChannel(this.flattenFavoriteChannelsByDisplayOrder(), direction, predicate);
+		if (!target) return;
+		NavigationCommands.selectChannel(FAVORITES_GUILD_ID, target.id);
+		focusChannelTextareaIfFocusLost(target.id);
+	}
+
 	private cycleDirectMessageContext(direction: 1 | -1): void {
 		const dmChannels = getSortedDmChannels(Channels.dmChannels, Authentication.currentUserId);
 		const slotCount = dmChannels.length + 1;
@@ -441,14 +460,22 @@ class KeybindManager {
 		}
 	}
 
-	private getNextChannel(channels: ReadonlyArray<Channel>, direction: 1 | -1): Channel {
+	private getNextChannel(
+		channels: ReadonlyArray<Channel>,
+		direction: 1 | -1,
+		predicate: (channel: Channel) => boolean = () => true,
+	): Channel | undefined {
 		const current = this.currentChannelId;
 		const idx = current ? channels.findIndex((channel) => channel.id === current) : -1;
 		let base = idx;
 		if (idx === -1) {
 			base = direction === 1 ? -1 : 0;
 		}
-		return channels[(base + direction + channels.length) % channels.length];
+		for (let step = 1; step <= channels.length; step++) {
+			const channel = channels[(base + direction * step + channels.length) % channels.length];
+			if (predicate(channel)) return channel;
+		}
+		return undefined;
 	}
 
 	cycleChannelInCurrentContext(direction: 1 | -1): void {
@@ -456,18 +483,24 @@ class KeybindManager {
 			this.cycleDirectMessageContext(direction);
 			return;
 		}
-		const channels = this.getNavigableChannelsInCurrentContext();
-		if (!channels.length) return;
-		const target = this.getNextChannel(channels, direction);
+		if (Navigation.context === 'favorites') {
+			this.cycleFavoriteChannelContext(direction);
+			return;
+		}
+		const target = this.getNextChannel(this.getNavigableChannelsInCurrentContext(), direction);
+		if (!target) return;
 		this.navigateToChannel(target.guildId ?? null, target.id);
 	}
 
-	cycleFilteredChannelInCurrentGuild(predicate: (channel: Channel) => boolean, direction: 1 | -1): void {
+	cycleFilteredChannelInCurrentContext(predicate: (channel: Channel) => boolean, direction: 1 | -1): void {
+		if (Navigation.context === 'favorites') {
+			this.cycleFavoriteChannelContext(direction, predicate);
+			return;
+		}
 		const guildId = this.currentGuildId;
 		if (!guildId) return;
-		const channels = this.flattenGuildChannelsByDisplayOrder(guildId).filter((c) => predicate(c));
-		if (!channels.length) return;
-		const target = this.getNextChannel(channels, direction);
+		const target = this.getNextChannel(this.flattenGuildChannelsByDisplayOrder(guildId), direction, predicate);
+		if (!target) return;
 		this.navigateToChannel(guildId, target.id);
 	}
 

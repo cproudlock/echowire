@@ -51,6 +51,10 @@ const API_SETTINGS_NOT_FORWARDED: Record<string, string> = {
 	FLUXER_API_ADMIN_ON_PUBLIC_PORT: 'upstream setting added after this stack was written; the loader default applies',
 	FLUXER_SSO_SESSION_LIFETIME_MODE: 'upstream setting added after this stack was written; the loader default applies',
 	FLUXER_SSO_SESSION_LIFETIME_DAYS: 'upstream setting added after this stack was written; the loader default applies',
+	// Echowire: added by upstream 6c7fd85eb (#5049); API keys stay enabled and service accounts stay off.
+	FLUXER_API_ADMIN_KEYS_ENABLED: 'upstream setting added after this stack was written; the loader default applies',
+	FLUXER_API_ADMIN_SERVICE_ACCOUNTS_FILE:
+		'upstream setting added after this stack was written; the loader default applies',
 	// Echowire: added by upstream fa41fdb62 (#setup seeding), not passed by our compose.
 	FLUXER_SSO_ENABLED: 'upstream fluxerd seeds SSO from settings; this stack configures SSO in the admin panel',
 	FLUXER_SSO_ENFORCED: 'upstream fluxerd seeds SSO from settings; this stack configures SSO in the admin panel',

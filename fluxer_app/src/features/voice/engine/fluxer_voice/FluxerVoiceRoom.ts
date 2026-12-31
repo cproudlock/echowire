@@ -4,6 +4,7 @@ import Config from '@app/features/app/config/Config';
 import {Endpoints} from '@app/features/app/constants/Endpoints';
 import AuthSession from '@app/features/auth/state/AuthSession';
 import InputKeybind from '@app/features/input/state/InputKeybind';
+import {getProtectedLocalStorage} from '@app/features/platform/state/ProtectedWebStorage';
 import {http} from '@app/features/platform/transport/RestTransport';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {getClientInfoSync} from '@app/features/platform/utils/ClientInfo';
@@ -129,8 +130,11 @@ export type FluxerVoiceRoomMount<R extends object> = (
 	events: FluxerVoiceRoomMountEvents,
 ) => R;
 
-function loadFluxerVoiceClient(): Promise<typeof import('@fluxer/voice_client/room')> {
-	return import(/* webpackChunkName: "fluxer-voice" */ '@fluxer/voice_client/room');
+export function loadFluxerVoiceClient(): Promise<typeof import('@fluxer/voice_client/room')> {
+	return import(/* webpackChunkName: "fluxer-voice" */ '@fluxer/voice_client/room').then((client) => {
+		client.setFluxerVoiceNativeGrantStorage(getProtectedLocalStorage());
+		return client;
+	});
 }
 
 const fluxerVoicePrewarmLogger = new Logger('FluxerVoice');
@@ -309,6 +313,7 @@ export async function mountFluxerVoiceRoom<R extends object>(
 		const identityThisCallOnly = observable.box(false);
 		const mediaConnecting = observable.box(false);
 		const captureProcessing = observable.box<FluxerVoiceCaptureProcessing | null>(null, {deep: false});
+		const prioritySpeakers = observable.box<ReadonlyArray<string>>([], {deep: false});
 		const migration = new FluxerVoiceMigration(target.connectionId);
 		const regionId = observable.box(grant.regionId);
 		migration.subscribe(() => {
@@ -378,6 +383,7 @@ export async function mountFluxerVoiceRoom<R extends object>(
 				onOwnStreamEnded: showFluxerVoiceOwnStreamEnded,
 				onLocalIdentityUnsaved: () => runInAction(() => identityThisCallOnly.set(true)),
 				onCaptureProcessing: (processing) => runInAction(() => captureProcessing.set(processing)),
+				onPrioritySpeakers: (identities) => runInAction(() => prioritySpeakers.set(identities)),
 				onLocalVideoEncodeFailed: showFluxerVoiceLocalVideoEncodeFailed,
 				onScreenEncoder: (report) =>
 					noteFluxerVoiceScreenEncoder(report, screenEncoderMode, hardwareScreenCodecs.has(report.codec)),
@@ -416,6 +422,7 @@ export async function mountFluxerVoiceRoom<R extends object>(
 			captureProcessing: () => captureProcessing.get(),
 			nativeCapture: engine.kind === FluxerVoiceEngineKind.NATIVE,
 			localSpeaking: () => current()?.localMicrophoneSpeaking ?? false,
+			prioritySpeakers,
 			outcome: rooms.outcome,
 			setPan: (identity, pan) => current()?.setRemotePan(identity, pan),
 			setRemoteVolume: (identity, screenAudio, volume, muted) =>

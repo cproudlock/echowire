@@ -3,6 +3,7 @@
 package cmd
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net"
@@ -29,6 +30,7 @@ const (
 
 const (
 	callsDirect = "direct"
+	callsTunnel = "tunnel"
 	callsTURN   = "turn"
 	callsOff    = "off"
 	callsLater  = "later"
@@ -68,6 +70,19 @@ func (in *installer) addressFields() []ui.Field {
 		Default:     settings.NormalDomain(in.publicIP),
 		Value:       &in.f.Domain,
 		Validate:    validateDomain,
+	}, {
+		Flag:      "media-endpoint",
+		FlagLabel: "--media-endpoint",
+		Title:     "Separate hostname for uploads and media",
+		DescriptionFunc: func() string {
+			return "Leave it empty to serve them from " + cmp.Or(normaliseDomain(in.f.Domain), "your domain") + "/media."
+		},
+		Placeholder: "https://media.example.com",
+		Value:       &in.f.Media,
+		Optional:    true,
+		Validate: optional(func(v string) error {
+			return settings.CheckMediaEndpoint(strings.TrimSpace(v), normaliseDomain(in.f.Domain), "")
+		}),
 	}}
 }
 
@@ -130,6 +145,14 @@ func (in *installer) detectPublicIP(ctx context.Context) string {
 }
 
 func (in *installer) addressSummary() string {
+	summary := in.domainSummary()
+	if host := settings.MediaHost(in.f.Media, in.f.Domain); host != "" {
+		summary += ", uploads and media on " + host
+	}
+	return summary
+}
+
+func (in *installer) domainSummary() string {
 	in.f.Domain = normaliseDomain(in.f.Domain)
 	d := in.f.Domain
 	switch {
@@ -313,6 +336,7 @@ func (in *installer) networkFields() []ui.Field {
 	remote := func() bool { return n.behind && !overlay() && n.kind == settings.ProxyRemote }
 	tunnelish := func() bool { return n.behind && (overlay() || n.kind == settings.ProxyTunnel) && !in.f.NoVoice }
 	turn := func() bool { return tunnelish() && n.calls == callsTURN }
+	forwarded := func() bool { return tunnelish() && n.calls == callsTunnel && !in.c.Flags().Changed("voice-ip") }
 	fields := []ui.Field{
 		{
 			Flag:            "behind-proxy",
@@ -358,10 +382,11 @@ func (in *installer) networkFields() []ui.Field {
 		},
 		ui.Field{
 			Title:       "Can people connect to this machine directly for calls on TCP 7881 and UDP 7882?",
-			Description: "Call audio and video can't go through a tunnel. They can go through a TURN relay on a machine with a public address.",
+			Description: "A tunnel that passes only web traffic, such as Cloudflare Tunnel, can't forward call audio and video. Pangolin and WireGuard to a VPS can forward those ports, or calls can go through a TURN relay on a machine with a public address.",
 			Value:       &n.calls,
 			Options: []ui.Option{
 				{Label: "Yes, those ports are open", Value: callsDirect},
+				{Label: "Yes, my tunnel forwards them", Value: callsTunnel, Hint: "Pangolin or WireGuard to a VPS"},
 				{Label: "No, use a TURN relay", Value: callsTURN},
 				{Label: "No, run without calls for now", Value: callsOff},
 				{Label: "I'll sort it out later", Value: callsLater},
@@ -369,6 +394,7 @@ func (in *installer) networkFields() []ui.Field {
 			Default: callsLater,
 			Hide:    func() bool { return !tunnelish() },
 		},
+		ui.Field{Title: "Public IP address of your tunnel", Placeholder: "203.0.113.10", Value: &in.f.VoiceIP, Validate: validateSetupIP, Hide: func() bool { return !forwarded() }},
 		ui.Field{Title: "TURN relay address", Placeholder: "turn.example.com", Value: &n.turnHost, Validate: validateSetupHost, Hide: func() bool { return !turn() }},
 		ui.Field{Title: "TURN relay port", Value: &n.turnPort, Default: "3478", Validate: validateSetupPort, Hide: func() bool { return !turn() }},
 		ui.Field{Title: "TURN username", Value: &n.turnUser, Optional: true, Hide: func() bool { return !turn() }},
@@ -409,7 +435,7 @@ func (in *installer) proxyOptions() []ui.Option {
 	return append(opts,
 		ui.Option{Label: "A web server on this machine", Value: settings.ProxyLocal, Hint: "nginx, Caddy, Apache or Traefik"},
 		ui.Option{Label: "A proxy on another machine", Value: settings.ProxyRemote, Hint: "a load balancer or a web server elsewhere"},
-		ui.Option{Label: "A tunnel", Value: settings.ProxyTunnel, Hint: "Cloudflare Tunnel, Tailscale Funnel or ngrok"},
+		ui.Option{Label: "A tunnel", Value: settings.ProxyTunnel, Hint: "Cloudflare Tunnel, Pangolin, Tailscale Funnel or ngrok"},
 	)
 }
 

@@ -476,8 +476,20 @@ export async function login(
 	};
 }
 
-function emailLoginRateLimits(emailAddress: string): Array<LoginIdentifierRateLimit> {
-	return [{identifier: `login:email:${emailAddress.toLowerCase()}`, maxAttempts: 5, windowMs: ms('15 minutes')}];
+// Echowire: per source, with an account-wide ceiling on failures. A single limit keyed on the address
+// alone let anyone who knew it lock its owner out. Past the ceiling a correct password still works
+// from a known network or with a verified captcha.
+function emailLoginLimits(
+	emailAddress: string,
+): Pick<LoginIdentifier, 'rateLimits' | 'sourceRateLimits' | 'failureRateLimit'> {
+	const address = emailAddress.toLowerCase();
+	return {
+		rateLimits: [],
+		sourceRateLimits: (sourceKey) => [
+			{identifier: `login:email:${address}:${sourceKey}`, maxAttempts: 5, windowMs: ms('15 minutes')},
+		],
+		failureRateLimit: {identifier: `login:email:${address}`, maxAttempts: 100, windowMs: ms('1 hour')},
+	};
 }
 
 async function resolveLoginIdentifier(ctx: ApiContext, data: LoginRequest): Promise<LoginIdentifier> {
@@ -508,9 +520,7 @@ async function resolveLoginIdentifier(ctx: ApiContext, data: LoginRequest): Prom
 		const emailAddress = data.email;
 		return {
 			field: 'email',
-			rateLimits: emailLoginRateLimits(emailAddress),
-			sourceRateLimits: () => [],
-			failureRateLimit: null,
+			...emailLoginLimits(emailAddress),
 			invalidCode: ValidationErrorCodes.INVALID_EMAIL_OR_PASSWORD,
 			lookup: () => users.findByEmail(emailAddress),
 		};
@@ -522,9 +532,7 @@ async function resolveLoginIdentifier(ctx: ApiContext, data: LoginRequest): Prom
 	const emailAddress = parsedEmail.data;
 	return {
 		field: 'login',
-		rateLimits: emailLoginRateLimits(emailAddress),
-		sourceRateLimits: () => [],
-		failureRateLimit: null,
+		...emailLoginLimits(emailAddress),
 		invalidCode: ValidationErrorCodes.INVALID_EMAIL_OR_PASSWORD,
 		lookup: () => users.findByEmail(emailAddress),
 	};

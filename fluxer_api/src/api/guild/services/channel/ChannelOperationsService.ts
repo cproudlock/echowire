@@ -19,7 +19,7 @@ import {
 	withThreadParentFields,
 	withThreadParentFieldsMany,
 } from '@app/api/channel/services/thread/ThreadParentSettings';
-import type {PermissionOverwrite} from '@app/api/database/types/ChannelTypes';
+import type {ChannelRow, PermissionOverwrite} from '@app/api/database/types/ChannelTypes';
 import {ensureActiveGuildTainted, type ThreadViewer, userViewerActive} from '@app/api/experiment/ChannelThreadsGate';
 import type {GuildAuditLogService} from '@app/api/guild/GuildAuditLogService';
 import type {GuildRepository} from '@app/api/guild/repositories/GuildRepository';
@@ -38,7 +38,7 @@ import type {LimitConfigService} from '@app/api/limits/LimitConfigService';
 import {resolveLimitSafe} from '@app/api/limits/LimitConfigUtils';
 import {createLimitMatchContext} from '@app/api/limits/LimitMatchContextBuilder';
 import type {RequestCache} from '@app/api/middleware/RequestCacheMiddleware';
-import type {Channel} from '@app/api/models/Channel';
+import {Channel} from '@app/api/models/Channel';
 import {ChannelPermissionOverwrite} from '@app/api/models/ChannelPermissionOverwrite';
 import {voiceLikeChannelBitrate, voiceLikeChannelConnectionLimit} from '@app/api/stage/StageChannelFields';
 import {assertGuildHasStageChannels} from '@app/api/stage/StageChannelsGate';
@@ -367,9 +367,16 @@ export class ChannelOperationsService {
 		}
 		try {
 			const hideThreadOnly = hidesThreadOnlyChannels(params.viewer);
-			const allChannels = await this.listPositionableChannels(guildId, hideThreadOnly);
-			const channelMap = new Map(allChannels.map((ch) => [ch.id, ch]));
+			const originalChannels = await this.channelRepository.channelData.listGuildChannels(guildId, 'enrolled');
+			const channelMap = new Map(positionableChannels(originalChannels, hideThreadOnly).map((ch) => [ch.id, ch]));
+			const seenChannelIds = new Set<ChannelID>();
 			for (const update of updates) {
+				if (seenChannelIds.has(update.channelId)) {
+					throw InputValidationError.fromCode('id', ValidationErrorCodes.INVALID_CHANNEL_ID, {
+						channelId: update.channelId.toString(),
+					});
+				}
+				seenChannelIds.add(update.channelId);
 				if (!channelMap.has(update.channelId)) {
 					throw InputValidationError.fromCode('id', ValidationErrorCodes.CHANNEL_NOT_FOUND);
 				}
@@ -382,30 +389,38 @@ export class ChannelOperationsService {
 					});
 				}
 			}
+			let channels = originalChannels;
+			const permissionSyncs: Array<{channelId: ChannelID; parentId: ChannelID}> = [];
 			for (const update of updates) {
-				await this.applySinglePositionUpdate({
+				const result = await this.applySinglePositionUpdate({
 					guildId,
-					userId,
 					update,
-					requestCache,
-					clientFeatures: params.clientFeatures,
-					viewer: params.viewer,
+					originalChannels,
+					channels,
 					hideThreadOnly,
 				});
+				channels = result.channels;
+				if (result.permissionSync) permissionSyncs.push(result.permissionSync);
 			}
+			const overwritesById = new Map<ChannelID, ChannelRow['permission_overwrites']>();
+			for (const sync of permissionSyncs) {
+				const overwrites = await this.resolveParentPermissionSync({
+					guildId,
+					userId,
+					...sync,
+					clientFeatures: params.clientFeatures,
+					viewer: params.viewer,
+				});
+				if (overwrites) overwritesById.set(sync.channelId, overwrites);
+			}
+			await this.writeChannelLayout({guildId, originalChannels, channels, overwritesById, requestCache});
 		} finally {
 			await this.cacheService.releaseLock(lockKey, lockToken);
 		}
 	}
 
-	private async listPositionableChannels(guildId: GuildID, hideThreadOnly: boolean): Promise<Array<Channel>> {
-		const channels = await this.channelRepository.channelData.listGuildChannels(guildId, 'enrolled');
-		return hideThreadOnly ? channels.filter((ch) => !ch.isThreadOnly()) : channels;
-	}
-
 	private async applySinglePositionUpdate(params: {
 		guildId: GuildID;
-		userId: UserID;
 		update: {
 			channelId: ChannelID;
 			position?: number;
@@ -413,13 +428,12 @@ export class ChannelOperationsService {
 			precedingSiblingId: ChannelID | null | undefined;
 			lockPermissions: boolean;
 		};
-		requestCache: RequestCache;
-		clientFeatures?: ReadonlySet<string>;
-		viewer?: ThreadViewer;
+		originalChannels: Array<Channel>;
+		channels: Array<Channel>;
 		hideThreadOnly: boolean;
-	}): Promise<void> {
-		const {guildId, update, requestCache} = params;
-		const allChannels = await this.listPositionableChannels(guildId, params.hideThreadOnly);
+	}): Promise<{channels: Array<Channel>; permissionSync: {channelId: ChannelID; parentId: ChannelID} | null}> {
+		const {guildId, update} = params;
+		const allChannels = positionableChannels(params.channels, params.hideThreadOnly);
 		const channelMap = new Map(allChannels.map((ch) => [ch.id, ch]));
 		const target = channelMap.get(update.channelId);
 		if (!target) {
@@ -459,39 +473,35 @@ export class ChannelOperationsService {
 			}
 			precedingSibling = insertIndex === 0 ? null : siblingsWithoutBlock[insertIndex - 1].id;
 		}
-		await this.executeChannelReorder({
+		const channels = await this.planChannelReorder({
 			guildId,
 			operation: {
 				channelId: target.id,
 				parentId: desiredParent,
 				precedingSiblingId: precedingSibling,
 			},
-			requestCache,
+			originalChannels: params.originalChannels,
+			channels: params.channels,
 		});
-		if (update.lockPermissions && desiredParent && desiredParent !== (target.parentId ?? null)) {
-			await this.syncPermissionsWithParent({
-				guildId,
-				userId: params.userId,
-				channelId: target.id,
-				parentId: desiredParent,
-				clientFeatures: params.clientFeatures,
-				viewer: params.viewer,
-			});
-		}
+		const permissionSync =
+			update.lockPermissions && desiredParent && desiredParent !== (target.parentId ?? null)
+				? {channelId: target.id, parentId: desiredParent}
+				: null;
+		return {channels, permissionSync};
 	}
 
-	private async syncPermissionsWithParent(params: {
+	private async resolveParentPermissionSync(params: {
 		guildId: GuildID;
 		userId: UserID;
 		channelId: ChannelID;
 		parentId: ChannelID;
 		clientFeatures?: ReadonlySet<string>;
 		viewer?: ThreadViewer;
-	}): Promise<void> {
+	}): Promise<ChannelRow['permission_overwrites'] | null> {
 		const parent = await this.channelRepository.channelData.findUnique(params.parentId);
-		if (!parent || parent.guildId !== params.guildId || parent.type !== ChannelTypes.GUILD_CATEGORY) return;
+		if (!parent || parent.guildId !== params.guildId || parent.type !== ChannelTypes.GUILD_CATEGORY) return null;
 		const child = await this.channelRepository.channelData.findUnique(params.channelId);
-		if (!child || child.guildId !== params.guildId) return;
+		if (!child || child.guildId !== params.guildId) return null;
 		const userPermissions = await this.gatewayService.getUserPermissions({
 			guildId: params.guildId,
 			userId: params.userId,
@@ -538,24 +548,21 @@ export class ChannelOperationsService {
 			);
 			if ((grantedBits & ~userPermissions) !== 0n) throw new MissingPermissionsError();
 		}
-		await this.channelRepository.channelData.upsert({
-			...child.toRow(),
-			permission_overwrites: new Map(
-				Array.from(incomingOverwrites.entries()).map(([targetId, overwrite]) => [
-					targetId,
-					overwrite.toPermissionOverwrite(),
-				]),
-			),
-		});
+		return new Map(
+			Array.from(incomingOverwrites.entries()).map(([targetId, overwrite]) => [
+				targetId,
+				overwrite.toPermissionOverwrite(),
+			]),
+		);
 	}
 
-	private async executeChannelReorder(params: {
+	private async planChannelReorder(params: {
 		guildId: GuildID;
 		operation: ChannelReorderOperation;
-		requestCache: RequestCache;
-	}): Promise<void> {
-		const {guildId, operation, requestCache} = params;
-		const allChannels = await this.channelRepository.channelData.listGuildChannels(guildId, 'enrolled');
+		originalChannels: Array<Channel>;
+		channels: Array<Channel>;
+	}): Promise<Array<Channel>> {
+		const {guildId, operation, channels: allChannels} = params;
 		const planResult = computeGuildChannelReorderPlan({channels: allChannels, operation});
 		if (!planResult.ok) {
 			this.throwReorderPlanError(planResult.code, operation);
@@ -577,27 +584,49 @@ export class ChannelOperationsService {
 				guildRepository: this.guildRepository,
 				limitConfigService: this.limitConfigService,
 				...{guildId, categoryId: desiredParentId},
+				pendingChange:
+					countChildren(allChannels, desiredParentId) - countChildren(params.originalChannels, desiredParentId),
 			});
 		}
 		validateChannelVoicePlacement(plan.finalChannels, plan.desiredParentById, parentIdsToValidate, operation.channelId);
 		if (plan.orderUnchanged) {
-			return;
+			return allChannels;
 		}
-		const updatePromises: Array<Promise<void>> = [];
-		for (let index = 0; index < plan.finalChannels.length; index++) {
-			const channel = plan.finalChannels[index];
-			const desiredPosition = index + 1;
-			const desiredParent = plan.desiredParentById.get(channel.id) ?? null;
-			const currentParent = channel.parentId ?? null;
-			if (channel.position !== desiredPosition || currentParent !== desiredParent) {
-				updatePromises.push(
-					this.channelRepository.channelData
-						.upsert({...channel.toRow(), position: desiredPosition, parent_id: desiredParent})
-						.then(() => {}),
-				);
-			}
-		}
-		await Promise.all(updatePromises);
+		return plan.finalChannels.map((channel, index) => {
+			const position = index + 1;
+			const parentId = plan.desiredParentById.get(channel.id) ?? null;
+			if (channel.position === position && (channel.parentId ?? null) === parentId) return channel;
+			return new Channel({...channel.toRow(), position, parent_id: parentId});
+		});
+	}
+
+	private async writeChannelLayout(params: {
+		guildId: GuildID;
+		originalChannels: Array<Channel>;
+		channels: Array<Channel>;
+		overwritesById: Map<ChannelID, ChannelRow['permission_overwrites']>;
+		requestCache: RequestCache;
+	}): Promise<void> {
+		const {guildId, overwritesById, requestCache} = params;
+		const originalById = new Map(params.originalChannels.map((ch) => [ch.id, ch]));
+		const changed = params.channels.filter((channel) => {
+			const original = originalById.get(channel.id)!;
+			return (
+				overwritesById.has(channel.id) ||
+				channel.position !== original.position ||
+				(channel.parentId ?? null) !== (original.parentId ?? null)
+			);
+		});
+		if (changed.length === 0) return;
+		await Promise.all(
+			changed.map((channel) => {
+				const overwrites = overwritesById.get(channel.id);
+				return this.channelRepository.channelData.upsert({
+					...channel.toRow(),
+					...(overwrites && {permission_overwrites: overwrites}),
+				});
+			}),
+		);
 		const updatedChannels = await this.channelRepository.channelData.listGuildChannels(guildId, 'enrolled');
 		await this.dispatchChannelUpdateBulk({guildId, channels: updatedChannels, requestCache});
 	}
@@ -706,6 +735,14 @@ export class ChannelOperationsService {
 			throw new MaxGuildChannelsError(maxChannels);
 		}
 	}
+}
+
+function positionableChannels(channels: Array<Channel>, hideThreadOnly: boolean): Array<Channel> {
+	return hideThreadOnly ? channels.filter((ch) => !ch.isThreadOnly()) : channels;
+}
+
+function countChildren(channels: Array<Channel>, categoryId: ChannelID): number {
+	return channels.filter((ch) => ch.parentId === categoryId).length;
 }
 
 function hidesThreadOnlyChannels(viewer: ThreadViewer | undefined): boolean {

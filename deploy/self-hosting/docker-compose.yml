@@ -56,7 +56,7 @@ x-fluxer-env: &fluxer-env
   FLUXER_INVITE_DOMAIN: ${FLUXER_INVITE_DOMAIN:-}
   FLUXER_GIFT_DOMAIN: ${FLUXER_GIFT_DOMAIN:-}
 
-  FLUXER_KV_URL: ${FLUXER_KV_URL:-redis://valkey:6379/0}
+  FLUXER_KV_URL: ${FLUXER_KV_URL:-redis://${FLUXER_VALKEY_PASSWORD:+:${FLUXER_VALKEY_PASSWORD}@}valkey:6379/0}
   FLUXER_KV_MODE: ${FLUXER_KV_MODE:-}
   FLUXER_NATS_URL: ${FLUXER_NATS_URL:-nats://nats:4222}
   FLUXER_NATS_JETSTREAM_URL: ${FLUXER_NATS_JETSTREAM_URL:-${FLUXER_NATS_URL:-nats://nats:4222}}
@@ -398,11 +398,15 @@ services:
           memory: ${FLUXER_VALKEY_MEMORY_LIMIT:-256mb}
     command: ["valkey-server", "--appendonly", "yes", "--appendfsync", "${FLUXER_VALKEY_APPENDFSYNC:-everysec}", "--dir", "/data",
               "--maxmemory", "${FLUXER_VALKEY_MAXMEMORY:-192mb}",
-              "--maxmemory-policy", "${FLUXER_VALKEY_MAXMEMORY_POLICY:-noeviction}"]
+              "--maxmemory-policy", "${FLUXER_VALKEY_MAXMEMORY_POLICY:-noeviction}",
+              "--requirepass", "${FLUXER_VALKEY_PASSWORD:-}"]
+    environment:
+      FLUXER_VALKEY_PASSWORD: ${FLUXER_VALKEY_PASSWORD:-}
     volumes:
       - valkey-data:/data
     healthcheck:
-      test: ["CMD", "valkey-cli", "ping"]
+      # valkey-cli exits 0 on an auth error, so check the reply.
+      test: ["CMD-SHELL", "[ -z \"$$FLUXER_VALKEY_PASSWORD\" ] || export REDISCLI_AUTH=\"$$FLUXER_VALKEY_PASSWORD\"; valkey-cli ping | grep -q PONG"]
       interval: ${FLUXER_HEALTHCHECK_INTERVAL:-10s}
       timeout: ${FLUXER_HEALTHCHECK_TIMEOUT:-5s}
       retries: ${FLUXER_HEALTHCHECK_RETRIES:-10}
@@ -414,7 +418,7 @@ services:
       resources:
         limits:
           memory: ${FLUXER_NATS_MEMORY_LIMIT:-256mb}
-    command: ["-js", "-sd", "/data", "-m", "8222"]
+    command: ["-js", "-sd", "/data", "-m", "8222", "--auth", "${FLUXER_NATS_AUTH_TOKEN:-}"]
     volumes:
       - nats-data:/data
     healthcheck:

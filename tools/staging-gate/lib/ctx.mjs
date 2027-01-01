@@ -111,7 +111,9 @@ export function createContext({base, stageDir, worktree}) {
 		},
 
 		flushCache() {
-			ctx.compose(['exec', '-T', 'valkey', 'valkey-cli', 'FLUSHALL']);
+			const flush =
+				'[ -z "$FLUXER_VALKEY_PASSWORD" ] || export REDISCLI_AUTH="$FLUXER_VALKEY_PASSWORD"; valkey-cli FLUSHALL';
+			ctx.compose(['exec', '-T', 'valkey', 'sh', '-c', flush]);
 		},
 
 		randomName(prefix) {

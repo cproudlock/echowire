@@ -404,6 +404,18 @@ function requireString(value: string | undefined, envName: string): void {
 	}
 }
 
+// Echowire: .env.example ships this value for every secret. It is public, so production refuses it.
+const PLACEHOLDER_VALUE = 'CHANGE_ME';
+
+function rejectPlaceholderSettings(env: NodeJS.ProcessEnv): void {
+	const names = Object.keys(env)
+		.filter((name) => name.startsWith('FLUXER_') && env[name]?.trim() === PLACEHOLDER_VALUE)
+		.sort();
+	if (names.length > 0) {
+		throw new Error(`These settings still hold the example placeholder: ${names.join(', ')}`);
+	}
+}
+
 const DEVELOPMENT_PROFILE_PSEUDONYM_SECRET = 'fluxer-dev-profile-pseudonym-secret';
 
 function applyProfilePseudonymSecret(config: MasterConfig): void {
@@ -1257,6 +1269,9 @@ function normalizePasskeys(config: MasterConfig, useDefaultOrigins: boolean): vo
 export async function loadConfig(): Promise<MasterConfig> {
 	if (cachedConfig) {
 		return cachedConfig;
+	}
+	if (readEnvValue(process.env, 'FLUXER_ENV') === 'production') {
+		rejectPlaceholderSettings(process.env);
 	}
 	const overrides = buildNamedFluxerEnvOverrides(process.env);
 	const merged = applySelfHostedEnvDefault(

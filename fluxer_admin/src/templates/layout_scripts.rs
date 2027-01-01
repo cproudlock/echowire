@@ -547,7 +547,7 @@ pub const HTMX_FLASH_SCRIPT: &str = r#"
 
 	function parseAdminToastHeader(xhr) {
 		if (!xhr || typeof xhr.getResponseHeader !== 'function') return null;
-		var raw = xhr.getResponseHeader('X-Echowire-Admin-Toast');
+		var raw = xhr.getResponseHeader('x-fluxer-admin-toast');
 		if (!raw) return null;
 		try {
 			var parsed = JSON.parse(raw);

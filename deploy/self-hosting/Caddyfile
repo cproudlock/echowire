@@ -20,6 +20,21 @@
 		respond "OK" 200
 	}
 
+	# Echowire: only a private source (the local tunnel) may name the client. A direct
+	# internet connection must not be able to set the client address header.
+	@directclient not remote_ip private_ranges
+	request_header @directclient -Cf-Connecting-Ip
+
+	# Echowire: internal, test and underscore routes are for the services themselves, which
+	# call each other directly. Same matcher as upstream's edge, with health checks left open.
+	@internal {
+		path_regexp (?i)^/+(api(/+(\.|v[0-9]+))*/+(_|internal(/|$)|test(/|$))|media/+_|gateway/+_)
+		not path_regexp (?i)/+_health$
+	}
+	handle @internal {
+		respond 404
+	}
+
 	handle_path /api/* {
 		reverse_proxy api:8080
 	}

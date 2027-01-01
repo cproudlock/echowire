@@ -50,11 +50,13 @@ export async function assertCategoryCapacity(params: {
 	limitConfigService: LimitConfigService;
 	guildId: GuildID;
 	categoryId: ChannelID;
+	pendingChange?: number;
 }): Promise<void> {
-	const count = await params.gatewayService.getCategoryChannelCount({
+	const storedCount = await params.gatewayService.getCategoryChannelCount({
 		guildId: params.guildId,
 		categoryId: params.categoryId,
 	});
+	const count = storedCount + (params.pendingChange ?? 0);
 	const guild = await params.guildRepository.findUnique(params.guildId);
 	const context = createLimitMatchContext({user: null, guildFeatures: guild?.features ?? null});
 	const maxChannels = Math.floor(

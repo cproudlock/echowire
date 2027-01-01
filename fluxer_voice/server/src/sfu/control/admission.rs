@@ -2,8 +2,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::net::IpAddr;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use fluxer_voice_protocol::quic::protocol::MEDIA_SERVER_SETUP_FAILED_CLOSE_CODE;
@@ -20,6 +20,7 @@ use super::media_connection::{MediaAdmissionOutcome, admit_connection};
 use super::plane::{ControlPlane, SocketBufferSizes};
 
 const QUIC_PENDING_CONNECTION_MAX: usize = 1024;
+const QUIC_PENDING_PER_SOURCE_MAX: u32 = 32;
 const QUIC_ADMISSION_IP_TRACKING_MAX: usize = 8192;
 const QUIC_ADMISSION_IP_EXPIRY_PURGE_MAX: usize = 256;
 const QUIC_ADMISSION_IP_STALE: Duration = Duration::from_secs(60);
@@ -81,6 +82,54 @@ struct IpHandshakeWindow {
     window: HandshakeWindow,
     expires_at: Instant,
     expiry_id: u64,
+}
+
+#[derive(Clone, Default)]
+struct PendingSources(Arc<Mutex<HashMap<IpAddr, u32>>>);
+
+struct PendingSource {
+    sources: PendingSources,
+    key: IpAddr,
+}
+
+/// Echowire: one IPv4 address, or one IPv6 /64. IPv4 mapped into IPv6 counts as IPv4.
+fn source_key(ip: IpAddr) -> IpAddr {
+    match ip.to_canonical() {
+        IpAddr::V4(v4) => IpAddr::V4(v4),
+        IpAddr::V6(v6) => IpAddr::V6((v6.to_bits() & (u128::MAX << 64)).into()),
+    }
+}
+
+impl PendingSources {
+    fn try_acquire(&self, ip: IpAddr) -> Option<PendingSource> {
+        let key = source_key(ip);
+        let mut held = self.0.lock().unwrap_or_else(|poison| poison.into_inner());
+        let count = held.get(&key).copied().unwrap_or(0);
+        if count >= QUIC_PENDING_PER_SOURCE_MAX {
+            return None;
+        }
+        held.insert(key, count + 1);
+        Some(PendingSource {
+            sources: self.clone(),
+            key,
+        })
+    }
+}
+
+impl Drop for PendingSource {
+    fn drop(&mut self) {
+        let mut held = self
+            .sources
+            .0
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        if let Some(count) = held.get_mut(&self.key) {
+            *count -= 1;
+            if *count == 0 {
+                held.remove(&self.key);
+            }
+        }
+    }
 }
 
 #[derive(Default)]
@@ -282,6 +331,7 @@ pub(crate) async fn run_accept_loop(
 ) {
     let admission = ControlAdmission::new(QUIC_PENDING_CONNECTION_MAX);
     let mut rate_gate = QuicAdmissionGate::new(crate::clock::now());
+    let sources = PendingSources::default();
     let mut tasks = TaskOwner::bounded(QUIC_PENDING_CONNECTION_MAX);
     loop {
         let incoming = tokio::select! {
@@ -296,7 +346,9 @@ pub(crate) async fn run_accept_loop(
         let Some(incoming) = incoming else {
             break;
         };
-        let Some(pending) = prepare_incoming(&plane, &admission, &mut rate_gate, incoming) else {
+        let Some(pending) =
+            prepare_incoming(&plane, &admission, &sources, &mut rate_gate, incoming)
+        else {
             continue;
         };
         let task_plane = Arc::clone(&plane);
@@ -311,11 +363,13 @@ pub(crate) async fn run_accept_loop(
 struct PendingQuicConnection {
     connecting: quinn::Connecting,
     permit: OwnedSemaphorePermit,
+    source: Option<PendingSource>,
 }
 
 fn prepare_incoming(
     plane: &ControlPlane,
     admission: &ControlAdmission,
+    sources: &PendingSources,
     rate_gate: &mut QuicAdmissionGate,
     incoming: quinn::Incoming,
 ) -> Option<PendingQuicConnection> {
@@ -358,13 +412,29 @@ fn prepare_incoming(
         .into_iter()
         .flatten()
         .any(|desk| desk.announced(incoming.remote_address().ip()));
+    // Announced peer nodes are exempt from the per-source share of the pool.
+    let source = if link {
+        None
+    } else {
+        let Some(source) = sources.try_acquire(incoming.remote_address().ip()) else {
+            add_atomic_counter(&metrics.admission_refused, 1);
+            let refusal = refusal_for_incoming(address_validated, may_retry);
+            refuse_incoming(incoming, refusal, metrics);
+            return None;
+        };
+        Some(source)
+    };
     let accepted = if link {
         incoming.accept_with(plane.link_server_config())
     } else {
         incoming.accept()
     };
     match accepted {
-        Ok(connecting) => Some(PendingQuicConnection { connecting, permit }),
+        Ok(connecting) => Some(PendingQuicConnection {
+            connecting,
+            permit,
+            source,
+        }),
         Err(err) => {
             add_atomic_counter(&metrics.handshake_failures, 1);
             tracing::debug!(?err, "quic connection refused before handshake");
@@ -374,8 +444,12 @@ fn prepare_incoming(
 }
 
 async fn run_pending_connection(plane: Arc<ControlPlane>, pending: PendingQuicConnection) {
-    let PendingQuicConnection { connecting, permit } = pending;
-    let permit_guard = permit;
+    let PendingQuicConnection {
+        connecting,
+        permit,
+        source,
+    } = pending;
+    let permit_guard = (permit, source);
     let metrics = plane.admission_metrics();
     let connection = match tokio::time::timeout(QUIC_HANDSHAKE_TIMEOUT, connecting).await {
         Ok(Ok(connection)) => connection,
@@ -419,5 +493,40 @@ fn retry_incoming(incoming: quinn::Incoming) -> bool {
             err.into_incoming().ignore();
             false
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ip(text: &str) -> IpAddr {
+        text.parse().expect("address")
+    }
+
+    #[test]
+    fn one_source_holds_a_bounded_share_of_the_pending_pool() {
+        let sources = PendingSources::default();
+        let held: Vec<_> = (0..QUIC_PENDING_PER_SOURCE_MAX)
+            .map(|host| {
+                sources
+                    .try_acquire(ip(&format!("2001:db8:1:2::{host:x}")))
+                    .expect("within the share")
+            })
+            .collect();
+        assert!(sources.try_acquire(ip("2001:db8:1:2:ffff::1")).is_none());
+        assert!(sources.try_acquire(ip("2001:db8:1:3::1")).is_some());
+        assert!(sources.try_acquire(ip("192.0.2.1")).is_some());
+        drop(held);
+        assert!(sources.try_acquire(ip("2001:db8:1:2::1")).is_some());
+    }
+
+    #[test]
+    fn mapped_ipv4_addresses_are_not_grouped_together() {
+        assert_eq!(source_key(ip("::ffff:192.0.2.1")), ip("192.0.2.1"));
+        assert_ne!(
+            source_key(ip("::ffff:192.0.2.1")),
+            source_key(ip("::ffff:192.0.2.2"))
+        );
     }
 }

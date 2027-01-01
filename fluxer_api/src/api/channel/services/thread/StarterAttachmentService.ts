@@ -4,20 +4,23 @@
 // docs/forums2-contract.md section 2.
 //
 // The owner of a forum post replies with media and then appends that media to the post's first
-// message, where it becomes the post thumbnail. Nothing is uploaded: the attachment is already
-// stored, and its CDN key is derived from the channel and the attachment id. A forum post's first
-// message lives in the post channel itself (id == channel id), as do its replies, so the same blob
-// serves both messages.
+// message, where it becomes the post thumbnail. Nothing is uploaded: the stored object is copied
+// under a new attachment id, so the reply and the first message each own their file and removing one
+// leaves the other intact. A forum post's first
+// message lives in the post channel itself (id == channel id), as do its replies.
 
 import {AttachmentDecayRepository} from '@app/api/attachment/AttachmentDecayRepository';
 import {
 	type AttachmentID,
 	type ChannelID,
 	channelIdToMessageId,
+	createAttachmentID,
 	type MessageID,
 	type UserID,
 } from '@app/api/BrandedTypes';
+import {Config} from '@app/api/Config';
 import {dispatchMessageUpdateBroadcast} from '@app/api/channel/services/message/MessageGatewayDispatch';
+import {makeAttachmentCdnKey} from '@app/api/channel/services/message/MessageHelpers';
 import {messageResponseAccessForGuild} from '@app/api/channel/services/message/MessageResponseDataService';
 import {MessageWriteLock} from '@app/api/channel/services/message/MessageWriteLock';
 import {assertThreadAllowed} from '@app/api/channel/services/thread/ThreadDenials';
@@ -45,6 +48,7 @@ import type {MessageResponse} from '@fluxer/schema/src/domains/message/MessageRe
 
 interface StarterAppend {
 	message: Message;
+	copyId: AttachmentID;
 	hadAttachments: boolean;
 }
 
@@ -89,7 +93,15 @@ export class StarterAttachmentService {
 				if (!starter) throw new UnknownMessageError();
 				const row = starter.toRow();
 				const existing = row.attachments ?? [];
-				if (existing.some((entry) => entry.attachment_id === params.attachmentId)) {
+				// A copy has its own id, so a repeat is recognised by what the file is.
+				const alreadyThere = existing.some(
+					(entry) =>
+						entry.attachment_id === params.attachmentId ||
+						(entry.filename === attachment.filename &&
+							entry.size === attachment.size &&
+							(entry.content_hash ?? null) === attachment.contentHash),
+				);
+				if (alreadyThere) {
 					throw InputValidationError.fromCode('attachment_id', ValidationErrorCodes.STARTER_ATTACHMENT_ALREADY_PRESENT);
 				}
 				const author = starter.authorId ? await this.ctx.userRepository.findUnique(starter.authorId) : null;
@@ -105,15 +117,22 @@ export class StarterAttachmentService {
 				if (existing.length >= maxAttachments) {
 					throw InputValidationError.fromCode('attachment_id', ValidationErrorCodes.STARTER_ATTACHMENT_LIMIT_REACHED);
 				}
+				const copyId = createAttachmentID(await this.ctx.snowflakeService.generate());
+				await this.ctx.storageService.copyObject({
+					sourceBucket: Config.s3.buckets.cdn,
+					sourceKey: makeAttachmentCdnKey(channel.id, attachment.id, attachment.filename),
+					destinationBucket: Config.s3.buckets.cdn,
+					destinationKey: makeAttachmentCdnKey(channel.id, copyId, attachment.filename),
+				});
 				const message = await messages.upsertMessage(
-					{...row, attachments: [...existing, attachment.toMessageAttachment()]},
+					{...row, attachments: [...existing, {...attachment.toMessageAttachment(), attachment_id: copyId}]},
 					row,
 				);
-				return {message, hadAttachments: existing.length > 0};
+				return {message, copyId, hadAttachments: existing.length > 0};
 			},
 		);
 
-		await this.repointDecay(params.attachmentId, starterId);
+		await this.copyDecay(params.attachmentId, append.copyId, starterId);
 		await dispatchMessageUpdateBroadcast({
 			gatewayService: this.ctx.gatewayService,
 			channel,
@@ -138,14 +157,14 @@ export class StarterAttachmentService {
 		return response;
 	}
 
-	// With attachment decay enabled the attachment has a decay record naming the reply that carried
-	// it. Re-point it at the first message so the blob's lifetime follows the post, not the reply.
-	// The expiry is untouched. Without a record (decay disabled) there is nothing to do.
-	private async repointDecay(attachmentId: AttachmentID, starterId: MessageID): Promise<void> {
-		const record = (await this.decay.fetchByIds([attachmentId])).get(attachmentId);
-		if (!record || record.message_id === starterId) return;
+	// With attachment decay enabled the copy needs its own record, naming the first message, with the
+	// same expiry as the original. Without a record (decay disabled) there is nothing to do.
+	private async copyDecay(sourceId: AttachmentID, copyId: AttachmentID, starterId: MessageID): Promise<void> {
+		const record = (await this.decay.fetchByIds([sourceId])).get(sourceId);
+		if (!record) return;
 		await this.decay.upsert({
 			...record,
+			attachment_id: copyId,
 			message_id: starterId,
 			expiry_bucket: getExpiryBucket(record.expires_at),
 		});

@@ -13,6 +13,7 @@ import {isGuildMemberTimedOut} from '@app/api/guild/GuildModel';
 import type {GuildRepository} from '@app/api/guild/repositories/GuildRepository';
 import type {IGatewayService} from '@app/api/infrastructure/IGatewayService';
 import type {ISnowflakeService} from '@app/api/infrastructure/ISnowflakeService';
+import type {IStorageService} from '@app/api/infrastructure/IStorageService';
 import type {KVThreadAutoArchiveQueueService} from '@app/api/infrastructure/KVThreadAutoArchiveQueueService';
 import type {UserCacheService} from '@app/api/infrastructure/UserCacheService';
 import type {RequestCache} from '@app/api/middleware/RequestCacheMiddleware';
@@ -32,6 +33,7 @@ export interface ThreadServiceDeps {
 	channelAuth: BaseChannelAuthService;
 	gatewayService: IGatewayService;
 	snowflakeService: ISnowflakeService;
+	storageService: IStorageService;
 	rateLimitService: IRateLimitService;
 	cacheService: ICacheService;
 	guildAuditLogService: GuildAuditLogService;
@@ -61,6 +63,7 @@ export class ThreadServiceContext {
 	readonly channelAuth: BaseChannelAuthService;
 	readonly gatewayService: IGatewayService;
 	readonly snowflakeService: ISnowflakeService;
+	readonly storageService: IStorageService;
 	readonly rateLimitService: IRateLimitService;
 	readonly cacheService: ICacheService;
 	readonly guildAuditLogService: GuildAuditLogService;
@@ -80,6 +83,7 @@ export class ThreadServiceContext {
 		this.channelAuth = deps.channelAuth;
 		this.gatewayService = deps.gatewayService;
 		this.snowflakeService = deps.snowflakeService;
+		this.storageService = deps.storageService;
 		this.rateLimitService = deps.rateLimitService;
 		this.cacheService = deps.cacheService;
 		this.guildAuditLogService = deps.guildAuditLogService;

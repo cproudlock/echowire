@@ -24191,8 +24191,12 @@
 					}
 				},
 				"summary": "Request data harvest",
-				"description": "Requests an export of all of the current user's data.",
-				"security": [{"sessionToken": []}]
+				"description": "Requests an export of all of the current user's data. Requires sudo mode.",
+				"security": [{"sessionToken": []}],
+				"requestBody": {
+					"required": false,
+					"content": {"application/json": {"schema": {"$ref": "#/components/schemas/SudoVerificationSchema"}}}
+				}
 			}
 		},
 		"/users/@me/harvest/filtered": {
@@ -24244,7 +24248,7 @@
 					}
 				},
 				"summary": "Request filtered data harvest",
-				"description": "Requests an export of the current user's data with message filters.",
+				"description": "Requests an export of the current user's data with message filters. Requires sudo mode.",
 				"security": [{"sessionToken": []}],
 				"requestBody": {
 					"required": false,
@@ -34789,7 +34793,36 @@
 							},
 							{"type": "null"}
 						]
-					}
+					},
+					"password": {
+						"description": "Account password for sudo verification",
+						"$ref": "#/components/schemas/PasswordType"
+					},
+					"mfa_method": {
+						"description": "MFA method to use for verification",
+						"x-enumNames": ["TOTP", "WebAuthn", "Email code"],
+						"x-enumDescriptions": [
+							"Time-based one-time password authentication via authenticator app",
+							"Security key or biometric authentication",
+							"A 6-digit code sent to the account email address"
+						],
+						"enum": ["totp", "webauthn", "email_code"],
+						"type": "string"
+					},
+					"mfa_code": {"description": "MFA verification code from an authenticator app", "type": "string"},
+					"email_code_ticket": {
+						"description": "Ticket from POST /users/@me/sudo/email-code, sent with mfa_method email_code",
+						"type": "string"
+					},
+					"email_code": {
+						"description": "The 6-digit code from the email, sent with mfa_method email_code",
+						"type": "string"
+					},
+					"webauthn_response": {
+						"description": "WebAuthn authentication response",
+						"$ref": "#/components/schemas/WebAuthnAuthenticationResponse"
+					},
+					"webauthn_challenge": {"description": "WebAuthn challenge string", "type": "string"}
 				}
 			},
 			"HarvestCreationResponseSchema": {

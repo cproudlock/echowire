@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Readable} from 'node:stream';
+import {requireSudoMode} from '@app/api/auth/services/SudoVerificationService';
 import {createChannelID, createGuildID, createMessageID} from '@app/api/BrandedTypes';
 import {viewerFromCtx} from '@app/api/experiment/ChannelThreadsGate';
 import {StorageObjectRangeNotSatisfiableError} from '@app/api/infrastructure/IStorageService';
 import {DefaultUserOnly, LoginRequired} from '@app/api/middleware/AuthMiddleware';
 import {RateLimitMiddleware} from '@app/api/middleware/RateLimitMiddleware';
 import {OpenAPI} from '@app/api/middleware/ResponseTypeMiddleware';
+import {SudoModeMiddleware} from '@app/api/middleware/SudoModeMiddleware';
 import {RateLimitConfigs} from '@app/api/RateLimitConfig';
 import type {HonoApp} from '@app/api/types/HonoEnv';
 import {Validator} from '@app/api/Validator';
+import {SudoVerificationSchema} from '@fluxer/schema/src/domains/auth/AuthSchemas';
 import {HarvestIdParam, MessageIdParam} from '@fluxer/schema/src/domains/common/CommonParamSchemas';
 import {MessageListResponse} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import {
@@ -188,6 +191,8 @@ export function UserContentController(app: HonoApp) {
 		RateLimitMiddleware(RateLimitConfigs.USER_DATA_HARVEST),
 		LoginRequired,
 		DefaultUserOnly,
+		SudoModeMiddleware,
+		Validator('json', SudoVerificationSchema),
 		OpenAPI({
 			operationId: 'request_data_harvest',
 			summary: 'Request data harvest',
@@ -195,9 +200,10 @@ export function UserContentController(app: HonoApp) {
 			statusCode: 200,
 			security: ['bearerToken', 'sessionToken'],
 			tags: ['Users'],
-			description: "Requests an export of all of the current user's data.",
+			description: "Requests an export of all of the current user's data. Requires sudo mode.",
 		}),
 		async (ctx) => {
+			await requireSudoMode(ctx, ctx.get('user'), ctx.req.valid('json'), {issueSudoToken: false});
 			const result = await ctx.get('userContentRequestService').requestHarvest({userId: ctx.get('user').id});
 			return ctx.json(result, 200);
 		},
@@ -207,6 +213,7 @@ export function UserContentController(app: HonoApp) {
 		RateLimitMiddleware(RateLimitConfigs.USER_DATA_HARVEST),
 		LoginRequired,
 		DefaultUserOnly,
+		SudoModeMiddleware,
 		Validator('json', HarvestSelfDataRequest),
 		OpenAPI({
 			operationId: 'request_filtered_data_harvest',
@@ -215,10 +222,29 @@ export function UserContentController(app: HonoApp) {
 			statusCode: 200,
 			security: ['bearerToken', 'sessionToken'],
 			tags: ['Users'],
-			description: "Requests an export of the current user's data with message filters.",
+			description: "Requests an export of the current user's data with message filters. Requires sudo mode.",
 		}),
 		async (ctx) => {
-			const filter = ctx.req.valid('json');
+			const {
+				password,
+				mfa_method,
+				mfa_code,
+				webauthn_response,
+				webauthn_challenge,
+				email_code,
+				email_code_ticket,
+				...filter
+			} = ctx.req.valid('json');
+			const proof = {
+				password,
+				mfa_method,
+				mfa_code,
+				webauthn_response,
+				webauthn_challenge,
+				email_code,
+				email_code_ticket,
+			};
+			await requireSudoMode(ctx, ctx.get('user'), proof, {issueSudoToken: false});
 			const result = await ctx
 				.get('userContentRequestService')
 				.requestFilteredHarvest({userId: ctx.get('user').id, filter});

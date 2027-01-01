@@ -31,7 +31,11 @@ describe('Harvest request when the job cannot be queued', () => {
 
 	test('leaves a terminal failed harvest instead of one that stays pending', async () => {
 		const account = await createTestAccount(harness);
-		await createBuilder(harness, account.token).post('/users/@me/harvest').expect(500).execute();
+		await createBuilder(harness, account.token)
+			.post('/users/@me/harvest')
+			.body({password: account.password})
+			.expect(500)
+			.execute();
 
 		const latest = await createBuilder<HarvestStatusResponse | null>(harness, account.token)
 			.get('/users/@me/harvest/latest')

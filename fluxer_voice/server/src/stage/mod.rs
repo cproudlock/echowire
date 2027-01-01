@@ -236,6 +236,7 @@ impl StageRoom {
 
     fn sequence(&mut self, room: &str, origin: &str, change: SpeakerChange) -> Vec<RosterEffect> {
         let conn = change.conn().to_owned();
+        let removal = matches!(change, SpeakerChange::Remove { .. });
         if matches!(change, SpeakerChange::Remove { .. })
             && let Some(late) = self.late.as_mut()
             && !late.depart(&conn)
@@ -245,6 +246,14 @@ impl StageRoom {
         match self.roster.sequence_from(origin, change) {
             Sequenced::Applied(delta, effects) => {
                 self.to_children(None, &StageMessage::Roster(delta));
+                // Echowire: a departed speaker sends no silence edge, so free its slot here.
+                if removal
+                    && let Some(RoomMessage::ForwardSet(set)) =
+                        self.home.depart(&conn, Instant::now())
+                {
+                    let root_epoch = self.tree.epochs().root;
+                    self.to_children(None, &StageMessage::ForwardSet { root_epoch, set });
+                }
                 self.dirty = true;
                 effects
             }
@@ -1858,6 +1867,8 @@ impl StageDesk {
         entry.tree.depose();
         entry.roster.drop_authority();
         entry.takeover = None;
+        // Echowire: a late handover only applies to a root; later messages must not act on it.
+        entry.late = None;
         tracing::warn!(
             event = "voice_stage_root_deposed",
             room = name,
@@ -2843,5 +2854,87 @@ async fn stream_loop(desk: Weak<StageDesk>, link: Arc<LinkConnection>) {
                 at: Instant::now(),
             });
         });
+    }
+}
+
+#[cfg(test)]
+mod departure_tests {
+    use super::*;
+    use crate::control::stage::RoomsStageHost;
+    use fluxer_voice_protocol::link::snapshot::{CodecState, MediaAssignment, PeerGrants};
+
+    const ROOM: &str = "guild_1_channel_2";
+
+    fn room(root_epoch: u64) -> (Arc<StageDesk>, StageRoom) {
+        let desk = StageDesk::new("node-a", Weak::<RoomsStageHost>::new());
+        let body = StageAttach {
+            room: ROOM.to_owned(),
+            tree_epoch: 1,
+            root_epoch,
+            role: StageNodeRole::Root,
+            parent: None,
+            child: None,
+        };
+        let entry = desk.new_room(ROOM, &body, 2);
+        (desk, entry)
+    }
+
+    fn speaker(conn: &str) -> StageSpeaker {
+        StageSpeaker {
+            user_id: "1".to_owned(),
+            conn: conn.to_owned(),
+            node: "node-a".to_owned(),
+            grants: PeerGrants {
+                speak: true,
+                stream: false,
+                subscribe: true,
+                video: false,
+                priority_speaker: false,
+                server_mute: false,
+                server_deaf: false,
+            },
+            assignment: MediaAssignment {
+                audio_ssrc: 10,
+                screen_audio_ssrc: 11,
+                video: Vec::new(),
+            },
+            published: Vec::new(),
+            codecs: CodecState {
+                audio: "opus".to_owned(),
+                video: None,
+                screen_video: None,
+                backup_video: None,
+                backup_video_quality: None,
+            },
+        }
+    }
+
+    #[test]
+    fn a_speaker_who_leaves_while_speaking_frees_the_slot() {
+        let (_desk, mut entry) = room(1);
+        entry.sequence(ROOM, "node-a", SpeakerChange::Add(Box::new(speaker("c1"))));
+        let edge = SpeakingEdge {
+            flags: 1,
+            class: QosClass::STANDARD.get(),
+            at: Instant::now(),
+        };
+        entry.home.edge("c1", edge, edge.at);
+        assert_eq!(entry.forward_set().speakers, vec!["c1".to_owned()]);
+        let remove = SpeakerChange::Remove {
+            conn: "c1".to_owned(),
+            reason: PeerLeftReason::MediaLost,
+        };
+        entry.sequence(ROOM, "node-a", remove);
+        assert!(entry.forward_set().speakers.is_empty());
+    }
+
+    #[test]
+    fn a_deposed_root_drops_its_late_handover() {
+        let (_desk, entry) = room(2);
+        assert!(entry.late.is_some());
+        let mut state = DeskState::default();
+        state.rooms.insert(ROOM.to_owned(), entry);
+        StageDesk::depose(&mut state, ROOM, None);
+        assert!(state.rooms[ROOM].late.is_none());
     }
 }

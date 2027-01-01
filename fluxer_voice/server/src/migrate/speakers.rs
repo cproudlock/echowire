@@ -147,6 +147,12 @@ impl HomeSpeakers {
         self.waiting.remove(conn);
     }
 
+    // Echowire: leave and publish the resulting forward set.
+    pub fn depart(&mut self, conn: &str, now: Instant) -> Option<RoomMessage> {
+        self.leave(conn);
+        self.publish(now)
+    }
+
     fn rank(waiter: &Waiter, now: Instant) -> (i64, Reverse<Instant>, Reverse<u64>) {
         let waited = now.saturating_duration_since(waiter.since);
         let steps =

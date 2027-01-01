@@ -24,7 +24,7 @@ async function withStreamingHarvestDownloads(callback: () => Promise<void>): Pro
 
 async function completedHarvest(harness: ApiTestHarness) {
 	const account = await createTestAccount(harness);
-	const {harvest_id} = await requestHarvest(harness, account.token);
+	const {harvest_id} = await requestHarvest(harness, account.token, account.password);
 	await markHarvestCompleted(account.userId, harvest_id, new Date(Date.now() + 6 * MS_PER_DAY));
 	const storageKey = `test/${harvest_id}.zip`;
 	await harness.storageService.uploadObject({

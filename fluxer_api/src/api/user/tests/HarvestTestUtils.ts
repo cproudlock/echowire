@@ -11,8 +11,12 @@ interface HarvestRequestResponse {
 	harvest_id: string;
 }
 
-export async function requestHarvest(harness: ApiTestHarness, token: string): Promise<HarvestRequestResponse> {
-	return createBuilder<HarvestRequestResponse>(harness, token).post('/users/@me/harvest').execute();
+export async function requestHarvest(
+	harness: ApiTestHarness,
+	token: string,
+	password: string,
+): Promise<HarvestRequestResponse> {
+	return createBuilder<HarvestRequestResponse>(harness, token).post('/users/@me/harvest').body({password}).execute();
 }
 
 export async function fetchHarvestDownload(

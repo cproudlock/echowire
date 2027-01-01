@@ -843,6 +843,9 @@ export const HarvestSelfDataRequest = BulkDeleteSelfMessagesFilter.clone();
 
 export type HarvestSelfDataRequest = z.infer<typeof HarvestSelfDataRequest>;
 
+// Echowire: a data export asks who is asking.
+export const HarvestSelfDataSudoRequest = HarvestSelfDataRequest.safeExtend(SudoVerificationSchema.shape);
+
 export const VoiceActivitySharingUpdateRequest = z
 	.object({
 		share_voice_activity: z

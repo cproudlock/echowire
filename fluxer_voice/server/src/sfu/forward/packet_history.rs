@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use bytes::Bytes;
 use fluxer_voice_protocol::rtp::{retransmit_history, retransmit_history_packets};
 
 use super::{EgressPayload, IngestMeta, MediaCodec, SessionKey};
@@ -64,6 +65,9 @@ impl HistoryPacket {
         codec: Option<MediaCodec>,
         stored_at: Instant,
     ) -> Self {
+        // Echowire: stored packets own a copy: a slice would keep the whole receive
+        // buffer it came from alive for as long as the slot is occupied.
+        let payload = EgressPayload::from_bytes(Bytes::copy_from_slice(payload.as_slice()));
         Self {
             meta: meta.clone(),
             payload,
@@ -272,5 +276,35 @@ impl PacketHistory {
             .iter()
             .find(|ring| ring.ssrc == ssrc)?
             .find(sequence, now, self.age)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_stored_payload_does_not_share_the_source_buffer() {
+        let buffer = Bytes::from(vec![7u8; 4096]);
+        let payload = EgressPayload::from_bytes(buffer.slice(100..200));
+        let meta = IngestMeta {
+            payload_type: 96,
+            sequence: 1,
+            timestamp: 1,
+            ssrc: 1,
+            marker: false,
+            csrcs: Default::default(),
+            header_extension: None,
+            keyframe: false,
+            keyframe_start: false,
+        };
+        let stored = HistoryPacket::new(&meta, payload, None, None, Instant::now());
+        assert_eq!(stored.payload.as_slice(), &buffer[100..200]);
+        assert!(
+            !buffer
+                .as_ptr_range()
+                .contains(&stored.payload.as_slice().as_ptr())
+        );
+        assert!(buffer.is_unique());
     }
 }

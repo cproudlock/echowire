@@ -496,6 +496,12 @@ pub mod safe {
         }
     }
 
+    pub fn hpke_public_key_valid(version: u16, public_key: &[u8]) -> bool {
+        unsafe {
+            ffi::daveExtHpkePublicKeyValid(version, public_key.as_ptr(), public_key.len()) == 1
+        }
+    }
+
     pub fn key_package_leaf_keys(key_package: &[u8]) -> Option<LeafKeys> {
         if key_package.is_empty() || key_package.len() > DAVE_MLS_INPUT_BYTES_MAX {
             return None;
@@ -1732,5 +1738,26 @@ pub mod safe {
         }
         unsafe { ffi::daveFree(data as *mut c_void) };
         Some(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::safe::*;
+
+    #[test]
+    fn only_well_formed_hpke_public_keys_are_accepted() {
+        let version = max_supported_protocol_version();
+        let mut session = Session::new().expect("session");
+        assert!(session.init(version, 1, "1234"));
+        let package = session.marshalled_key_package().expect("key package");
+        let key = key_package_leaf_keys(&package)
+            .expect("leaf keys")
+            .encryption_key;
+        assert!(hpke_public_key_valid(version, &key));
+        assert!(!hpke_public_key_valid(version, &[]));
+        assert!(!hpke_public_key_valid(version, &[1]));
+        assert!(!hpke_public_key_valid(version, &key[..key.len() - 1]));
+        assert!(!hpke_public_key_valid(version, &vec![0; key.len()]));
     }
 }

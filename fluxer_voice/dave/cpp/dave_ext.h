@@ -234,6 +234,9 @@ int daveExtKeyPackageLeafKeys(const uint8_t* keyPackage,
 
 int daveExtCipherSuiteSupported(uint16_t cipherSuite);
 
+/* 1 if the bytes are a usable HPKE public key for the protocol version's suite. */
+int daveExtHpkePublicKeyValid(uint16_t version, const uint8_t* publicKey, size_t publicKeyLength);
+
 #ifdef __cplusplus
 }
 #endif

@@ -508,6 +508,24 @@ pub async fn serve(
     serve_on(config, state, trigger, public, admin).await
 }
 
+const LISTENER_CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
+
+// Echowire: a request that never finishes must not keep a drained node from exiting.
+async fn close_listeners(
+    listening: impl Future<Output = std::io::Result<()>>,
+    limit: Duration,
+) -> std::io::Result<()> {
+    tokio::time::timeout(limit, listening)
+        .await
+        .unwrap_or_else(|_| {
+            tracing::warn!(
+                event = "voice_listener_close_timeout",
+                "open requests abandoned at shutdown"
+            );
+            Ok(())
+        })
+}
+
 pub async fn serve_on(
     config: &Config,
     state: Arc<NodeState>,
@@ -720,7 +738,7 @@ pub async fn serve_on(
         end = drain.run() => {
             tracing::info!(event = "voice_drain_finished", end = ?end, "fluxer-voice drained");
             stopping.cancel();
-            listening.await
+            close_listeners(&mut listening, LISTENER_CLOSE_TIMEOUT).await
         }
     };
     state.set_ready(false);
@@ -770,4 +788,22 @@ pub async fn rooms_retired(registry: &Registry, within: Duration) -> bool {
         }
     };
     tokio::time::timeout(within, retired).await.is_ok()
+}
+
+#[cfg(test)]
+mod close_listeners_tests {
+    use super::*;
+
+    #[test]
+    fn an_unfinished_request_does_not_hold_shutdown_open() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .expect("runtime");
+        let closed = runtime.block_on(close_listeners(
+            std::future::pending(),
+            Duration::from_millis(10),
+        ));
+        assert!(closed.is_ok());
+    }
 }

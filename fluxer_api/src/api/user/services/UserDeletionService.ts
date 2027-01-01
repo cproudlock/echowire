@@ -22,6 +22,7 @@ import type {GuildRepository} from '@app/api/guild/repositories/GuildRepository'
 import type {ManagedBotRoleCleanup} from '@app/api/guild/services/GuildRoleService';
 import {GuildMemberSearchIndexService} from '@app/api/guild/services/member/GuildMemberSearchIndexService';
 import {guildVisitRepository} from '@app/api/guild/visits/GuildVisitorAccess';
+import {stripAnimationPrefix} from '@app/api/infrastructure/AssetEntitlementUtils';
 import type {IPurgeQueue} from '@app/api/infrastructure/CachePurgeQueue';
 import {emitProductEvent} from '@app/api/infrastructure/events/ProductEvents';
 import type {IGatewayService} from '@app/api/infrastructure/IGatewayService';
@@ -277,7 +278,7 @@ export async function processUserDeletion(
 			} else {
 				if (member.avatarHash) {
 					try {
-						const key = `guilds/${guildId}/users/${userId}/avatars/${member.avatarHash}`;
+						const key = `guilds/${guildId}/users/${userId}/avatars/${stripAnimationPrefix(member.avatarHash)}`; // Echowire: objects are stored without the a_ prefix
 						await storageService.deleteObject(Config.s3.buckets.cdn, key);
 						await purgeQueue.addUrls([`${Config.endpoints.media}/${key}`]);
 					} catch (error) {
@@ -289,7 +290,7 @@ export async function processUserDeletion(
 				}
 				if (member.bannerHash) {
 					try {
-						const key = `guilds/${guildId}/users/${userId}/banners/${member.bannerHash}`;
+						const key = `guilds/${guildId}/users/${userId}/banners/${stripAnimationPrefix(member.bannerHash)}`;
 						await storageService.deleteObject(Config.s3.buckets.cdn, key);
 						await purgeQueue.addUrls([`${Config.endpoints.media}/${key}`]);
 					} catch (error) {
@@ -471,7 +472,7 @@ export async function processUserDeletion(
 	Logger.debug({userId}, 'Deleting S3 objects');
 	if (user.avatarHash) {
 		try {
-			await storageService.deleteAvatar({prefix: 'avatars', key: `${userId}/${user.avatarHash}`});
+			await storageService.deleteAvatar({prefix: 'avatars', key: `${userId}/${stripAnimationPrefix(user.avatarHash)}`});
 			await purgeQueue.addUrls([`${Config.endpoints.media}/avatars/${userId}/${user.avatarHash}`]);
 			Logger.debug({userId, avatarHash: user.avatarHash}, 'Deleted avatar');
 		} catch (error) {
@@ -480,7 +481,7 @@ export async function processUserDeletion(
 	}
 	if (user.bannerHash) {
 		try {
-			await storageService.deleteAvatar({prefix: 'banners', key: `${userId}/${user.bannerHash}`});
+			await storageService.deleteAvatar({prefix: 'banners', key: `${userId}/${stripAnimationPrefix(user.bannerHash)}`});
 			await purgeQueue.addUrls([`${Config.endpoints.media}/banners/${userId}/${user.bannerHash}`]);
 			Logger.debug({userId, bannerHash: user.bannerHash}, 'Deleted banner');
 		} catch (error) {

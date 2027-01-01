@@ -5,6 +5,7 @@
 
 import {AttachmentDecayService} from '@app/api/attachment/AttachmentDecayService';
 import {createTestAccount, type TestAccount} from '@app/api/auth/tests/AuthTestUtils';
+import {Config} from '@app/api/Config';
 import {createMultipartFormData, loadFixture} from '@app/api/channel/tests/AttachmentTestUtils';
 import {acceptInvite, createChannel, createChannelInvite, createGuild} from '@app/api/channel/tests/ChannelTestUtils';
 import {THREADS_FEATURE, THREADS_FEATURE_HEADER, threadsRequest} from '@app/api/channel/tests/ThreadTestUtils';
@@ -201,11 +202,12 @@ describe('add to post', () => {
 			expect(updated.id).toBe(world.post.id);
 			expect(updated.channel_id).toBe(world.post.id);
 			expect(updated.content).toBe('first');
-			expect(updated.attachments?.map((attachment) => attachment.id)).toEqual([attachmentId]);
+			const copyId = updated.attachments![0]!.id;
+			expect(copyId).not.toBe(attachmentId);
 			expect(updated.attachments?.[0]?.filename).toBe('one.png');
 
 			const stored = await firstMessage(world.poster.token, world.forumId, world.post.id);
-			expect(stored?.attachments?.map((attachment) => attachment.id)).toEqual([attachmentId]);
+			expect(stored?.attachments?.map((attachment) => attachment.id)).toEqual([copyId]);
 			const replyAfter = await threadsRequest<MessageResponse>(harness, world.poster.token)
 				.get(`/channels/${world.post.id}/messages/${media.id}`)
 				.execute();
@@ -230,22 +232,44 @@ describe('add to post', () => {
 			expect(presenceDispatches).toBe(0);
 		});
 
-		it('re-points the attachment decay record at the first message', async () => {
+		it('gives the copy its own decay record and leaves the original one alone', async () => {
 			const world = await setup();
 			const media = await reply(world.poster.token, world.post.id, ['one.png']);
 			const attachmentId = media.attachments![0]!.id;
 			// Reading a message also renews the decay record of its attachments and names the message
-			// being read as the owner. Switch that off so only the route's own re-pointing is measured.
+			// being read as the owner. Switch that off so only the route's own writes are measured.
 			vi.spyOn(AttachmentDecayService.prototype, 'extendForAttachments').mockResolvedValue();
-			const lookup = () =>
-				createBuilderWithoutAuth<DecayLookup>(harness).get(`/test/attachment-decay/${attachmentId}`).execute();
-			const before = await lookup();
-			expect(before.row?.message_id).toBe(media.id);
+			const lookup = (id: string) =>
+				createBuilderWithoutAuth<DecayLookup>(harness).get(`/test/attachment-decay/${id}`).execute();
 
-			await add(world.poster.token, world.post.id, media.id, attachmentId).execute();
-			const after = await lookup();
-			expect(after.row?.message_id).toBe(world.post.id);
-			expect(after.row?.channel_id).toBe(world.post.id);
+			const updated = await add(world.poster.token, world.post.id, media.id, attachmentId).execute();
+			const copy = await lookup(updated.attachments![0]!.id);
+			expect(copy.row?.message_id).toBe(world.post.id);
+			expect(copy.row?.channel_id).toBe(world.post.id);
+			expect((await lookup(attachmentId)).row?.message_id).toBe(media.id);
+		});
+
+		it('stores a separate file, so deleting the reply leaves the first message intact', async () => {
+			const world = await setup();
+			const media = await reply(world.poster.token, world.post.id, ['one.png']);
+			const original = media.attachments![0]!.id;
+			const updated = await add(world.poster.token, world.post.id, media.id, original).execute();
+			const key = (id: string) => `attachments/${world.post.id}/${id}/one.png`;
+			const stored = async () =>
+				(
+					await harness.storageService.listObjects({
+						bucket: Config.s3.buckets.cdn,
+						prefix: `attachments/${world.post.id}/`,
+					})
+				).map((object) => object.key);
+			expect(await stored()).toEqual(expect.arrayContaining([key(original), key(updated.attachments![0]!.id)]));
+
+			await threadsRequest(harness, world.poster.token)
+				.delete(`/channels/${world.post.id}/messages/${media.id}`)
+				.expect(204)
+				.execute();
+			expect(await stored()).toContain(key(updated.attachments![0]!.id));
+			expect(await stored()).not.toContain(key(original));
 		});
 
 		it('lets a moderator add to a post they do not own', async () => {

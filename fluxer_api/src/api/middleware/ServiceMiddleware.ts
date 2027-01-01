@@ -718,6 +718,7 @@ class RequestServices implements RequestScopedServices {
 			channelAuth: this.channelService.channelData.auth,
 			gatewayService: this.gatewayService,
 			snowflakeService: getSnowflakeService(),
+			storageService: getStorageService(),
 			rateLimitService: getRateLimitService(),
 			cacheService: getCacheService(),
 			guildAuditLogService: getGuildAuditLogService(),

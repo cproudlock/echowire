@@ -53,10 +53,11 @@ Rules:
 - The source message must be in this post, and must carry that attachment, else 404.
 - The starter message must not already carry the attachment, else 400.
 - The starter message's attachment count must stay within `max_attachments_per_message`, else 400.
-- Nothing is uploaded: the attachment is already stored, and its CDN key is derived from the
-  channel and the attachment id, so the same blob serves both messages.
-- The attachment's decay record, when attachment decay is enabled on the instance, is re-pointed
-  at the starter message so its lifetime follows the post rather than the reply.
+- Nothing is uploaded: the stored object is copied under a new attachment id, so each message owns
+  its file and removing one leaves the other intact. The returned attachment has the new id.
+- A file is already carried when the starter holds the same filename, size and content hash, else 400.
+- When attachment decay is enabled on the instance, the copy gets its own decay record, naming the
+  starter message, with the same expiry as the original.
 
 Events:
 

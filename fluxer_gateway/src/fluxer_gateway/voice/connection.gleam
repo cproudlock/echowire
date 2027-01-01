@@ -1677,7 +1677,7 @@ pub fn activate_pending(step: Step, ctx: Ctx, pending: Pending) -> Step {
   |> guild_state.broadcast(activated, entry.channel(activated))
 }
 
-fn enforce_member_voice(step: Step, ctx: Ctx, value: Entry) -> Nil {
+pub fn enforce_member_voice(step: Step, ctx: Ctx, value: Entry) -> Nil {
   case entry.channel(value), entry.is_p2p(value) {
     Some(channel), False ->
       permissions.push_member_voice(
@@ -2144,9 +2144,7 @@ fn drop_old(step: Step, ctx: Ctx, old: Entry, target: ChannelId) -> Step {
 }
 
 fn evict_left_room(state: State, current: Entry, target: ChannelId) -> Nil {
-  case
-    entry.is_fluxer_voice(current) && entry.channel(current) != Some(target)
-  {
+  case entry.channel(current) != Some(target) {
     True ->
       guild_state.spawn_force_disconnect_bound(
         state.guild,

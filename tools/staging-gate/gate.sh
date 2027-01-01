@@ -52,6 +52,13 @@ fi
 run_selftest || die "self-test failed: this gate cannot prove it detects failures, so it will not run"
 
 acquire_stage_lock || die "another gate is running"
+
+# The compose file pins one project name, so `down -v` here would delete a live stack's
+# volumes too. Refuse on a host that has one.
+[ ! -e /root/selfhost ] || die "/root/selfhost exists: this looks like the production host"
+foreign="$(docker ps -a --filter label=com.docker.compose.project=fluxer \
+	--format '{{.Label "com.docker.compose.project.working_dir"}}' | grep -vxF "$STAGE_DIR" | sort -u)"
+[ -z "$foreign" ] || die "a 'fluxer' stack that is not the staging one exists here: $foreign"
 check_key_headroom || die "not enough kernel keys to start the stack"
 
 OUT="$RESULTS_ROOT/${TAG}-$(date -u +%Y%m%dT%H%M%SZ)"

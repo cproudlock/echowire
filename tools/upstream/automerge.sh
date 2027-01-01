@@ -30,6 +30,10 @@ CUR=$(git rev-parse --abbrev-ref HEAD)
 [ "$CUR" = "$BASE" ] || { say "ABORT: on '$CUR', expected '$BASE'"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { say "ABORT: working tree is dirty"; exit 1; }
 git rev-parse --verify -q MERGE_HEAD >/dev/null && { say "ABORT: a merge is already in progress"; exit 1; }
+# A merge that failed the gate stays committed locally; never build on it and push it.
+git fetch -q origin "$BASE" || { say "ABORT: cannot fetch origin"; exit 1; }
+UNPUSHED=$(git rev-list --count "origin/$BASE..$BASE")
+[ "$UNPUSHED" -eq 0 ] || { say "ABORT: $BASE has $UNPUSHED commits not on origin; push or reset them first"; exit 1; }
 [ -z "$(git stash list)" ] || say "WARNING: stash is not empty; never stash mid-merge"
 
 BEHIND=$(git rev-list --count "$BASE..$UPSTREAM")

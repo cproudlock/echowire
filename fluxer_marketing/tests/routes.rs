@@ -987,18 +987,11 @@ async fn donation_page_renders_business_tab_and_swish_proxy_rejects_bad_amount()
     assert!(html.contains("id=\"donation-amount-fieldset-business\""));
     assert!(html.contains("hx-get=\"/_donations/amounts?audience=business&amp;currency=eur\""));
     assert!(html.contains("hx-target=\"#donation-amount-fieldset-business\""));
-    assert!(html.contains("hx-get=\"/_swish/payment\""));
-    assert!(html.contains("hx-target=\"#swish-payment-fragment\""));
-    assert!(html.contains("hx-swap=\"outerHTML\""));
     assert!(html.contains("/_donations/request-link"));
     assert!(html.contains("hx-post=\"/_donations/request-link\""));
     assert!(html.contains("hx-target=\"#manage-message\""));
-    assert!(html.contains("/_swish/qr"));
-    assert!(!html.contains("name=\"swish\" value=\"1\""));
-    assert!(html.contains("id=\"swish-donate-link\""));
-    assert!(html.contains("href=\"#swish-modal-backdrop\""));
-    assert!(html.contains("href=\"#_\""));
-    assert!(html.contains("swish-grad-1"));
+    // Echowire does not offer Swish: the payee in swish.rs is not ours.
+    assert!(!html.to_ascii_lowercase().contains("swish"));
 
     let response = app
         .clone()
@@ -1302,37 +1295,9 @@ async fn rendered_pages_keep_no_js_and_accessibility_contracts() {
     assert!(donation_error.contains("aria-live=\"polite\""));
     assert!(donation_error.contains("aria-current=\"page\""));
 
-    let swish_modal = render_path(app.clone(), "/donate?swish=1&swish_amount=75").await;
-    assert!(!swish_modal.contains("pwa-modal-backdrop-open"));
-    assert!(swish_modal.contains("href=\"#swish-modal-backdrop\""));
-    assert!(swish_modal.contains("href=\"#_\""));
-    assert!(swish_modal.contains("M208.49,191.51"));
-    assert!(swish_modal.contains("id=\"swish-grad-1-donate-link\""));
-    assert!(swish_modal.contains("/_swish/qr?amount=75"));
-
-    let mobile_swish_modal = app
-        .oneshot(
-            Request::builder()
-                .uri("/donate?swish_amount=75")
-                .header(
-                    header::USER_AGENT,
-                    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)",
-                )
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    let body = mobile_swish_modal
-        .into_body()
-        .collect()
-        .await
-        .unwrap()
-        .to_bytes();
-    let mobile_html = String::from_utf8(body.to_vec()).unwrap();
-    assert!(mobile_html.contains("Open Swish"));
-    assert!(mobile_html.contains("swish://payment?data="));
-    assert!(!mobile_html.contains("/_swish/qr?amount=75"));
+    // Echowire does not offer Swish, even when the page is asked for it.
+    let swish_request = render_path(app, "/donate?swish=1&swish_amount=75").await;
+    assert!(!swish_request.to_ascii_lowercase().contains("swish"));
 }
 
 async fn render_path(app: axum::Router, path: &str) -> String {
@@ -1411,8 +1376,6 @@ fn assert_donation_htmx_contract(path: &str, html: &str) {
         "hx-trigger=\"change\"",
         "hx-target=\"#donation-amount-fieldset-individual\"",
         "hx-params=\"none\"",
-        "hx-get=\"/_swish/payment\"",
-        "hx-target=\"#swish-payment-fragment\"",
         "hx-swap=\"outerHTML\"",
         "hx-push-url=\"false\"",
         "hx-post=\"/_donations/request-link\"",

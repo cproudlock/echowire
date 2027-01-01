@@ -451,20 +451,37 @@ fn confirm(
           }
         Error(Nil) ->
           case
-            store.has_connection(step.state.states, conn),
+            store.by_connection(step.state.states, conn),
             left_by_a_move(step.state, conn, nonce),
             swept_join.recently_swept(conn, nonce, ctx.now_ms)
           {
-            True, _, _ -> #(step, Ok(success([])))
-            False, True, _ -> #(step, Ok(ignored_for("superseded")))
-            False, False, True -> #(
+            Ok(#(_, value)), _, _ -> confirm_known(step, ctx, value)
+            Error(Nil), True, _ -> #(step, Ok(ignored_for("superseded")))
+            Error(Nil), False, True -> #(
               step,
               Ok(failure(error.VoicePendingExpired)),
             )
-            False, False, False -> restore_recent(step, ctx, conn)
+            Error(Nil), False, False -> restore_recent(step, ctx, conn)
           }
       }
   }
+}
+
+fn confirm_known(
+  step: Step,
+  ctx: Ctx,
+  value: Entry,
+) -> #(Step, Result(Json, RpcError)) {
+  // A repeat join carries the grants of its token, which may be out of date.
+  case entry.channel(value) {
+    Some(channel) ->
+      case guild_state.is_stage(ctx, channel) {
+        False -> connection.enforce_member_voice(step, ctx, value)
+        True -> Nil
+      }
+    None -> Nil
+  }
+  #(step, Ok(success([])))
 }
 
 fn left_by_a_move(
@@ -883,14 +900,22 @@ fn legacy_disconnect_member(
     [], _, _ -> legacy_disconnect_moving(step, ctx, user, conn)
     _, [], None -> #(step, Ok(failure(error.VoiceUserNotInVoice)))
     _, [], Some(_) -> #(step, Ok(failure(error.VoiceConnectionNotFound)))
-    _, _, _ -> #(
-      step
+    _, _, _ -> {
+      list.each(selected, fn(pair) {
+        guild_state.spawn_force_disconnect_bound(
+          step.state.guild,
+          pair.1,
+          guild_state.nonce_of(step.state, pair.1),
+        )
+      })
+      let step =
+        step
         |> lifecycle.remove_states(selected)
         |> lifecycle.forget_keys_for(selected)
         |> guild_state.broadcast_disconnects(selected)
-        |> lifecycle.cleanup_access(ctx, user),
-      Ok(success([])),
-    )
+        |> lifecycle.cleanup_access(ctx, user)
+      #(step, Ok(success([])))
+    }
   }
 }
 

@@ -136,11 +136,54 @@ fn voice_confirm(params: Params) -> Result(Json, RpcError) {
       use channel <- result.try(channel_of(channel_raw))
       confirm_call(channel, conn)
     }
-    Some(guild) ->
-      guild_rpc.voice_call(
-        guild,
-        guild_state.Confirm(conn, optional_text(params, "token_nonce")),
+    Some(guild) -> {
+      use channel <- result.try(channel_of(channel_raw))
+      confirm_in_channel(
+        guild_rpc.voice_call(guild, _),
+        conn,
+        optional_text(params, "token_nonce"),
+        channel,
       )
+    }
+  }
+}
+
+/// Confirms a guild join, then checks that the connection is in the channel of
+/// the room it joined. Uses existing calls so that peer nodes need no new type.
+pub fn confirm_in_channel(
+  call: fn(guild_state.RpcCall) -> Result(Json, RpcError),
+  conn: Option(ConnectionId),
+  nonce: Option(String),
+  channel: ChannelId,
+) -> Result(Json, RpcError) {
+  use reply <- result.try(call(guild_state.Confirm(conn, nonce)))
+  // Refusals and superseded joins are passed through unchanged.
+  let accepted = json.to_string(json.object([#("success", json.bool(True))]))
+  case json.to_string(reply) == accepted, conn {
+    True, Some(conn) -> {
+      use states <- result.map(call(guild_state.ChannelStates(channel)))
+      case lists_connection(states, conn) {
+        True -> reply
+        False ->
+          json.object([
+            #("success", json.bool(False)),
+            #("error", json.string("voice_connection_not_found")),
+          ])
+      }
+    }
+    _, _ -> Ok(reply)
+  }
+}
+
+fn lists_connection(states: Json, conn: ConnectionId) -> Bool {
+  let listed =
+    decode.at(
+      ["voice_states"],
+      decode.list(decode.at(["connection_id"], decode.string)),
+    )
+  case json.parse(json.to_string(states), listed) {
+    Ok(found) -> list.contains(found, voice_key.connection_text(conn))
+    Error(_) -> False
   }
 }
 

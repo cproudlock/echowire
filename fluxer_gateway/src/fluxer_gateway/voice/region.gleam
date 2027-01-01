@@ -390,7 +390,7 @@ fn store_reissue(step: Step, ctx: Ctx, job: Job, issued: Issued) -> Step {
           created_at: ctx.now_ms,
           expires_at: ctx.now_ms + pending_ttl_ms(),
           moved:,
-          sources: evicted_at_confirm(channel, base, sources),
+          sources: evicted_at_confirm(channel, sources),
         )
       case lifecycle.store_pending(step, ctx, pending) {
         Error(Nil) -> {
@@ -437,13 +437,9 @@ fn store_reissue(step: Step, ctx: Ctx, job: Job, issued: Issued) -> Step {
 
 fn evicted_at_confirm(
   target: ChannelId,
-  base: Entry,
   sources: List(Source),
 ) -> List(Source) {
-  case entry.is_fluxer_voice(base) {
-    True -> list.filter(sources, fn(source) { source.channel != target })
-    False -> []
-  }
+  list.filter(sources, fn(source) { source.channel != target })
 }
 
 fn evict_sources_besides(
@@ -453,11 +449,11 @@ fn evict_sources_besides(
   moved: Bool,
 ) -> Nil {
   case job {
-    ReissueJob(user:, channel:, base:, sources:, ..) ->
+    ReissueJob(user:, channel:, sources:, ..) ->
       guild_state.spawn_evict_sources(
         step.state.guild,
         user,
-        list.filter(evicted_at_confirm(channel, base, sources), fn(source) {
+        list.filter(evicted_at_confirm(channel, sources), fn(source) {
           Some(source.channel) != kept
         }),
         moved,

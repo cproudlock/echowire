@@ -24252,7 +24252,7 @@
 				"security": [{"sessionToken": []}],
 				"requestBody": {
 					"required": false,
-					"content": {"application/json": {"schema": {"$ref": "#/components/schemas/HarvestSelfDataRequest"}}}
+					"content": {"application/json": {"schema": {"$ref": "#/components/schemas/HarvestSelfDataSudoRequest"}}}
 				}
 			}
 		},
@@ -34732,7 +34732,7 @@
 					{"type": "null"}
 				]
 			},
-			"HarvestSelfDataRequest": {
+			"HarvestSelfDataSudoRequest": {
 				"type": "object",
 				"properties": {
 					"scope": {"default": "selected", "$ref": "#/components/schemas/BulkDeleteSelfMessagesScope"},

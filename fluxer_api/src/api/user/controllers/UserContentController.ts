@@ -24,7 +24,7 @@ import {
 	HarvestStatusResponseSchemaNullable,
 } from '@fluxer/schema/src/domains/user/UserHarvestSchemas';
 import {
-	HarvestSelfDataRequest,
+	HarvestSelfDataSudoRequest,
 	MarkMentionsReadRequest,
 	SaveMessageRequest,
 	UserMentionsQueryRequest,
@@ -214,7 +214,7 @@ export function UserContentController(app: HonoApp) {
 		LoginRequired,
 		DefaultUserOnly,
 		SudoModeMiddleware,
-		Validator('json', HarvestSelfDataRequest),
+		Validator('json', HarvestSelfDataSudoRequest),
 		OpenAPI({
 			operationId: 'request_filtered_data_harvest',
 			summary: 'Request filtered data harvest',

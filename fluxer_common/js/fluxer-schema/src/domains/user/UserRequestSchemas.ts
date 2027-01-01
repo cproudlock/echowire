@@ -839,10 +839,12 @@ export const BulkDeleteSelfMessagesRequest = BulkDeleteSelfMessagesFilter.safeEx
 
 export type BulkDeleteSelfMessagesRequest = z.infer<typeof BulkDeleteSelfMessagesRequest>;
 
-// Echowire: a data export asks who is asking, so the request also carries the sudo fields.
-export const HarvestSelfDataRequest = BulkDeleteSelfMessagesFilter.safeExtend(SudoVerificationSchema.shape);
+export const HarvestSelfDataRequest = BulkDeleteSelfMessagesFilter.clone();
 
 export type HarvestSelfDataRequest = z.infer<typeof HarvestSelfDataRequest>;
+
+// Echowire: a data export asks who is asking.
+export const HarvestSelfDataSudoRequest = HarvestSelfDataRequest.safeExtend(SudoVerificationSchema.shape);
 
 export const VoiceActivitySharingUpdateRequest = z
 	.object({

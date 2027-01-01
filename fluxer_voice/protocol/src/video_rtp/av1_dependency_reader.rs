@@ -59,6 +59,15 @@ impl BitReader<'_> {
         Some(value)
     }
 
+    fn skip(&mut self, count: u32) -> Option<()> {
+        let end = self.offset.checked_add(count as usize)?;
+        if end > self.bytes.len() * 8 {
+            return None;
+        }
+        self.offset = end;
+        Some(())
+    }
+
     fn flag(&mut self) -> Option<bool> {
         self.bits(1).map(|bit| bit == 1)
     }
@@ -175,7 +184,7 @@ pub fn read_av1_dependency_descriptor(
     }
     let template = structure.templates[index];
     if custom_dtis {
-        reader.bits(u32::from(structure.decode_targets) * 2)?;
+        reader.skip(u32::from(structure.decode_targets) * 2)?;
     }
     let mut descriptor = Av1FrameDescriptor {
         start_of_frame,
@@ -202,7 +211,78 @@ pub fn read_av1_dependency_descriptor(
         }
     }
     if custom_chains {
-        reader.bits(8 * u32::from(structure.chains))?;
+        reader.skip(8 * u32::from(structure.chains))?;
     }
     Some((descriptor, attached))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct Bits {
+        bytes: Vec<u8>,
+        len: usize,
+    }
+
+    impl Bits {
+        fn push(&mut self, width: usize, value: u64) -> &mut Self {
+            for shift in (0..width).rev() {
+                if self.len % 8 == 0 {
+                    self.bytes.push(0);
+                }
+                let bit = ((value >> shift) & 1) as u8;
+                self.bytes[self.len / 8] |= bit << (7 - self.len % 8);
+                self.len += 1;
+            }
+            self
+        }
+    }
+
+    fn header_with_structure(custom_dtis: bool, custom_chains: bool) -> Bits {
+        let mut bits = Bits::default();
+        bits.push(2, 0b11).push(6, 0).push(16, 7);
+        bits.push(2, 0b10);
+        bits.push(1, u64::from(custom_dtis)).push(1, 0);
+        bits.push(1, u64::from(custom_chains));
+        bits
+    }
+
+    #[test]
+    fn reads_custom_dtis_wider_than_32_bits() {
+        let mut bits = header_with_structure(true, false);
+        bits.push(6, 0).push(5, 16);
+        bits.push(2, NEXT_LAYER_END.into());
+        bits.push(34, 0);
+        bits.push(1, 0);
+        bits.push(4, 0);
+        bits.push(1, 0);
+        bits.push(34, 0);
+        let (descriptor, attached) = read_av1_dependency_descriptor(&bits.bytes, None)
+            .expect("complete descriptor");
+        assert_eq!(descriptor.frame_number, 7);
+        assert_eq!(attached.expect("structure").decode_targets, 17);
+        assert!(read_av1_dependency_descriptor(&bits.bytes[..11], None).is_none());
+    }
+
+    #[test]
+    fn reads_custom_chains_wider_than_32_bits() {
+        let mut bits = header_with_structure(false, true);
+        bits.push(6, 0).push(5, 4);
+        bits.push(2, NEXT_LAYER_END.into());
+        bits.push(10, 0);
+        bits.push(1, 0);
+        bits.push(2, 0b11).push(1, 1);
+        for _ in 0..5 {
+            bits.push(2, 0);
+        }
+        bits.push(20, 0);
+        bits.push(1, 0);
+        bits.push(40, 0);
+        let (_, attached) = read_av1_dependency_descriptor(&bits.bytes, None)
+            .expect("complete descriptor");
+        assert_eq!(attached.expect("structure").chains, 5);
+        assert!(read_av1_dependency_descriptor(&bits.bytes[..12], None).is_none());
+    }
 }

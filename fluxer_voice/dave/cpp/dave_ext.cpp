@@ -312,6 +312,15 @@ bool leaf_node_valid(const ::mlspp::LeafNode& leaf,
            leaf.verify_extension_support(leaf.extensions) && leaf.verify(suite, binding);
 }
 
+// Echowire: a key that cannot be used for encryption is refused up front.
+bool hpke_public_key_valid(const ::mlspp::CipherSuite& suite, const ::mlspp::HPKEPublicKey& key)
+try {
+    return suite.hpke().kem.deserialize(key.data) != nullptr;
+}
+catch (...) {
+    return false;
+}
+
 bool key_package_valid(const ExternalSenderState& state, const ::mlspp::KeyPackage& keyPackage)
 {
     const auto& leaf = keyPackage.leaf_node;
@@ -319,6 +328,8 @@ bool key_package_valid(const ExternalSenderState& state, const ::mlspp::KeyPacka
       discord::dave::mls::GroupExtensionsForProtocolVersion(state.version, state.external_sender);
     return keyPackage.version == ::mlspp::ProtocolVersion::mls10 &&
            keyPackage.cipher_suite == state.suite && keyPackage.init_key != leaf.encryption_key &&
+           hpke_public_key_valid(state.suite, keyPackage.init_key) &&
+           hpke_public_key_valid(state.suite, leaf.encryption_key) &&
            leaf_node_valid(
              leaf, state.suite, groupExtensions, ::mlspp::LeafNodeSource::key_package, std::nullopt) &&
            leaf.capabilities.extensions_supported(extension_types(keyPackage.extensions)) &&
@@ -1464,6 +1475,20 @@ catch (...) {
 int daveExtCipherSuiteSupported(uint16_t cipherSuite)
 {
     return fluxer::dave::CipherSuiteSupported(cipherSuite) ? 1 : 0;
+}
+
+int daveExtHpkePublicKeyValid(uint16_t version, const uint8_t* publicKey, size_t publicKeyLength)
+try {
+    if (publicKey == nullptr || publicKeyLength == 0 || publicKeyLength > kMlsInputBytesMax) {
+        return 0;
+    }
+    const auto suite = discord::dave::mls::CiphersuiteForProtocolVersion(version);
+    auto key = ::mlspp::HPKEPublicKey{};
+    key.data = std::vector<uint8_t>(publicKey, publicKey + publicKeyLength);
+    return hpke_public_key_valid(suite, key) ? 1 : 0;
+}
+catch (...) {
+    return 0;
 }
 
 }

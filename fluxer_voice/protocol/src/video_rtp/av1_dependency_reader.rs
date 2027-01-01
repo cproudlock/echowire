@@ -59,6 +59,7 @@ impl BitReader<'_> {
         Some(value)
     }
 
+    // Echowire: for fields that can be wider than `bits` returns.
     fn skip(&mut self, count: u32) -> Option<()> {
         let end = self.offset.checked_add(count as usize)?;
         if end > self.bytes.len() * 8 {
@@ -259,8 +260,8 @@ mod tests {
         bits.push(4, 0);
         bits.push(1, 0);
         bits.push(34, 0);
-        let (descriptor, attached) = read_av1_dependency_descriptor(&bits.bytes, None)
-            .expect("complete descriptor");
+        let (descriptor, attached) =
+            read_av1_dependency_descriptor(&bits.bytes, None).expect("complete descriptor");
         assert_eq!(descriptor.frame_number, 7);
         assert_eq!(attached.expect("structure").decode_targets, 17);
         assert!(read_av1_dependency_descriptor(&bits.bytes[..11], None).is_none());
@@ -280,8 +281,8 @@ mod tests {
         bits.push(20, 0);
         bits.push(1, 0);
         bits.push(40, 0);
-        let (_, attached) = read_av1_dependency_descriptor(&bits.bytes, None)
-            .expect("complete descriptor");
+        let (_, attached) =
+            read_av1_dependency_descriptor(&bits.bytes, None).expect("complete descriptor");
         assert_eq!(attached.expect("structure").chains, 5);
         assert!(read_av1_dependency_descriptor(&bits.bytes[..12], None).is_none());
     }

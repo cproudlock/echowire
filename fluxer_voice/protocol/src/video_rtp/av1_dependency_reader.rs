@@ -230,7 +230,7 @@ mod tests {
     impl Bits {
         fn push(&mut self, width: usize, value: u64) -> &mut Self {
             for shift in (0..width).rev() {
-                if self.len % 8 == 0 {
+                if self.len.is_multiple_of(8) {
                     self.bytes.push(0);
                 }
                 let bit = ((value >> shift) & 1) as u8;

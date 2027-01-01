@@ -667,7 +667,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: ${FLUXER_MEDIA_PROXY_MEMORY_LIMIT:-1gb}
+          memory: ${FLUXER_MEDIA_PROXY_MEMORY_LIMIT:-512mb}
     environment:
       <<: *fluxer-env
       FLUXER_MEDIA_PROXY_PORT: "8080"

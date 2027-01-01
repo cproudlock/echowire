@@ -271,6 +271,10 @@ pub fn fcm_message(device_token: &str, envelope: &Value) -> Value {
     if is_clear(envelope) {
         return fcm_clear_message(device_token, envelope);
     }
+    // Echowire: a cancel must not be shown as a second incoming call.
+    if is_ring_cancel(envelope) {
+        return fcm_ring_cancel_message(device_token, envelope);
+    }
     // Echowire: rings reach this fork over the legacy direct route, so the ring
     // envelope has to become a real FCM notification rather than falling through
     // the message builder, which would render the fallback title and no body.
@@ -309,6 +313,31 @@ fn fcm_ring_message(device_token: &str, envelope: &Value) -> Value {
             "fcm_options": {"analytics_label": RING_TYPE},
         },
     })
+}
+
+// Echowire: a ring cancel is data only, carrying the ring's tag so the client
+// can dismiss the notification it belongs to.
+fn fcm_ring_cancel_message(device_token: &str, envelope: &Value) -> Value {
+    let mut data = stringified_data(envelope.get("data"));
+    data.insert("type".to_owned(), RING_CANCEL_TYPE.into());
+    let tag = ring_tag(&data);
+    data.insert("tag".to_owned(), tag.as_str().into());
+    json!({
+        "message": {
+            "token": device_token,
+            "data": data,
+            "android": {
+                "priority": "HIGH",
+                "ttl": format!("{}s", ring_ttl_seconds(envelope)),
+                "collapse_key": tag,
+            },
+            "fcm_options": {"analytics_label": RING_CANCEL_TYPE},
+        },
+    })
+}
+
+fn is_ring_cancel(envelope: &Value) -> bool {
+    envelope.get("type").and_then(Value::as_str) == Some(RING_CANCEL_TYPE)
 }
 
 fn is_ring(envelope: &Value) -> bool {
@@ -435,6 +464,11 @@ pub fn apns_payload(envelope: &Value) -> Value {
         payload.insert("aps".to_owned(), json!({"content-available": 1}));
         return Value::Object(payload);
     }
+    if is_ring_cancel(envelope) {
+        payload.insert("type".to_owned(), RING_CANCEL_TYPE.into());
+        payload.insert("aps".to_owned(), json!({"content-available": 1}));
+        return Value::Object(payload);
+    }
     let notification = envelope.get("notification");
     // Echowire: same reason as the FCM builder. A ring arriving on the legacy
     // APNs route has no notification block, so name the caller rather than
@@ -496,6 +530,7 @@ pub fn apns_payload(envelope: &Value) -> Value {
 
 pub fn apns_delivery_headers(envelope: &Value) -> Vec<(String, String)> {
     let clear = is_clear(envelope);
+    let background = clear || is_ring_cancel(envelope);
     let expiration = unix_seconds()
         + if clear {
             APNS_BACKGROUND_EXPIRATION_SECONDS
@@ -508,11 +543,11 @@ pub fn apns_delivery_headers(envelope: &Value) -> Vec<(String, String)> {
     let mut headers = vec![
         (
             "apns-push-type".to_owned(),
-            if clear { "background" } else { "alert" }.to_owned(),
+            if background { "background" } else { "alert" }.to_owned(),
         ),
         (
             "apns-priority".to_owned(),
-            if clear { "5" } else { "10" }.to_owned(),
+            if background { "5" } else { "10" }.to_owned(),
         ),
         ("apns-expiration".to_owned(), expiration.to_string()),
         ("content-type".to_owned(), "application/json".to_owned()),
@@ -970,6 +1005,36 @@ mod tests {
             json!({"title": "Elias", "body": "Incoming call"})
         );
         assert_eq!(payload["channel_id"], json!(CHANNEL_ID));
+    }
+
+    fn ring_cancel_envelope() -> Value {
+        web_push_call_ring_cancel(&RingCancelJob {
+            v: 1,
+            user_id: USER_ID.to_owned(),
+            channel_id: CHANNEL_ID.to_owned(),
+            message_id: MESSAGE_ID.to_owned(),
+            started_at_ms: 1_790_000_000_000,
+        })
+    }
+
+    #[test]
+    fn a_ring_cancel_reaches_raw_fcm_as_data_only() {
+        let message = fcm_message("fcm-device-token", &ring_cancel_envelope())["message"].clone();
+        assert!(message.get("notification").is_none());
+        assert!(message["android"].get("notification").is_none());
+        assert_eq!(message["data"]["type"], json!("call_ring_cancel"));
+        assert_eq!(message["data"]["tag"], json!(format!("call:{CHANNEL_ID}")));
+    }
+
+    #[test]
+    fn a_ring_cancel_reaches_raw_apns_as_a_background_push() {
+        let envelope = ring_cancel_envelope();
+        let payload = apns_payload(&envelope);
+        assert_eq!(payload["aps"], json!({"content-available": 1}));
+        assert_eq!(payload["type"], json!("call_ring_cancel"));
+        let headers = apns_delivery_headers(&envelope);
+        assert!(headers.contains(&("apns-push-type".to_owned(), "background".to_owned())));
+        assert!(headers.contains(&("apns-priority".to_owned(), "5".to_owned())));
     }
 
     fn apns_for(image_url: Option<&str>) -> Value {

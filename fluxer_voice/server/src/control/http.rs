@@ -7,7 +7,7 @@ use std::time::Duration;
 use axum::Json;
 use axum::Router;
 use axum::body::Bytes;
-use axum::extract::{Path, State};
+use axum::extract::{FromRequest, Path, Request, State};
 use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
@@ -44,7 +44,9 @@ use fluxer_voice_protocol::migrate::control::{
 };
 use fluxer_voice_protocol::stage::{StageAttach, StageDetach, StageRole, StageStatusQuery};
 
-pub const CONTROL_PATH: &str = "/_fluxer/v1/{method}";
+pub // Echowire: the token is checked first, and the body read is time limited.
+const CONTROL_BODY_TIMEOUT: Duration = Duration::from_secs(10);
+const CONTROL_PATH: &str = "/_fluxer/v1/{method}";
 pub const REFUSAL_LOG_INTERVAL_SECS: u64 = 60;
 pub const ROOMS_UNLISTED_HEADER: &str = "fluxer-voice-rooms-unlisted";
 pub const CONTROL_REQUESTS_TOTAL: &str = "fluxer_voice_control_requests_total";
@@ -490,15 +492,42 @@ impl IntoResponse for Failure {
 async fn control(
     State(api): State<Arc<ControlApi>>,
     Path(method): Path<String>,
-    uri: Uri,
-    headers: HeaderMap,
-    body: Bytes,
+    request: Request,
 ) -> Response {
     let started = Instant::now();
-    let response = verified_control(&api, &method, uri, headers, body).await;
+    let response = read_control(&api, &method, request, CONTROL_BODY_TIMEOUT).await;
     api.metrics
         .record(&method, response.status(), started.elapsed());
     response
+}
+
+async fn read_control(
+    api: &ControlApi,
+    method: &str,
+    request: Request,
+    body_timeout: Duration,
+) -> Response {
+    let uri = request.uri().clone();
+    let headers = request.headers().clone();
+    let checked =
+        api.credentials
+            .precheck_control(bearer(&headers), "POST", uri.path(), (api.clock)());
+    if let Err(error) = checked {
+        return refused_token(api, error);
+    }
+    match tokio::time::timeout(body_timeout, Bytes::from_request(request, &())).await {
+        Ok(Ok(body)) => verified_control(api, method, uri, headers, body).await,
+        Ok(Err(rejection)) => rejection.into_response(),
+        Err(_) => StatusCode::REQUEST_TIMEOUT.into_response(),
+    }
+}
+
+fn bearer(headers: &HeaderMap) -> &str {
+    headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .unwrap_or_default()
 }
 
 async fn verified_control(
@@ -508,11 +537,7 @@ async fn verified_control(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let token = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("Bearer "))
-        .unwrap_or_default();
+    let token = bearer(&headers);
     let request = ControlRequest {
         method: "POST",
         path: uri.path(),
@@ -527,36 +552,40 @@ async fn verified_control(
             .verify_control(token, &request, (api.clock)(), &mut replay)
     };
     if let Err(error) = verified {
-        let logged = api
-            .refusals
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
-            .note((api.clock)());
-        if let Some(refused) = logged {
-            tracing::info!(
-                event = "voice_control_refused",
-                reason = error.code(),
-                refused,
-                "voice control calls refused"
-            );
-        }
-        if error == AuthError::ReplayCacheFull {
-            return (
-                StatusCode::SERVICE_UNAVAILABLE,
-                [(header::RETRY_AFTER, "1")],
-                Json(json!({"error": error.code()})),
-            )
-                .into_response();
-        }
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"error": error.code()})),
-        )
-            .into_response();
+        return refused_token(api, error);
     }
     dispatch(api, method, &body)
         .await
         .unwrap_or_else(IntoResponse::into_response)
+}
+
+fn refused_token(api: &ControlApi, error: AuthError) -> Response {
+    let logged = api
+        .refusals
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner())
+        .note((api.clock)());
+    if let Some(refused) = logged {
+        tracing::info!(
+            event = "voice_control_refused",
+            reason = error.code(),
+            refused,
+            "voice control calls refused"
+        );
+    }
+    if error == AuthError::ReplayCacheFull {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            [(header::RETRY_AFTER, "1")],
+            Json(json!({"error": error.code()})),
+        )
+            .into_response();
+    }
+    (
+        StatusCode::UNAUTHORIZED,
+        Json(json!({"error": error.code()})),
+    )
+        .into_response()
 }
 
 async fn dispatch(api: &ControlApi, method: &str, body: &[u8]) -> Result<Response, Failure> {

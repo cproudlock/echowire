@@ -356,6 +356,23 @@ impl NodeCredentials {
         connect_lifetime(self.verify(token, CONNECT_AUDIENCE, now, Expiry::Ignored)?)
     }
 
+    /// Echowire: checks everything about a control token that does not need the body, so
+    /// a caller without a usable token is refused before the body is read.
+    pub fn precheck_control(
+        &self,
+        token: &str,
+        method: &str,
+        path: &str,
+        now: u64,
+    ) -> Result<(), AuthError> {
+        let claims: ControlClaims = self.verify(token, CONTROL_AUDIENCE, now, Expiry::Checked)?;
+        check_lifetime(claims.exp, now, CONTROL_MAX_LIFETIME_SECS)?;
+        if claims.method != method || claims.path != path {
+            return Err(AuthError::Request);
+        }
+        Ok(())
+    }
+
     pub fn verify_control(
         &self,
         token: &str,
@@ -592,4 +609,31 @@ fn decode_json<T: DeserializeOwned>(segment: &str) -> Result<T, AuthError> {
         .decode(segment)
         .map_err(|_| AuthError::Malformed)?;
     serde_json::from_slice(&bytes).map_err(|_| AuthError::Malformed)
+}
+
+#[cfg(test)]
+mod precheck_tests {
+    use super::*;
+
+    #[test]
+    fn a_control_token_is_checked_before_the_body_is_needed() {
+        let node = NodeCredentials::new("key", "secret-secret-secret-secret-secret", None);
+        let claims = ControlClaims {
+            aud: CONTROL_AUDIENCE.to_owned(),
+            exp: 1_000_030,
+            iat: 1_000_000,
+            iss: "key".to_owned(),
+            jti: "one".to_owned(),
+            method: "POST".to_owned(),
+            path: "/control".to_owned(),
+            sha256: String::new(),
+        };
+        let token = sign("key", "secret-secret-secret-secret-secret", &claims);
+        let check = |token: &str, path: &str| node.precheck_control(token, "POST", path, 1_000_000);
+        assert_eq!(check(&token, "/control"), Ok(()));
+        assert_eq!(check(&token, "/other"), Err(AuthError::Request));
+        assert!(check("", "/control").is_err());
+        let forged = sign("key", "another-secret-another-secret-00", &claims);
+        assert_eq!(check(&forged, "/control"), Err(AuthError::Signature));
+    }
 }
